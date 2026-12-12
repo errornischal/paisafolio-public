@@ -8306,7 +8306,8 @@ async function runExportWizard() {
     if (el('exportProgSub')) el('exportProgSub').textContent = exportCount(c.key)+' item'+(exportCount(c.key)!==1?'s':'');
     if (el('exportProgFill')) el('exportProgFill').style.width = Math.round(((i)/chosen.length)*100)+'%';
     await new Promise(r => setTimeout(r, 160)); // brief visual pacing so progress is perceptible
-    payload[c.key] = c.key === 'settings' ? state.settings : (state[c.key] || []);
+    payload[c.key] = backupPart(c.key);
+    if (c.key === 'assets') payload.pnlHistory = backupPart('pnlHistory');
     if (itemEl) { itemEl.classList.remove('active'); itemEl.classList.add('done'); itemEl.querySelector('.wiz-pi-ico').innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'; }
     if (el('exportProgFill')) el('exportProgFill').style.width = Math.round(((i+1)/chosen.length)*100)+'%';
   }
@@ -9320,14 +9321,9 @@ function mergeImportedData(data){
 
   // Never import the lock or device display choices.
   if (data.settings && typeof data.settings === 'object'){
-    const deviceOnly = {
-      theme: state.settings.theme,
-      hideBalance: state.settings.hideBalance,
-      haptics: state.settings.haptics,
-      hapticStrength: state.settings.hapticStrength,
-      reduceMotion: state.settings.reduceMotion,
-    };
-    state.settings = { ...state.settings, ...data.settings, ...deviceOnly, onboarded:true };
+    const incoming = { ...data.settings };
+    BK_DEVICE_ONLY.forEach(k=>{ delete incoming[k]; });
+    state.settings = { ...state.settings, ...incoming, onboarded:true };
   }
   state.lastUpdated = new Date().toISOString();
   return stats;
@@ -10610,8 +10606,8 @@ function bkTx(mode,fn){
 }
 
 // Device-only settings, left out of backups.
-const BK_DEVICE_ONLY=['pin','pinEnabled','biometric','lockTimeout','fontScale','font',
-  'reduceMotion','haptics','hapticStrength','theme','aiBubblePos','lastPage'];
+const BK_DEVICE_ONLY=['theme','hideBalance','haptics','hapticStrength','reduceMotion',
+  'fontText','fontNum','autoLockDelay','lastPage','ai'];
 // Backup parts in collection order; the progress list is built from this.
 const BK_PARTS=[
   {key:'assets',label:'Assets',ico:'wallet'},
