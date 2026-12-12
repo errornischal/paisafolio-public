@@ -1372,7 +1372,6 @@ async function signOut() {
   if (!sbClient) return;
   // Confirm: signing out switches the app to guest storage.
   const waiting = typeof pendingChangeCount === 'function' ? pendingChangeCount() : 0;
-  const who = (supabaseUser && supabaseUser.email) ? ' from ' + supabaseUser.email : '';
   const ok = await askConfirm({
     title: 'Sign out?',
     message: waiting
@@ -3884,7 +3883,7 @@ function renderGlobalSearch(){
   }
   if(txs.length){
     html+='<div class="settings-sec-lbl">TRANSACTIONS</div>';
-    html+=txs.slice(0,30).map(t=>{const isSell=t.txType==='sell';const type=tm[t.category]||ASSET_TYPES[5];
+    html+=txs.slice(0,30).map(t=>{const isSell=t.txType==='sell';
       const openFn=t.assetId?`openAssetDetail('${jsAttr(t.assetId)}')`:`openLedger()`;
       return `<button class="s-item" onclick="closeModal('globalSearchModal');${openFn}"><span class="s-item-ico" style="color:${isSell?'var(--green)':'var(--blue)'}">${svgIcon(isSell?'trending':'trending',16)}</span><span class="s-item-info"><span class="s-item-name">${esc(txTypePhrase(t))}</span><span class="s-item-sub">${formatDate(t.date)}${t.notes?' · '+esc(t.notes.slice(0,40)):''}</span></span><span class="s-item-right" style="font-weight:700;font-size:13px">${fmt(t.amount)}</span></button>`;
     }).join('');
@@ -4810,7 +4809,6 @@ function onDebtSearch(){debtQuery=el('debtSearch').value.trim().toLowerCase();re
 function onGoalSearch(){goalQuery=el('goalSearch').value.trim().toLowerCase();renderPlan();}
 function cycleGoalSort(){const i=GOAL_SORTS.indexOf(goalSort);goalSort=GOAL_SORTS[(i+1)%GOAL_SORTS.length];state.settings.goalSort=goalSort;saveState();el('goalSortLbl').textContent=GOAL_SORT_LBL[goalSort];haptic('tap');renderPlan();}
 function renderDebts(){const owed=state.debts.filter(d=>d.type==='owed'),iowe=state.debts.filter(d=>d.type==='iowe');
-  const rate=getCurrRate(currentCurrency.code);
   const to=owed.reduce((s,d)=>s+debtRemaining(d),0),ti=iowe.reduce((s,d)=>s+debtRemaining(d),0);
   el('debtOwedTotal').textContent=fmt(to);
   el('debtIOweTotal').textContent=fmt(ti);
@@ -4847,7 +4845,6 @@ function renderDebts(){const owed=state.debts.filter(d=>d.type==='owed'),iowe=st
     if(d.note)metaBits.push(esc(d.note));
     if(d.lentDate)metaBits.push('Lent '+formatDate(d.lentDate));
     const metaHtml=metaBits.join(' &middot; ')||'&nbsp;';
-    const subBits=[];
     const accHtml=acc?`<span style="color:var(--accent)">+${fmt(acc)} interest</span>`:'';
     const totalPaid=(d.payments||[]).reduce((s,p)=>s+p.amount,0);const remaining=Math.max(0,d.amount+(acc||0)-totalPaid);const paidBadge=totalPaid>0?`<span style="color:var(--green)">Paid ${fmt(totalPaid)}</span>`:'';return `<div class="debt-item${enterCls()}${isPendingSync('debts',d.id)?' unsynced':''}" style="animation-delay:${_animateEnter?Math.min(i,12)*35:0}ms" role="button" tabindex="0" data-debt-id="${d.id}" onclick="openDebtDetail('${jsAttr(d.id)}')" aria-label="${esc(d.name)}, ${fmt(remaining)}">${isPendingSync('debts',d.id)?pendingBadge():''}<div class="debt-avatar" style="--dav-h:${debtHue(d.name)}">${esc(ini)}</div><div class="debt-info"><div class="debt-name-row"><span class="debt-name">${esc(d.name)}</span>${d.interest&&d.interest.enabled?`<span class="debt-int-badge">${d.interest.type==='pct'?d.interest.rate+'%/'+freqShort(d.interest.freq):'Flat'}</span>`:''}${duePill}</div><div class="debt-note">${metaHtml}</div></div><div class="debt-vals"><div class="debt-val ${isOwed?'grn':'rd'}">${fmt(remaining)}</div><div class="debt-due">${[paidBadge,accHtml].filter(Boolean).join('')}</div></div></div>`;}).join('');
   attachContextMenu(dl,'.debt-item',openDebtContextMenu);}
@@ -5874,7 +5871,7 @@ async function deleteHabit(){
 // PLAN
 function goalLinkedIds(g){if(g.linkedAssetIds&&g.linkedAssetIds.length)return g.linkedAssetIds;if(g.linkedAssetId)return[g.linkedAssetId];return[];}
 function syncLinkedGoals(){let changed=false;state.goals.forEach(g=>{const ids=goalLinkedIds(g);if(!ids.length)return;const validIds=ids.filter(id=>state.assets.find(x=>x.id===id));if(validIds.length!==ids.length){g.linkedAssetIds=validIds;if(validIds.length)g.linkedAssetId=validIds[0];else{g.linkedAssetId=null;g.linkedAssetIds=[];}changed=true;}const live=validIds.reduce((s,id)=>{const a=state.assets.find(x=>x.id===id);return s+(a?getAssetCurrentValue(a):0);},0);if(Math.abs((g.saved||0)-live)>0.005){g.saved=live;changed=true;}});if(changed)saveState();}
-function renderPlan(){syncLinkedGoals();bindHabitGrid();renderHabits();const tt=state.goals.reduce((s,g)=>s+(g.target||0),0),ts=state.goals.reduce((s,g)=>s+(g.saved||0),0);el('planTarget').textContent=fmt(tt);el('planSaved').textContent=fmt(ts);el('planRemain').textContent=fmt(Math.max(0,tt-ts));renderPnLChart();
+function renderPlan(){syncLinkedGoals();bindHabitGrid();renderHabits();const tt=state.goals.reduce((s,g)=>s+(g.target||0),0),ts=state.goals.reduce((s,g)=>s+(g.saved||0),0);el('planTarget').textContent=fmt(tt);el('planSaved').textContent=fmt(ts);el('planRemain').textContent=fmt(state.goals.reduce((s,g)=>s+Math.max(0,(g.target||0)-(g.saved||0)),0));renderPnLChart();
   let goals=state.goals.slice();
   if(goalQuery)goals=goals.filter(g=>g.name.toLowerCase().includes(goalQuery));
   const goalPct=g=>g.target>0?Math.min(100,(g.saved||0)/g.target*100):0;
@@ -6977,7 +6974,7 @@ function openEditAsset(id){const a=state.assets.find(x=>x.id===id);if(!a)return;
 
 
 
-function saveAsset(){let name='',ticker=null,coinId=null,coinImage=null,commodityId=null,unit=null,isNepse=false,propertyType=null,liquidityType=null,value=null,qty=null,buyPriceNPR=null;const rate=getCurrRate(currentCurrency.code);const bpRate=getCurrRate(buyPriceEntryCcy||currentCurrency.code);
+function saveAsset(){let name='',ticker=null,coinId=null,coinImage=null,commodityId=null,unit=null,isNepse=false,propertyType=null,liquidityType=null,value=null,qty=null,buyPriceNPR=null;const bpRate=getCurrRate(buyPriceEntryCcy||currentCurrency.code);
   for(const fid of ['assetQty','assetBuyPrice','liquidityValue']){const f=el(fid);if(f&&f.value!==''&&parseFloat(f.value)<0){toast('Negative values are not allowed','error');f.classList.add('input-error');setTimeout(()=>f.classList.remove('input-error'),700);return;}}
   if(selectedAssetType==='crypto'){if(!selectedCoinId){toast('Search and select a coin','error');return;}name=selectedCoinName;coinId=selectedCoinId;coinImage=selectedCoinImage;qty=parseFloat(el('assetQty').value)||null;const entered=parseFloat(el('assetBuyPrice').value)||null;if(!qty||!entered){toast('Enter quantity and buy price','error');return;}const totalCost=isPricePerUnitMode?entered*qty:entered;buyPriceNPR=(totalCost/bpRate)/qty;}
   else if(selectedAssetType==='commodity'){const comm=COMMODITIES.find(c=>c.id===selectedCommodityId)||COMMODITIES[0];name=comm.label;commodityId=selectedCommodityId;unit=selectedCommodityUnit;if(comm.coinGeckoId)coinId=comm.coinGeckoId;qty=parseFloat(el('assetQty').value)||null;const enteredC=parseFloat(el('assetBuyPrice').value)||null;const totalCostC=(enteredC&&qty&&isPricePerUnitMode)?enteredC*qty:enteredC;buyPriceNPR=(totalCostC&&qty)?(totalCostC/bpRate)/qty:null;if(!qty){toast('Enter quantity','error');return;}}
@@ -7253,7 +7250,7 @@ function openAssetDetail(id){const a=state.assets.find(x=>x.id===id);if(!a)retur
   const isCommodityTx=a.category==='commodity';
   const canEarn=a.category==='stock'||a.category==='property';
   const txUI=a.category!=='liquidity'?`<div class="mini-actions" role="tablist"><button class="act-pill buy${txMode==='buy'?' active':''}" role="tab" aria-selected="${txMode==='buy'}" onclick="toggleTxForm('buy')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> Record Buy</button><button class="act-pill sell${txMode==='sell'?' active':''}" role="tab" aria-selected="${txMode==='sell'}" onclick="toggleTxForm('sell')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg> Record Sell</button>${canEarn?`<button class="act-pill income${txMode==='income'?' active':''}" role="tab" aria-selected="${txMode==='income'}" onclick="toggleTxForm('income')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> Income</button>`:''}</div><div class="mini-form tx-form-box" id="txForm"><div style="font-size:12px;font-weight:700;margin-bottom:8px" id="txFormTitle"></div><div class="form-row-2" style="margin-bottom:8px"><div><label class="form-lbl" id="txQtyLbl" for="txQty">${(a.unit&&!isCommodityTx)?esc(unitQtyLabel(a.unit)):'QUANTITY'}</label><input class="form-input" id="txQty" type="number" step="any" inputmode="decimal" placeholder="0" oninput="autoFillTxPrice();updateTxSellPreview();updateTxCashHint(txMode)"/></div><div><label class="form-lbl" id="txPriceLbl">BUY PRICE</label><div class="input-ccy-group"><input class="form-input" id="txPrice" type="number" step="any" inputmode="decimal" placeholder="0.00" oninput="updateTxSellPreview();updateTxCashHint(txMode)"/><div class="ccy-sel-wrap" id="txPriceCcyWrap"></div></div><div id="txPriceModeSeg" class="seg-control" style="margin-top:6px;float:right"><button type="button" class="seg-btn" id="txPriceModeSegUnit" onclick="setTxPriceEntryMode(true)">PRICE / UNIT</button><button type="button" class="seg-btn" id="txPriceModeSegTotal" onclick="setTxPriceEntryMode(false)">TOTAL PRICE</button></div></div></div><div id="txSellPreview" style="display:none;font-size:11px;font-weight:600;margin:-4px 0 8px;padding:6px 8px;border-radius:6px"></div>${isCommodityTx?`<div style="margin-bottom:8px"><label class="form-lbl">UNIT</label><div id="txUnitWrap" class="custom-select-wrap"></div></div>`:''}<div class="form-row" id="txIncomeRow" style="display:none;margin-bottom:8px"><label class="form-lbl">INCOME TYPE</label><div id="txIncomeWrap" class="custom-select-wrap"></div></div><div class="form-row" id="txCashRow" style="margin-bottom:8px"><label class="form-lbl" id="txCashLbl">PROCEEDS TO</label><div id="txCashWrap" class="custom-select-wrap"></div><div class="form-hint" id="txCashHint" style="margin-top:5px"></div></div><div class="form-row-2" style="margin-bottom:8px"><div><label class="form-lbl">DATE</label><input class="form-input" id="txDate" type="date"/></div><div><label class="form-lbl">NOTES</label><input class="form-input" id="txNotes" placeholder="Optional note"/></div></div><button class="submit-btn" id="txSaveBtn" style="margin-top:0" onclick="saveTx()">Save</button></div>`:'';
-  let extra='';if(a.category==='liquidity'){const accrued=calcLiquidityAccrued(a);const _r=getCurrRate(currentCurrency.code);
+  let extra='';if(a.category==='liquidity'){const accrued=calcLiquidityAccrued(a);
     // Liquidity gets deposit/withdraw and a balance edit.
     extra=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px"><div class="d-stat"><div class="d-stat-lbl">TYPE</div><div class="d-stat-val" style="font-size:11px">${esc(a.liquidityType||'Cash')}</div></div>${a.interest?`<div class="d-stat"><div class="d-stat-lbl">INTEREST</div><div class="d-stat-val">${a.interest}% / yr</div></div>`:''}${a.maturity?`<div class="d-stat"><div class="d-stat-lbl">MATURITY</div><div class="d-stat-val" style="font-size:10px">${formatDate(a.maturity)}</div></div>`:''}${accrued>0?`<div class="d-stat"><div class="d-stat-lbl">ACCRUED</div><div class="d-stat-val" style="color:var(--green)">+${fmt(accrued)}</div></div>`:''}</div>
     <div class="mini-actions" role="tablist"><button class="act-pill buy${liqMode==='add'?' active':''}" role="tab" aria-selected="${liqMode==='add'}" onclick="setLiqMode('add')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Deposit</button><button class="act-pill sell${liqMode==='withdraw'?' active':''}" role="tab" aria-selected="${liqMode==='withdraw'}" onclick="setLiqMode('withdraw')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg> Withdraw</button>${cashAccounts().length>1?`<button class="act-pill xfer${liqMode==='transfer'?' active':''}" role="tab" aria-selected="${liqMode==='transfer'}" onclick="setLiqMode('transfer')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"/><line x1="21" y1="6" x2="7" y2="6"/><polyline points="7 22 3 18 7 14"/><line x1="3" y1="18" x2="17" y2="18"/></svg> Transfer</button>`:''}</div>
@@ -9446,7 +9443,6 @@ async function runImportWizard() {
   applyTheme(state.settings.theme);
   updateCurrLabels(); renderAll(); renderSettings(); renderTicker();
 
-  const total = mergeStats.added + mergeStats.updated;
   body.innerHTML = `
     <div class="wiz-step" style="text-align:center">
       <div class="wiz-success-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
@@ -10312,7 +10308,7 @@ function syncTxTabs(){
   });
 }
 function toggleTxForm(mode){const a=state.assets.find(x=>x.id===detailAssetId);if(!a)return;txMode=(txMode===mode)?null:mode;document.querySelectorAll('.tx-form-box').forEach(b=>b.classList.remove('open'));syncTxTabs();if(txMode){const box=el('txForm');if(box){box.classList.add('open');el('txFormTitle').textContent=(mode==='buy'?'Record Buy':mode==='income'?'Record Income':'Record Sell')+(a.ticker||a.name?', ':' ')+(a.ticker||a.name);txNoQty=assetNoQty(a);isTxPricePerUnitMode=!txNoQty;updateTxPriceLbl(mode);txPriceEntryCcy=null;buildCompactCcySelect('txPriceCcyWrap',null,onTxPriceCcyChange);el('txSaveBtn').textContent=mode==='buy'?'Add Buy':mode==='income'?'Add Income':'Record Sell';el('txSaveBtn').style.background=mode==='buy'?'var(--blue)':mode==='income'?'var(--accent)':'var(--green)';el('txQty').value='';if(el('txDate'))el('txDate').value=todayStr();if(el('txNotes'))el('txNotes').value='';
-  const _rate=getCurrRate(currentCurrency.code);el('txPrice').value=''; // leave empty, auto-fills as user types qty
+  el('txPrice').value=''; // leave empty, auto-fills as user types qty
   if(a.category==='commodity'){const comm=COMMODITIES.find(c=>c.id===a.commodityId)||COMMODITIES[0];if(!state.settings.lastTxUnit)state.settings.lastTxUnit={};const remembered=state.settings.lastTxUnit[a.commodityId];txUnit=(remembered&&comm.unitOptions.includes(remembered))?remembered:(a.unit||comm.defaultUnit);const ql0=el('txQtyLbl');if(ql0)ql0.textContent=unitQtyLabel(txUnit);buildCustomSelect('txUnitWrap',comm.unitOptions.map(u=>({value:u,label:u})),txUnit,v=>{txUnit=v;state.settings.lastTxUnit[a.commodityId]=v;saveState();const ql=el('txQtyLbl');if(ql)ql.textContent=unitQtyLabel(v);autoFillTxPrice();});}
   applyTxModeShape(mode,a);
   buildTxCashSelect(mode);
@@ -10476,7 +10472,6 @@ function applyTxModeShape(mode,a){
   const isInc=mode==='income';
   // Income and one-off holdings have no quantity.
   const noQ=isInc||assetNoQty(a);
-  const qw=el('qtyWrapper2')||null;
   const qrow=el('txQty')?el('txQty').parentElement:null;
   if(qrow)qrow.style.display=noQ?'none':'';
   const seg=el('txPriceModeSeg');if(seg)seg.style.display=noQ?'none':'';
@@ -11615,7 +11610,6 @@ function buildSpendAccountSelect(){
 }
 
 function saveSpend(){
-  const rate=getCurrRate(currentCurrency.code);
   const raw=parseFloat(el('spendAmount').value);
   if(isNaN(raw)||raw<=0){toast('Enter an amount','error');return;}
   const amount=moneyBase('spendAmount');
@@ -11949,7 +11943,6 @@ function renderBudgetEditor(){
     ? 'Applies to every month that has no plan of its own.'
     : 'Only '+monthLabel(budgetEditMonth)+'. Other months keep the default.';
   const src=budgetEditScope==='default'?budgetDefaults():((state.settings.budgets&&state.settings.budgets[budgetEditMonth])||budgetDefaults());
-  const rate=getCurrRate(currentCurrency.code);
   el('budgetFields').innerHTML=SPEND_GROUPS.map(g=>{
     const v=num(src[g.id]);
     const r=moneyRate('bg-'+g.id);
@@ -11981,7 +11974,6 @@ function updateBudgetTotal(){
   }else note.textContent='';
 }
 function saveBudget(){
-  const rate=getCurrRate(currentCurrency.code);
   const out={};let any=false;
   SPEND_GROUPS.forEach(g=>{
     const v=moneyBase('bg-'+g.id);
@@ -12001,7 +11993,6 @@ function saveBudget(){
 function seedBudgetFromLastMonth(){
   const last=monthSummary(shiftMonth(currentSpendMonth(),-1));
   if(!last.count){toast('No spending last month to copy','error');return;}
-  const rate=getCurrRate(currentCurrency.code);
   SPEND_GROUPS.forEach(g=>{
     setMoneyField('bg-'+g.id,num(last.byGroup[g.id]),0);
   });
@@ -12047,7 +12038,6 @@ function goalProjection(target,saved,monthly,dateStr){
 }
 function renderGoalProjection(){
   const host=el('goalProjection');if(!host)return;
-  const rate=getCurrRate(currentCurrency.code);
   const target=moneyBase('goalTarget')||0;
   const saved=moneyBase('goalSaved')||0;
   const monthly=moneyBase('goalMonthly')||0;
@@ -12931,7 +12921,7 @@ function compactNum(v){const a=Math.abs(v);if(a>=1e7)return (v/1e7).toFixed(2)+'
 function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=currentCurrency.sym,T=themeColors();const assets=state.assets;
   // Same function as the dashboard.
   const _PL=portfolioPnL();
-  const invested=_PL.invested,current=_PL.current,realized=_PL.realized;
+  const invested=_PL.invested,current=_PL.current;
   const pnl=_PL.pnl,pp=_PL.pct;
   const sc=el('anStats');
   if(sc)sc.innerHTML=[['INVESTED',fmt(invested),'',''],['CURRENT VALUE',fmt(current),'',''],['TOTAL P&L',(pnl>=0?'+':'')+fmt(pnl),'all-time',pnl>=0?'var(--green)':'var(--red)'],['RETURN',(pp>=0?'+':'')+pp.toFixed(2)+'%','on invested',pp>=0?'var(--green)':'var(--red)']].map(([l,v,s,c])=>`<div class="an-stat"><div class="l">${l}</div><div class="v"${c?` style="color:${c}"`:''}>${v}</div>${s?`<div class="s"${c?` style="color:${c}"`:''}>${s}</div>`:''}</div>`).join('');
@@ -13105,7 +13095,6 @@ function renderRebalance(){
   // In base currency, which is what buildRebalancePlan compares against.
   const cash = moneyBase('allocCashInput');
   const plan = buildRebalancePlan(isNaN(cash) ? 0 : cash);
-  const rate = getCurrRate(currentCurrency.code);
 
   if (!plan) {
     body.innerHTML = `<div class="empty-state" style="padding:14px 4px">
