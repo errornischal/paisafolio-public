@@ -3539,17 +3539,20 @@ function renderDashboard(){
     else{
       const cutD=rangeCutDate(currentPnlRange);
       const cutStr=cutD?ymdUTC(cutD):null;
-      if(cutStr){const baseSnap=[...hist].filter(p=>p.date<=cutStr).pop();
-        if(baseSnap)pnlBase=num(baseSnap.netWorth);}
+      // History that starts inside the window is measured from its first point.
+      const baseSnap=cutStr?([...hist].filter(p=>p.date<=cutStr).pop()||hist[0]):hist[0];
+      pnlBase=num(baseSnap.netWorth);
     }
   }
   const rangeChange=pnlBase!==null?(nw-pnlBase):PL.pnl;
   // Relative to the window start.
   const badgePct=(pnlBase!==null&&pnlBase>0)?(rangeChange/pnlBase)*100:PL.pct;
+  // A percent from zero or below means nothing.
+  const pctless=pnlBase!==null&&pnlBase<=0;
   const pos=rangeChange>=0;
   animateNum('nwAmount',nw);el('nwAssets').textContent=fmt(ta);el('nwLiab').textContent=fmt(ti);
   {const note=el('nwTrendNote');if(note)note.textContent='';}
-  const badge=el('nwBadge');badge.className='nw-badge '+(pos?'pos':'neg');badge.setAttribute('aria-label',(pos?'Up ':'Down ')+Math.abs(badgePct).toFixed(2)+'%, '+rangeLabel(currentPnlRange));badge.innerHTML=(pos?`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>`)+(pos?'+':'')+badgePct.toFixed(2)+'%';
+  const badge=el('nwBadge');badge.hidden=pctless;badge.className='nw-badge '+(pos?'pos':'neg');badge.setAttribute('aria-label',(pos?'Up ':'Down ')+Math.abs(badgePct).toFixed(2)+'%, '+rangeLabel(currentPnlRange));badge.innerHTML=(pos?`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>`)+(pos?'+':'')+badgePct.toFixed(2)+'%';
   const chg=el('nwChange');
   chg.className='nw-change '+(pos?'pos':'neg');
   chg.textContent=state.settings.hideBalance?fmt(rangeChange):(pos?'+':'\u2212')+fmt(Math.abs(rangeChange));
