@@ -3682,7 +3682,8 @@ function drawVisibleDeferred(){
   _deferSlots.forEach((slot,node)=>{
     if(!node.isConnected){_deferSlots.delete(node);return;}
     // Rect check; the observer only fires on crossings.
-    const r=node.getBoundingClientRect();
+    // Measure the card: a canvas hidden for lack of data has no size.
+    const r=(node.closest('.chart-card')||node).getBoundingClientRect();
     if(slot.gen!==_chartGen&&r.bottom>-400&&r.top<(window.innerHeight||0)+400&&r.width>0){
       slot.gen=_chartGen;
       try{slot.fn();}catch(e){console.warn('[chart]',e);}
@@ -4801,14 +4802,10 @@ function cycleGoalSort(){const i=GOAL_SORTS.indexOf(goalSort);goalSort=GOAL_SORT
 function renderDebts(){const owed=state.debts.filter(d=>d.type==='owed'),iowe=state.debts.filter(d=>d.type==='iowe');
   const rate=getCurrRate(currentCurrency.code);
   const to=owed.reduce((s,d)=>s+debtRemaining(d),0),ti=iowe.reduce((s,d)=>s+debtRemaining(d),0);
-  const accOwed=0,accIOwe=0;// already included in debtRemaining
   el('debtOwedTotal').textContent=fmt(to);
   el('debtIOweTotal').textContent=fmt(ti);
-  const net=to-ti;el('debtNet').textContent=fmt(Math.abs(net+accOwed-accIOwe));
+  const net=to-ti;el('debtNet').textContent=(net<0?'−':'')+fmt(Math.abs(net));
   el('debtNet').className='debt-sum-val '+(net>=0?'green':'red');
-  const ownedIntEl=el('debtOwedInterest');const iOweIntEl=el('debtIOweInterest');
-  if(ownedIntEl)ownedIntEl.textContent=accOwed>0?`+${fmt(accOwed)} interest`:'';
-  if(iOweIntEl)iOweIntEl.textContent=accIOwe>0?`+${fmt(accIOwe)} interest`:'';
   // Overdue banner
   const today=new Date();today.setHours(0,0,0,0);
   const overdueDebts=state.debts.filter(d=>d.due&&parseDay(d.due)<today);
@@ -12929,7 +12926,7 @@ function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=curr
   deferChart(ctxC,()=>{
   if(anCatChart){try{anCatChart.destroy();}catch(e){}anCatChart=null;}
   if(ctxC&&window.Chart&&catKeys.length){anCatChart=new Chart(ctxC,{type:'bar',data:{labels:catKeys.map(catLabel),datasets:[{label:'Invested',data:catKeys.map(k=>cats[k].inv*rate),backgroundColor:T.text3,borderRadius:5,barPercentage:.7},{label:'Current',data:catKeys.map(k=>cats[k].cur*rate),backgroundColor:catKeys.map(k=>catColors[k]||'#888'),borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:true,labels:{color:T.text2,font:{size:10},boxWidth:12}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:10}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
-  });
+  },true);
   const tw=el('catTableWrap');
   if(tw){if(!catKeys.length){tw.innerHTML='<div class="empty-state" style="padding:16px"><p style="font-size:11px">Add assets to see analytics</p></div>';}else{const rows=catKeys.map(k=>{const inv=cats[k].inv,cur=cats[k].cur,p=cur-inv,ppc=inv>0?p/inv*100:0,alloc=current>0?cur/current*100:0;return `<tr><td><span class="atype-chip" style="color:${readableInk(catColors[k]||'#888')};background:${(catColors[k]||'#888')}22">${catLabel(k)}</span></td><td>${fmt(inv)}</td><td style="font-weight:800">${fmt(cur)}</td><td class="${p>=0?'pos':'neg'}">${p>=0?'+':''}${fmt(p)}</td><td class="${ppc>=0?'pos':'neg'}">${ppc>=0?'+':''}${ppc.toFixed(1)}%</td><td>${alloc.toFixed(1)}%</td></tr>`;}).join('');tw.innerHTML=`<table class="atable atable-fixed"><colgroup><col class="col-cat"><col class="col-num"><col class="col-num"><col class="col-num"><col class="col-num"><col class="col-num"></colgroup><thead><tr><th>Category</th><th>Invested</th><th>Current</th><th><span class="th-full">Profit &amp; Loss</span><span class="th-short">P&amp;L</span></th><th>Return</th><th><span class="th-full">Allocation</span><span class="th-short">Alloc</span></th></tr></thead><tbody>${rows}</tbody></table>`;requestAnimationFrame(()=>initTableScrollFade('catTableWrap','catTableFade'));}}
   // Stablecoins are pegged; left out and noted.
@@ -12951,24 +12948,24 @@ function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=curr
   deferChart(ctxA,()=>{
   if(anAssetChart){try{anAssetChart.destroy();}catch(e){}anAssetChart=null;}
   if(ctxA&&window.Chart&&perf.length){anAssetChart=new Chart(ctxA,{type:'bar',data:{labels:perf.map(x=>x.n.length>10?x.n.slice(0,10)+'…':x.n),datasets:[{data:perf.map(x=>+x.pp.toFixed(2)),backgroundColor:perf.map(x=>x.pp>=0?T.green:T.red),borderRadius:5,barPercentage:.75, /* An unmoved holding gets a sliver, not a blank column */ minBarLength:3}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.parsed.y>=0?'+':'')+c.parsed.y+'%'}}},scales:{x:{ticks:{color:T.text2,font:{size:9},maxRotation:50,minRotation:30},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>v+'%'},grid:{color:T.border}}}}});}
-  });
+  },true);
   renderTreemap();
-  deferChart(el('incomeChart'),()=>renderIncomeReport());
+  deferChart(el('incomeChart'),()=>renderIncomeReport(),true);
   const ctxM=el('monthlyChart');
   deferChart(ctxM,()=>{
   if(anMonthChart){try{anMonthChart.destroy();}catch(e){}anMonthChart=null;}
   const months={};(state.transactions||[]).forEach(t=>{if(t.txType==='sell'||t.txType==='income'||t.transfer)return;const d=new Date(t.date);if(isNaN(d))return;const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');months[k]=(months[k]||0)+(t.amount||0);});
   const mk=Object.keys(months).sort().slice(-12);
   if(ctxM&&window.Chart&&mk.length){anMonthChart=new Chart(ctxM,{type:'bar',data:{labels:mk,datasets:[{data:mk.map(k=>months[k]*rate),backgroundColor:T.accent,borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:9}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
-  });
+  },true);
   // These three are cheap DOM, not canvas, so they stay eager.
   renderPnLSplit();
   renderHindsight();
   renderAgeing();
   renderRebalance();
-  deferChart(el('compositionChart'),()=>renderCompositionChart(themeColors(),currentCurrency.sym,getCurrRate(currentCurrency.code)));
-  deferChart(el('debtTimeChart'),()=>renderDebtTimeChart(themeColors(),currentCurrency.sym,getCurrRate(currentCurrency.code)));
-  deferChart(el('forecastChart'),()=>renderForecast());
+  deferChart(el('compositionChart'),()=>renderCompositionChart(themeColors(),currentCurrency.sym,getCurrRate(currentCurrency.code)),true);
+  deferChart(el('debtTimeChart'),()=>renderDebtTimeChart(themeColors(),currentCurrency.sym,getCurrRate(currentCurrency.code)),true);
+  deferChart(el('forecastChart'),()=>renderForecast(),true);
   drawVisibleDeferred();
 }
 
@@ -13067,7 +13064,7 @@ function renderAllocTargetRows(){
   const t = allocTargets();
   wrap.innerHTML = CAT_ORDER.map(c => `
     <div class="alloc-target-row">
-      <span class="alloc-dot" style="background:${NEWCAT_PALETTE[c]}"></span>
+      <span class="alloc-dot" style="background:${CAT_COLORS[c]}"></span>
       <span class="alloc-target-name">${esc(catLabel(c))}</span>
       <input class="alloc-target-input" type="number" min="0" max="100" inputmode="numeric"
              value="${t[c] ? num(t[c]) : ''}" placeholder="0"
@@ -13102,13 +13099,13 @@ function renderRebalance(){
   }
 
   const bar = plan.rows.map(r =>
-    `<span class="alloc-bar-seg" style="width:${r.currentPct.toFixed(2)}%;background:${NEWCAT_PALETTE[r.cat]}" title="${esc(catLabel(r.cat))} ${r.currentPct.toFixed(1)}%"></span>`).join('');
+    `<span class="alloc-bar-seg" style="width:${r.currentPct.toFixed(2)}%;background:${CAT_COLORS[r.cat]}" title="${esc(catLabel(r.cat))} ${r.currentPct.toFixed(1)}%"></span>`).join('');
 
   const rows = plan.rows.map(r => {
     const off = Math.abs(r.driftPct) >= 5;
     const sign = r.driftPct >= 0 ? '+' : '\u2212';
     return `<div class="alloc-row">
-      <span class="alloc-dot" style="background:${NEWCAT_PALETTE[r.cat]}"></span>
+      <span class="alloc-dot" style="background:${CAT_COLORS[r.cat]}"></span>
       <span class="alloc-row-name">${esc(catLabel(r.cat))}</span>
       <span class="alloc-row-val">${fmt(r.value)}</span>
       <span class="alloc-row-now">${r.currentPct.toFixed(1)}%</span>
@@ -13121,7 +13118,7 @@ function renderRebalance(){
     ? `<div class="alloc-plan">
          <div class="alloc-plan-hdr">To deploy ${fmt(plan.cash)}, buy</div>
          ${plan.buys.map(b => `<div class="alloc-plan-row">
-           <span class="alloc-dot" style="background:${NEWCAT_PALETTE[b.cat]}"></span>
+           <span class="alloc-dot" style="background:${CAT_COLORS[b.cat]}"></span>
            <span class="alloc-plan-name">${esc(catLabel(b.cat))}</span>
            <span class="alloc-plan-amt">${fmt(b.amount)}</span></div>`).join('')}
          <div class="alloc-plan-foot">Worst drift ${plan.maxDrift.toFixed(1)}% \u2192 ${plan.maxDriftAfter.toFixed(1)}% after. Nothing is sold.</div>
@@ -13150,18 +13147,18 @@ function renderCompositionChart(T,sym,rate){
   if(anCompChart){try{anCompChart.destroy();}catch(e){}anCompChart=null;}
   const data=buildCompositionSeries();
   const note=el('compositionNote');
-  if(!data||!window.Chart){
-    if(note)note.textContent=data?'Chart unavailable offline.':'Add a few transactions to see how your mix changes over time.';
-    c.style.display='none'; return;
+  if(!data||data.dates.length<2||!window.Chart){
+    if(note)note.textContent=!data?'Add a few transactions to see how your mix changes over time.':!window.Chart?'Chart unavailable offline.':'Transactions on two or more dates show how your mix changes.';
+    c.parentElement.style.display='none'; return;
   }
-  c.style.display='';
+  c.parentElement.style.display='';c.style.display='';
   if(note)note.textContent='What you put into each category, at cost, over time.';
   anCompChart=new Chart(c,{type:'line',data:{
     labels:data.dates.map(ds=>new Date(ds+'T00:00:00Z').toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'})),
     datasets:data.cats.map(cat=>({
       label:catLabel(cat),
       data:data.series[cat].map(v=>v*rate),
-      borderColor:NEWCAT_PALETTE[cat],backgroundColor:hexA(NEWCAT_PALETTE[cat],.5),
+      borderColor:CAT_COLORS[cat],backgroundColor:hexA(CAT_COLORS[cat],.5),
       borderWidth:1.5,fill:true,tension:.3,pointRadius:0,pointHoverRadius:4,
     }))},
     options:{responsive:true,maintainAspectRatio:false,
@@ -13180,11 +13177,11 @@ function renderDebtTimeChart(T,sym,rate){
   if(anDebtTimeChart){try{anDebtTimeChart.destroy();}catch(e){}anDebtTimeChart=null;}
   const data=buildDebtSeries();
   const note=el('debtTimeNote');
-  if(!data||!window.Chart){
-    if(note)note.textContent=data?'Chart unavailable offline.':'Record a loan or a debt to see its history here.';
-    c.style.display='none'; return;
+  if(!data||data.dates.length<2||!window.Chart){
+    if(note)note.textContent=!data?'Record a loan or a debt to see its history here.':!window.Chart?'Chart unavailable offline.':'The history draws once there is a second date to plot.';
+    c.parentElement.style.display='none'; return;
   }
-  c.style.display='';
+  c.parentElement.style.display='';c.style.display='';
   if(note)note.textContent='Principal still owed, based on lend and repayment dates. Interest not included.';
   anDebtTimeChart=new Chart(c,{type:'line',data:{
     labels:data.dates.map(ds=>new Date(ds+'T00:00:00Z').toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'})),
@@ -13228,8 +13225,10 @@ function renderForecast(){
   if(!reg||reg.n<3){
     if(note)note.textContent='Add a few days of history to unlock forecasting.';
     if(stats)stats.innerHTML='';
+    if(fc)fc.parentElement.style.display='none';
     return;
   }
+  if(fc)fc.parentElement.style.display='';
   const dailySlope=reg.slope;
   const horizonDays=forecastMonths*30;
   const histPts=(state.pnlHistory||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
