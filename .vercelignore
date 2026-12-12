@@ -1,0 +1,5 @@
+# Repo-only files that should not be served by the site.
+CLAUDE.md
+README.md
+*.sql
+android/
