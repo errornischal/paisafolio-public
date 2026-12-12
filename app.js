@@ -1658,7 +1658,11 @@ function setupAuthKeyListeners() {
 // STATE
 let state={assets:[],debts:[],goals:[],recurs:[],transactions:[],spends:[],settings:{currency:'NPR',baseCurrency:'NPR',hideBalance:false,theme:'dark',haptics:true,hapticStrength:'medium',reduceMotion:false,onboarded:false},lastUpdated:null,pnlHistory:[]};
 const CURRENCIES=[{code:'NPR',sym:'Rs.',name:'Nepali Rupee'},{code:'INR',sym:'₹',name:'Indian Rupee'},{code:'USD',sym:'$',name:'US Dollar'},{code:'EUR',sym:'€',name:'Euro'},{code:'GBP',sym:'£',name:'British Pound'},{code:'AUD',sym:'A$',name:'Australian Dollar'},{code:'CAD',sym:'CA$',name:'Canadian Dollar'},{code:'JPY',sym:'¥',name:'Japanese Yen'},{code:'CNY',sym:'CN¥',name:'Chinese Yuan'},{code:'AED',sym:'AED',name:'UAE Dirham'},{code:'SAR',sym:'SAR',name:'Saudi Riyal'},{code:'QAR',sym:'QAR',name:'Qatari Riyal'},{code:'KWD',sym:'KWD',name:'Kuwaiti Dinar'},{code:'BHD',sym:'BHD',name:'Bahraini Dinar'},{code:'OMR',sym:'OMR',name:'Omani Rial'},{code:'MYR',sym:'RM',name:'Malaysian Ringgit'},{code:'SGD',sym:'S$',name:'Singapore Dollar'},{code:'KRW',sym:'₩',name:'South Korean Won'},{code:'HKD',sym:'HK$',name:'Hong Kong Dollar'},{code:'THB',sym:'฿',name:'Thai Baht'},{code:'CHF',sym:'CHF',name:'Swiss Franc'},{code:'NZD',sym:'NZ$',name:'New Zealand Dollar'},{code:'PKR',sym:'₨',name:'Pakistani Rupee'},{code:'LKR',sym:'Rs',name:'Sri Lankan Rupee'},{code:'BDT',sym:'৳',name:'Bangladeshi Taka'},{code:'CNH',sym:'CNH',name:'Chinese Yuan Offshore'},{code:'ZAR',sym:'R',name:'South African Rand'},{code:'RUB',sym:'₽',name:'Russian Ruble'},{code:'TRY',sym:'₺',name:'Turkish Lira'},{code:'BRL',sym:'R$',name:'Brazilian Real'},];
-let livePrices={},fxRates={NPR:133.5,USD:1},currentCurrency=CURRENCIES[0];
+// Rough units per USD, used only until live rates arrive. INR follows the 1.6 NPR peg.
+const FX_FALLBACK={USD:1,NPR:141,INR:88.1,EUR:0.86,GBP:0.75,AUD:1.53,CAD:1.38,JPY:150,CNY:7.1,CNH:7.1,
+  AED:3.6725,SAR:3.75,QAR:3.64,KWD:0.307,BHD:0.376,OMR:0.3845,MYR:4.2,SGD:1.3,KRW:1400,HKD:7.78,
+  THB:32.5,CHF:0.8,NZD:1.72,PKR:281,LKR:300,BDT:122,ZAR:17.5,RUB:80,TRY:42,BRL:5.4};
+let livePrices={},fxRates={...FX_FALLBACK},currentCurrency=CURRENCIES[0];
 let editingAssetId=null,editingDebtId=null,editingGoalId=null,goalLinkedAssetIds=[];
 let buyPriceEntryCcy=null,liqValueEntryCcy=null,txPriceEntryCcy=null,currentPriceEntryCcy=null,isPricePerUnitMode=true,isTxPricePerUnitMode=true;
 function buildCompactCcySelect(cid,activeCcy,onChange){
@@ -2194,7 +2198,7 @@ function hasCustomRate(code){return customRateFor(code)!==null;}
 function baseCode(){return (state.settings&&state.settings.baseCurrency)||'NPR';}
 function baseCcy(){return CURRENCIES.find(c=>c.code===baseCode())||CURRENCIES[0];}
 // USD per 1 unit of the base, for the fallback when FX has not loaded yet.
-function fxOf(code){const v=fxRates[code];return (typeof v==='number'&&v>0)?v:(code==='NPR'?133.5:(code==='USD'?1:0));}
+function fxOf(code){const v=fxRates[code];return (typeof v==='number'&&v>0)?v:(FX_FALLBACK[code]||0);}
 function getCurrRate(code){
   const base=baseCode();
   if(code===base)return 1;
@@ -2238,7 +2242,7 @@ const TOLA_IN_GRAMS=11.6638;
 // Remember for the session once /api/* is known to be missing.
 let _vercelApiDown=false;
 
-async function fetchFxRates(){try{const d=await fetchJSON('https://open.er-api.com/v6/latest/USD');if(d&&d.rates){fxRates=d.rates;fxRates['USD']=1;fxFailCount=0;persistPrices();}}catch(e){fxFailCount++;}}
+async function fetchFxRates(){try{const d=await fetchJSON('https://open.er-api.com/v6/latest/USD');if(d&&d.rates){fxRates={...FX_FALLBACK,...d.rates};fxRates['USD']=1;fxFailCount=0;persistPrices();}}catch(e){fxFailCount++;}}
 
 // Direct-from-browser fallbacks (no Node/Vercel involved)
 const CG_DIRECT='https://api.coingecko.com/api/v3';
@@ -2282,7 +2286,7 @@ async function fetchMetals(){
     catch(e){ if(!window._metalsWarnShown){console.warn('fetchMetals:',e.message,'(further failures suppressed)');window._metalsWarnShown=true;} return; }
   }
   if(!d||!d.gold_tola_npr)return;
-  const npr=fxRates['NPR']||133.5;
+  const npr=fxRates['NPR']||FX_FALLBACK.NPR;
   const tolaToOz=31.1035/TOLA_IN_GRAMS;
   const goldUsdOz=(d.gold_tola_npr/npr)*tolaToOz;
   const silverUsdOz=(d.silver_tola_npr/npr)*tolaToOz;
@@ -2361,7 +2365,7 @@ async function fetchJSON(url,retries=2){let err;for(let i=0;i<=retries;i++){try{
   try{return JSON.parse(text);}catch(parseErr){throw new Error('NOT_JSON');}
 }catch(e){err=e;if(i<retries)await sleep(500*(i+1));}}throw err;}
 function persistPrices(){try{localStorage.setItem(PRICE_KEY,JSON.stringify({livePrices,fxRates,nepsePrices,nepseAsOf,ts:lastPriceTs||Date.now()}));}catch(e){}}
-function loadPriceCache(){try{const s=localStorage.getItem(PRICE_KEY);if(s){const d=JSON.parse(s);if(d.livePrices&&Object.keys(d.livePrices).length)livePrices=d.livePrices;if(d.fxRates&&Object.keys(d.fxRates).length)fxRates=d.fxRates;if(d.nepsePrices&&Object.keys(d.nepsePrices).length){nepsePrices=d.nepsePrices;nepseAsOf=d.nepseAsOf||null;}lastPriceTs=d.ts||null;}}catch(e){}}
+function loadPriceCache(){try{const s=localStorage.getItem(PRICE_KEY);if(s){const d=JSON.parse(s);if(d.livePrices&&Object.keys(d.livePrices).length)livePrices=d.livePrices;if(d.fxRates&&Object.keys(d.fxRates).length)fxRates={...FX_FALLBACK,...d.fxRates};if(d.nepsePrices&&Object.keys(d.nepsePrices).length){nepsePrices=d.nepsePrices;nepseAsOf=d.nepseAsOf||null;}lastPriceTs=d.ts||null;}}catch(e){}}
 function relTime(ts){if(!ts)return'never';const s=Math.floor((Date.now()-ts)/1000);if(s<8)return'just now';if(s<60)return s+'s ago';const m=Math.floor(s/60);if(m<60)return m+'m ago';const h=Math.floor(m/60);if(h<24)return h+'h ago';return Math.floor(h/24)+'d ago';}
 function updateSyncLabel(){const lu=el('lastUpdated');if(lu)lu.textContent=lastPriceTs?'Synced '+relTime(lastPriceTs):(priceFailCount?'Service busy, retrying…':'Connecting…');const dot=document.querySelector('.live-dot');if(dot){const stale=!lastPriceTs||(Date.now()-lastPriceTs)>180000;dot.style.background=stale?'var(--text3)':'var(--green)';dot.title=lastPriceTs?'Live prices · synced '+relTime(lastPriceTs):'Connecting to live prices…';}updateConnBanner();}
 function updateConnBanner(){
