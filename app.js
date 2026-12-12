@@ -6914,11 +6914,11 @@ function setIntType(t){intType=t;el('intTypeFlat').className='int-type-btn'+(t==
 function toggleCompound(){intCompound=!intCompound;const t=el('compoundToggle');t.className='toggle'+(intCompound?' on':'');t.setAttribute('aria-checked',intCompound?'true':'false');haptic('tap');}
 let intFlatFreq='month',chargeFrom='lend';
 function setIntFlatFreq(f){intFlatFreq=f;['day','week','month','year'].forEach(x=>{const b=el('intFlatFreq'+x.charAt(0).toUpperCase()+x.slice(1));if(b)b.className='freq-btn'+(x===f?' active':'');});}
-function daysAgoISO(n){const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().split('T')[0];}
+function daysAgoISO(n){const d=new Date();d.setDate(d.getDate()-n);return dayKey(d);}
 // Clamped to month end (31 Jan + 1 month = 28 Feb).
 function monthsAheadISO(n){const now=new Date();const day=now.getDate();const d=new Date(now.getFullYear(),now.getMonth()+n,1);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return dayKey(d);}
 let dueDateEnabled=false;
-function daysFromNowISO(n){const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().split('T')[0];}
+function daysFromNowISO(n){const d=new Date();d.setDate(d.getDate()+n);return dayKey(d);}
 function setDueDate(daysFromNow){el('debtDue').value=daysFromNowISO(daysFromNow);syncDueQuickBtns();}
 function syncDueQuickBtns(){const v=el('debtDue').value;const map={1:'dueQkTomorrow',7:'dueQk1Week',30:'dueQk1Month'};Object.entries(map).forEach(([days,id])=>{const b=el(id);if(b)b.className='freq-btn'+(v===daysFromNowISO(Number(days))?' active':'');});}
 function toggleDueDate(){dueDateEnabled=!dueDateEnabled;const t=el('dueDateToggle');t.className='toggle'+(dueDateEnabled?' on':'');t.setAttribute('aria-checked',dueDateEnabled?'true':'false');el('dueDateField').style.display=dueDateEnabled?'block':'none';if(dueDateEnabled){setDueDate(7);}else{el('debtDue').value='';syncDueQuickBtns();}}
@@ -8131,6 +8131,8 @@ function saveRecur(){const name=el('recurName').value.trim(),amt=parseFloat(el('
   const bill=recurKindValue==='bill';
   const isC=!bill&&recurCatValue==='crypto';
   if(editingRecurId){const r=state.recurs.find(x=>x.id===editingRecurId);if(!r)return;
+    // A rule that hasn't run yet follows its new start date.
+    if(!r.runCount&&r.start!==start)r.nextDue=start;
     r.name=name;r.amount=amtN;r.freq=recurFreqValue;r.category=recurCatValue;r.start=start;r.coinId=isC?recurCoinId:null;r.coinName=isC?recurCoinName:null;r.coinImage=isC?recurCoinImage:null;r.active=recurActiveVal;
     r.kind=bill?'bill':'invest';r.spendCat=bill?recurSpendCat:null;r.account=bill&&recurAccountChoice!==CASH_NONE?recurAccountChoice:null;
     saveState();closeModal('addRecurModal');renderPlan();haptic('success');toast(bill?'Recurring bill updated':'Recurring investment updated','success');return;
@@ -8144,17 +8146,18 @@ function saveRecur(){const name=el('recurName').value.trim(),amt=parseFloat(el('
 // RECURRING INVESTMENT EXECUTION
 async function runDueRecurs(silent){
   if(!state.recurs||!state.recurs.length)return;
-  const today=new Date();today.setHours(0,0,0,0);
+  // End of today: due days parse as local noon, so today's run is included.
+  const today=new Date();today.setHours(23,59,59,999);
   let ran=0,touchedAssets=false;
   for(const r of state.recurs){
     if(r.active===false)continue;
-    if(!r.nextDue)r.nextDue=r.start||today.toISOString().split('T')[0];
+    if(!r.nextDue)r.nextDue=r.start||todayStr();
     let guard=0;
     while(parseDay(r.nextDue)<=today&&guard<24){ // cap catch-up runs so a long-dormant rule doesn't explode
       // A missed cycle is dated on its due day.
       const dueIso=new Date(r.nextDue+'T12:00:00').toISOString();
       if(recurKind(r)==='bill')executeRecurBill(r,dueIso);
-      else{await executeRecurOnce(r);touchedAssets=true;}
+      else{await executeRecurOnce(r,dueIso);touchedAssets=true;}
       r.runCount=(r.runCount||0)+1;
       r.nextDue=nextDueAfter(r.nextDue,r.freq);
       ran++;guard++;
@@ -8163,25 +8166,26 @@ async function runDueRecurs(silent){
   if(ran>0){saveState();if(touchedAssets)trackPnLHistory();renderAll();if(!silent)toast(plural(ran,'recurring item')+' processed','success');}
 }
 function addDays(dateStr,days){const d=parseDay(dateStr);d.setDate(d.getDate()+days);return dayKey(d);}
-async function executeRecurOnce(r){
+async function executeRecurOnce(r,whenIso){
   const amountNPR=r.amount||0;if(amountNPR<=0)return;
-  if(recurKind(r)==='bill'){executeRecurBill(r);return;}
+  const when=whenIso||new Date().toISOString();
+  if(recurKind(r)==='bill'){executeRecurBill(r,when);return;}
   if(r.category==='crypto'&&r.coinId){
     let priceUsd=livePrices[r.coinId]?.usd;
     if(priceUsd==null)priceUsd=await fetchCoinPrice(r.coinId);
     if(priceUsd==null){ // No price: log as cash so the contribution isn't lost
-      logRecurAsCash(r);return;
+      logRecurAsCash(r,when);return;
     }
     const priceNPR=usdToNpr(priceUsd);const qty=amountNPR/priceNPR;
     let existing=state.assets.find(a=>a.category==='crypto'&&a.coinId===r.coinId);
     if(existing){const oldQty=existing.qty||0,oldCost=oldQty*(existing.buyPrice||0);const newQty=oldQty+qty;existing.buyPrice=(oldCost+amountNPR)/newQty;existing.qty=newQty;
-      state.transactions.push({id:uid(),assetId:existing.id,name:existing.name,category:'crypto',icon:existing.icon,coinImage:existing.coinImage,amount:amountNPR,qty,perUnit:priceNPR,txType:'buy',recurId:r.id,date:new Date().toISOString()});
+      state.transactions.push({id:uid(),assetId:existing.id,name:existing.name,category:'crypto',icon:existing.icon,coinImage:existing.coinImage,amount:amountNPR,qty,perUnit:priceNPR,txType:'buy',recurId:r.id,date:when});
     }else{const asset={id:uid(),category:'crypto',name:r.coinName||r.name,ticker:null,coinId:r.coinId,coinImage:r.coinImage,commodityId:null,unit:null,isNepse:false,propertyType:null,liquidityType:null,icon:'coins',qty,buyPrice:priceNPR,currentPrice:null,value:null,interest:null,maturity:null,date:todayStr(),notes:'Auto-created by recurring investment "'+r.name+'"'};
       state.assets.push(asset);
-      state.transactions.push({id:uid(),assetId:asset.id,name:asset.name,category:'crypto',icon:'coins',coinImage:r.coinImage,amount:amountNPR,qty,perUnit:priceNPR,txType:'buy',recurId:r.id,date:new Date().toISOString()});
+      state.transactions.push({id:uid(),assetId:asset.id,name:asset.name,category:'crypto',icon:'coins',coinImage:r.coinImage,amount:amountNPR,qty,perUnit:priceNPR,txType:'buy',recurId:r.id,date:when});
     }
   }else{
-    logRecurAsCash(r);
+    logRecurAsCash(r,when);
   }
 }
 // A bill becomes a normal expense, shaped like saveSpend() output.
@@ -8201,13 +8205,13 @@ function executeRecurBill(r,whenIso){
   state.spends.push(rec);
   applySpendCash(rec);
 }
-function logRecurAsCash(r){
+function logRecurAsCash(r,when){
   const amountNPR=r.amount||0;
   let existing=state.assets.find(a=>a.category==='liquidity'&&a.name.toLowerCase()===r.name.toLowerCase());
   let targetAsset;
   if(existing){existing.value=(existing.value||0)+amountNPR;targetAsset=existing;}
   else{targetAsset={id:uid(),category:'liquidity',name:r.name,ticker:null,coinId:null,coinImage:null,commodityId:null,unit:null,isNepse:false,propertyType:null,liquidityType:'Recurring Contribution',icon:'banknote',qty:null,buyPrice:null,currentPrice:null,value:amountNPR,interest:null,maturity:null,date:null,notes:'Auto-created by recurring investment "'+r.name+'"'};state.assets.push(targetAsset);}
-  state.transactions.push({id:uid(),assetId:targetAsset.id,name:r.name,category:'liquidity',icon:'banknote',coinImage:null,amount:amountNPR,qty:null,txType:'buy',recurId:r.id,date:new Date().toISOString()});
+  state.transactions.push({id:uid(),assetId:targetAsset.id,name:r.name,category:'liquidity',icon:'banknote',coinImage:null,amount:amountNPR,qty:null,txType:'buy',recurId:r.id,date:when});
 }
 function runRecurNow(id){const r=state.recurs.find(x=>x.id===id);if(!r)return;executeRecurOnce(r).then(()=>{r.runCount=(r.runCount||0)+1;r.nextDue=nextDueAfter(r.nextDue||todayStr(),r.freq);saveState();trackPnLHistory();renderAll();haptic('success');toast('Recorded this cycle for '+r.name,'success');});}
 // Local calendar day, not UTC.
@@ -12696,7 +12700,7 @@ function aiSnapshot(){
   });
   return {
     currency:currentCurrency.code,symbol:currentCurrency.sym,
-    today:today.toISOString().split('T')[0],
+    today:dayKey(today),
     netWorth:M(calcNetWorth()),
     totals:{
       assets:M((state.assets||[]).reduce((s,a)=>s+getAssetCurrentValue(a),0)),
