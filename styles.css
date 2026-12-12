@@ -2965,3 +2965,8 @@ body.no-anim .needs-dot{animation:none}
   #page-settings .page-hdr{max-width:920px;width:100%;box-sizing:border-box;padding-left:32px;padding-right:32px}
 }
 @media(min-width:1600px){#page-spend>:not(.page-hdr),.page>.habit-card{max-width:1440px}}
+
+/* iOS zooms the page into any field under 16px; only iOS matches this test. */
+@supports (-webkit-touch-callout:none){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}
+}
