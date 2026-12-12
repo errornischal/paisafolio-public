@@ -8,10 +8,10 @@ const RUNTIME = VERSION + '-runtime';
 const SHELL_PATHS = new Set([
   '/', '/index.html', '/styles.css', '/app.js', '/supabase.js', '/sb-config.js',
   '/admin.html', '/admin.js',
-  '/manifest.webmanifest', '/icon.svg', '/icon-maskable.svg',
+  '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
 ]);
 // Network-first like the shell, but not precached: almost nobody opens it.
-const SHELL_URLS = ['./', './index.html', './styles.css', './app.js', './supabase.js', './sb-config.js', './manifest.webmanifest', './icon.svg', './icon-maskable.svg'];
+const SHELL_URLS = ['./', './index.html', './styles.css', './app.js', './supabase.js', './sb-config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 // Self-hosted, precached and served cache-first: the bytes never change for a given filename.
 const FONT_URLS = [

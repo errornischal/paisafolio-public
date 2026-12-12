@@ -1353,6 +1353,16 @@ async function submitRecovery(){
     recoveryFail(navigator.onLine?'Could not reach the server.':'You are offline.');
   }finally{btn.disabled=false;btn.textContent='Set password';}
 }
+// Home screen shortcuts open the app with ?go=.
+function runLaunchShortcut(){
+  let go='';try{go=new URLSearchParams(location.search).get('go')||'';}catch(e){}
+  if(!go)return;
+  try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}
+  if(!state.settings.onboarded)return;
+  if(go==='expense'){goPage('spend');setTimeout(()=>openAddSpend('expense'),250);}
+  else if(go==='asset'){goPage('assets');setTimeout(openAddAsset,250);}
+  else if(go==='reports')goPage('analytics');
+}
 // Fallback when the recovery event fired before boot finished.
 function checkRecoveryUrl(){
   const h=window.location.hash||'',q=window.location.search||'';
@@ -1852,6 +1862,7 @@ function applyFonts(){
   const root = document.documentElement;
   const textId = (state.settings && state.settings.fontText) || 'poppins';
   const numId  = (state.settings && state.settings.fontNum)  || '';
+  _cssVarCache={};
   root.style.setProperty('--font', fontStack(textId));
   // Empty means "same as text", which is the default and needs no override.
   if (numId) root.style.setProperty('--font-num', fontStack(numId));
@@ -2095,7 +2106,14 @@ function txsForAsset(asset){
   return (state.transactions||[]).filter(t=>t.assetId?t.assetId===asset.id:(t.name===asset.name&&t.category===asset.category));
 }
 
-function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+// Cached per theme: reading computed style forces a style recalc.
+let _cssVarCache={},_cssVarTheme=null;
+function cssVar(n){
+  const t=document.documentElement.dataset.theme;
+  if(t!==_cssVarTheme){_cssVarCache={};_cssVarTheme=t;}
+  if(!(n in _cssVarCache))_cssVarCache[n]=getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  return _cssVarCache[n];
+}
 // Darken or lighten a palette colour until it meets contrast on the current theme.
 let _inkCache={};
 function readableInk(hex,min){
@@ -12309,9 +12327,15 @@ let _aiTuckTimer = null;
 // Position in pixels as one transform, so the snap animates.
 let _bubX = 0, _bubY = 0, _bubTucked = false, _bubReady = false;
 
+// Measured once per viewport size: reading it forces layout.
+let _bubSize = null;
+window.addEventListener('resize', () => { _bubSize = null; });
 function bubbleSize(){
+  if (_bubSize) return _bubSize;
   const b = el('aiBubble');
-  return { w: (b && b.offsetWidth) || 50, h: (b && b.offsetHeight) || 50 };
+  const s = { w: (b && b.offsetWidth) || 50, h: (b && b.offsetHeight) || 50 };
+  if (b && b.offsetWidth) _bubSize = s;
+  return s;
 }
 // Rest position, clear of the header and nav.
 function bubbleAnchor(side, yFrac){
@@ -13280,6 +13304,7 @@ async function init(){
   setTimeout(()=>{syncBackupsSub();maybeAutoBackup().then(syncBackupsSub);},2500);
   if(!state.settings.onboarded)setTimeout(startOnboarding,900);
   checkRecoveryUrl();
+  runLaunchShortcut();
   registerSW();
   await Promise.all([fetchPrices(false),fetchFxRates()]);
   runDueRecurs(true);
