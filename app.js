@@ -2106,6 +2106,9 @@ function txsForAsset(asset){
   return (state.transactions||[]).filter(t=>t.assetId?t.assetId===asset.id:(t.name===asset.name&&t.category===asset.category));
 }
 
+// The in-app switch or the system's reduce-motion setting.
+const _osReduce=window.matchMedia?matchMedia('(prefers-reduced-motion: reduce)'):null;
+function motionOff(){return !!(state.settings.reduceMotion||(_osReduce&&_osReduce.matches));}
 // Cached per theme: reading computed style forces a style recalc.
 let _cssVarCache={},_cssVarTheme=null;
 function cssVar(n){
@@ -2139,7 +2142,7 @@ function readableInk(hex,min){
 }
 function themeColors(){return{accent:cssVar('--accent'),red:cssVar('--red'),green:cssVar('--green'),text:cssVar('--text'),text2:cssVar('--text2'),text3:cssVar('--text3'),border:cssVar('--border2'),card:cssVar('--card')};}
 function resolveTheme(t){if(t==='auto')return(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';return t;}
-function applyTheme(t){const resolved=resolveTheme(t);_inkCache={};const root=document.documentElement;if(root.dataset.theme&&root.dataset.theme!==resolved&&!state.settings.reduceMotion){root.classList.add('theme-anim');clearTimeout(applyTheme._t);applyTheme._t=setTimeout(()=>root.classList.remove('theme-anim'),400);}root.dataset.theme=resolved;const m=el('metaTheme');if(m)m.content=cssVar('--bg');const sun=ICONS.sun,moon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;const tt=el('themeToggle');if(tt){tt.innerHTML=resolved==='dark'?sun.replace('<svg ','<svg width="15" height="15" '):moon;
+function applyTheme(t){const resolved=resolveTheme(t);_inkCache={};const root=document.documentElement;if(root.dataset.theme&&root.dataset.theme!==resolved&&!motionOff()){root.classList.add('theme-anim');clearTimeout(applyTheme._t);applyTheme._t=setTimeout(()=>root.classList.remove('theme-anim'),400);}root.dataset.theme=resolved;const m=el('metaTheme');if(m)m.content=cssVar('--bg');const sun=ICONS.sun,moon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;const tt=el('themeToggle');if(tt){tt.innerHTML=resolved==='dark'?sun.replace('<svg ','<svg width="15" height="15" '):moon;
   // The icon shows what a tap gives; the label must match.
   const nextLbl=resolved==='dark'?'Switch to the light theme':'Switch to the dark theme';
   tt.setAttribute('aria-label',nextLbl);tt.title=nextLbl;}
@@ -2834,7 +2837,7 @@ function renderAnimated(fn){
 }
 // Card arrival animation on page entry; the class is removed when done.
 function playPageArrival(pageId){
-  if(state.settings.reduceMotion)return;
+  if(motionOff())return;
   const page=el(pageId);if(!page)return;
   const targets=page.querySelectorAll('[data-arrive]');
   targets.forEach((n,i)=>{
@@ -3514,7 +3517,7 @@ const _numRaf={};
 function animateNum(id,to,fmtFn){const e=el(id);if(!e)return;const f=fmtFn||fmt;
   // Cancel the previous count-up so renders don't stack loops.
   if(_numRaf[id]){cancelAnimationFrame(_numRaf[id]);_numRaf[id]=null;}
-  if(state.settings.hideBalance||state.settings.reduceMotion){e.textContent=f(to);lastNum[id]=to;return;}
+  if(state.settings.hideBalance||motionOff()){e.textContent=f(to);lastNum[id]=to;return;}
   const from=lastNum[id]||0;lastNum[id]=to;if(Math.abs(to-from)<0.5){e.textContent=f(to);return;}const dur=600,t0=performance.now();
   function step(t){const k=Math.min(1,(t-t0)/dur),e2=1-Math.pow(1-k,3),v=from+(to-from)*e2;e.textContent=f(v);if(k<1){_numRaf[id]=requestAnimationFrame(step);}else{_numRaf[id]=null;e.textContent=f(to);}}
   _numRaf[id]=requestAnimationFrame(step);}
@@ -3710,7 +3713,7 @@ function renderMiniChart(nw){const c=el('miniChart');if(!c||!window.Chart)return
    }}
   const pts=thin?[hist.length?hist[0].netWorth:nw,nw]:hist.map(p=>p.netWorth);
   if(miniChartInst){try{miniChartInst.destroy();}catch(e){}miniChartInst=null;}const pos=pts.length<2||pts[pts.length-1]>=pts[0],T=themeColors(),col=pos?T.accent:T.red;
-  miniChartInst=new Chart(c,{type:'line',data:{labels:pts.map((_,i)=>i),datasets:[{data:pts,borderColor:col,borderWidth:2.2,tension:.4,fill:true,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,84);g.addColorStop(0,hexA(col,.24));g.addColorStop(1,hexA(col,0));return g;},pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:col,pointHoverBorderColor:T.card,pointHoverBorderWidth:2.5,pointStyle:'circle'}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{enabled:false,external:ctx=>buildHoverTooltip(ctx,'chartTooltip',i=>(thin?(i===0&&hist.length?hist[0].date:new Date().toISOString()):(hist[i]?.date||'')),{series:pts,sinceLabel:rangeLabel(currentPnlRange)==='all time'?'All time':'Over '+rangeLabel(currentPnlRange)})}},scales:{x:{display:false},y:{display:false,...paddedYRange(pts)}},interaction:{intersect:false,mode:'index'},onHover:(e,els,chart)=>{const wrap=el('miniChartWrap');if(els&&els.length){const x=els[0].element.x;chart._hoverX=x;if(wrap)wrap.classList.add('hovering');const vl=el('chartVLine');if(vl)vl.style.left=x+'px';}else{chart._hoverX=null;if(wrap)wrap.classList.remove('hovering');}chart.draw();}},plugins:[sharedCrosshairPlugin]});}
+  miniChartInst=new Chart(c,{type:'line',data:{labels:pts.map((_,i)=>i),datasets:[{data:pts,borderColor:col,borderWidth:2.2,tension:.4,fill:true,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,84);g.addColorStop(0,hexA(col,.24));g.addColorStop(1,hexA(col,0));return g;},pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:col,pointHoverBorderColor:T.card,pointHoverBorderWidth:2.5,pointStyle:'circle'}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{enabled:false,external:ctx=>buildHoverTooltip(ctx,'chartTooltip',i=>(thin?(i===0&&hist.length?hist[0].date:new Date().toISOString()):(hist[i]?.date||'')),{series:pts,sinceLabel:rangeLabel(currentPnlRange)==='all time'?'All time':'Over '+rangeLabel(currentPnlRange)})}},scales:{x:{display:false},y:{display:false,...paddedYRange(pts)}},interaction:{intersect:false,mode:'index'},onHover:(e,els,chart)=>{const wrap=el('miniChartWrap');if(els&&els.length){const x=els[0].element.x;chart._hoverX=x;if(wrap)wrap.classList.add('hovering');const vl=el('chartVLine');if(vl)vl.style.left=x+'px';}else{chart._hoverX=null;if(wrap)wrap.classList.remove('hovering');}chart.draw();}},plugins:[sharedCrosshairPlugin]});}
 function renderDonut(ta){
   if(donutChartInst&&chartUnchanged('donut',allocMode+'|'+state.settings.theme+'|'+state.assets.map(a=>a.id+':'+chartSigNum(getAssetCurrentValue(a))).join(','))) return;
   const catColors={crypto:'#f5a623',stock:'#4a9eff',commodity:'#ffd700',liquidity:'#16d6a4',property:'#a78bfa',other:'#ff7b3a'};const palette=['#f5a623','#4a9eff','#16d6a4','#a78bfa','#ff7b3a','#ffd700','#5aa6ff','#ff5b75','#00d4c8'];
@@ -3723,7 +3726,7 @@ function renderDonut(ta){
   el('allocLegend').innerHTML=entries.map(([k,v],i)=>`<div class="legend-item"><span class="legend-dot" style="background:${colors[i]}"></span><span class="legend-name">${esc(allocMode==='asset'?k:catLabel(k))}</span><span class="legend-pct">${ta>0?(v/ta*100).toFixed(1)+'%':'-'}</span></div>`).join('');
   // The legend is DOM; render it even without Chart.js.
   if(!window.Chart)return;
-  donutChartInst=new Chart(c,{type:'doughnut',data:{labels:entries.map(([k])=>allocMode==='asset'?k:catLabel(k)),datasets:[{data:entries.map(([,v])=>v),backgroundColor:colors,borderWidth:0,hoverOffset:5}]},options:{responsive:false,cutout:'72%',animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{enabled:false}}}});}
+  donutChartInst=new Chart(c,{type:'doughnut',data:{labels:entries.map(([k])=>allocMode==='asset'?k:catLabel(k)),datasets:[{data:entries.map(([,v])=>v),backgroundColor:colors,borderWidth:0,hoverOffset:5}]},options:{responsive:false,cutout:'72%',animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{enabled:false}}}});}
 function setAllocMode(m){allocMode=m;haptic('tap');el('allocSegCat').classList.toggle('on',m==='cat');el('allocSegAsset').classList.toggle('on',m==='asset');renderDonut(state.assets.reduce((s,a)=>s+getAssetCurrentValue(a),0));}
 function renderBreakdown(ta,to,ti){const rows=[{label:'Investments & Assets',val:ta,color:'var(--green)'},{label:'Owed to Me',val:to,color:'var(--accent)'},{label:'I Owe',val:ti,color:'var(--red)',neg:false}];
   el('breakdownList').innerHTML=rows.map(r=>`<div style="background:var(--card);border:1px solid var(--border);border-radius:11px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;color:var(--text2)">${r.label}</span><span style="font-size:13px;font-weight:700;color:${readableInk(r.color)}">${r.neg?'-':''}${fmt(r.val)}</span></div>`).join('');}
@@ -4949,7 +4952,7 @@ function toggleHabit(id,key){
   renderHabits({keepScroll:true});
   // The grid is rebuilt, so replay the pop on the changed cell.
   const cell=document.querySelector('.hb-cell[data-habit="'+CSS.escape(id)+'"][data-key="'+CSS.escape(key)+'"]');
-  if(cell&&!state.settings.reduceMotion){
+  if(cell&&!motionOff()){
     cell.classList.add(nowOn?'hb-pop':'hb-unpop');
     setTimeout(()=>cell.classList.remove('hb-pop','hb-unpop'),420);
   }
@@ -4962,7 +4965,7 @@ function habitDayCelebration(key,cell){
   if(list.length<2)return;
   if(!list.every(h=>habitDone(h.id,key)))return;
   haptic('success');
-  if(state.settings.reduceMotion)return;
+  if(motionOff())return;
   const col=[...document.querySelectorAll('.hb-cell[data-key="'+CSS.escape(key)+'"]')];
   col.forEach((c,i)=>{
     c.style.animationDelay=(i*45)+'ms';
@@ -5201,7 +5204,7 @@ function habitMonthStep(dir){ habitMonthSwap(dir); }
 function habitMonthSwap(dir,after){
   const sc=document.querySelector('.habit-scroll');
   const done=()=>{ if(typeof after==='function')after(); };
-  if(!sc||state.settings.reduceMotion||_hbSwapping){ shiftHabitMonth(dir); done(); return; }
+  if(!sc||motionOff()||_hbSwapping){ shiftHabitMonth(dir); done(); return; }
   _hbSwapping=true;
   const W=Math.max(120,Math.min(sc.clientWidth||260,340));
   const exitX=dir<0?W*0.5:-W*0.5;
@@ -5567,7 +5570,7 @@ function hcalCanGo(dir){
 function hcalSwap(dir){
   if(!hcalCanGo(dir))return;
   const g=el('hcalGrid'), d=g&&g.querySelector('.hcal-days');
-  if(!d||state.settings.reduceMotion||_hcalSwapping){shiftHabitCal(dir);return;}
+  if(!d||motionOff()||_hcalSwapping){shiftHabitCal(dir);return;}
   _hcalSwapping=true;
   const W=Math.max(120,Math.min(g.clientWidth||280,340));
   const exitX=dir<0?W*0.42:-W*0.42;
@@ -5912,7 +5915,7 @@ function renderPnLChart(){const c=el('pnlChart');if(!c||!window.Chart)return;if(
   const _s=buildNetWorthSeries();const hist=_s.length>=2?_s.slice(-30):null;
   if(hist)hist.forEach(p=>{labels.push(new Date(p.date).toLocaleDateString('en',{month:'short',day:'numeric'}));data.push(p.netWorth);});else{const nw=calcNetWorth();for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);labels.push(d.toLocaleDateString('en',{month:'short',day:'numeric'}));data.push(nw);}}
   const pos=data.length<2||data[data.length-1]>=data[0],T=themeColors(),col=pos?T.green:T.red;
-  pnlChartInst=new Chart(c,{type:'line',data:{labels,datasets:[{data,label:'Net Worth',borderColor:col,borderWidth:2.2,tension:.4,fill:true,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,110);g.addColorStop(0,hexA(col,.22));g.addColorStop(1,hexA(col,0));return g;},pointRadius:0,pointHoverRadius:6,pointBackgroundColor:col,pointHoverBackgroundColor:'#fff',pointHoverBorderColor:col,pointHoverBorderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{enabled:false,external:ctx=>buildHoverTooltip(ctx,'pnlChartTooltip',i=>labels[i]||'',{series:data,sinceLabel:'Over the window'})}},interaction:{intersect:false,mode:'index'},onHover:(e,els,chart)=>{const wrap=el('pnlChartWrap');if(els&&els.length){const x=els[0].element.x;chart._hoverX=x;if(wrap)wrap.classList.add('hovering');const vl=el('pnlChartVLine');if(vl)vl.style.left=x+'px';}else{chart._hoverX=null;if(wrap)wrap.classList.remove('hovering');}chart.draw();},scales:{x:{display:true,ticks:{color:T.text3,font:{size:9},maxRotation:0},grid:{display:false}},y:{display:false,...paddedYRange(data)}}},plugins:[sharedCrosshairPlugin]});}
+  pnlChartInst=new Chart(c,{type:'line',data:{labels,datasets:[{data,label:'Net Worth',borderColor:col,borderWidth:2.2,tension:.4,fill:true,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,110);g.addColorStop(0,hexA(col,.22));g.addColorStop(1,hexA(col,0));return g;},pointRadius:0,pointHoverRadius:6,pointBackgroundColor:col,pointHoverBackgroundColor:'#fff',pointHoverBorderColor:col,pointHoverBorderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{enabled:false,external:ctx=>buildHoverTooltip(ctx,'pnlChartTooltip',i=>labels[i]||'',{series:data,sinceLabel:'Over the window'})}},interaction:{intersect:false,mode:'index'},onHover:(e,els,chart)=>{const wrap=el('pnlChartWrap');if(els&&els.length){const x=els[0].element.x;chart._hoverX=x;if(wrap)wrap.classList.add('hovering');const vl=el('pnlChartVLine');if(vl)vl.style.left=x+'px';}else{chart._hoverX=null;if(wrap)wrap.classList.remove('hovering');}chart.draw();},scales:{x:{display:true,ticks:{color:T.text3,font:{size:9},maxRotation:0},grid:{display:false}},y:{display:false,...paddedYRange(data)}}},plugins:[sharedCrosshairPlugin]});}
 // SETTINGS
 // Read from the service worker's cache name, so it can't go stale.
 let BUILD_ID='web';
@@ -9616,8 +9619,8 @@ function revealTourStep(){
   const r0 = target.getBoundingClientRect();
   const needsScroll = r0.top < 80 || r0.bottom > window.innerHeight - 120;
   if (needsScroll) {
-    target.scrollIntoView({ block: 'center', behavior: state.settings.reduceMotion ? 'auto' : 'smooth' });
-    setTimeout(positionTour, state.settings.reduceMotion ? 20 : 380);
+    target.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' });
+    setTimeout(positionTour, motionOff() ? 20 : 380);
   }
   positionTour();
 }
@@ -9666,14 +9669,14 @@ function tourShowMe(){
   const s = TOUR[tourStep], t = s && tourTarget(s);
   if (!t) return;
   haptic('tap');
-  t.scrollIntoView({ block: 'center', behavior: state.settings.reduceMotion ? 'auto' : 'smooth' });
-  setTimeout(positionTour, state.settings.reduceMotion ? 20 : 440);
+  t.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' });
+  setTimeout(positionTour, motionOff() ? 20 : 440);
 }
 // Both entry points, the first run and the Settings row, now open this.
 function startOnboarding(){ startTour(); }
 function rerunTour(){ goPage('dash'); setTimeout(startTour, 320); }
 // CONFETTI
-function fireConfetti(){if(state.settings.reduceMotion)return;const cv=el('confetti');cv.style.display='block';const ctx=cv.getContext('2d'),W=cv.width=innerWidth,H=cv.height=innerHeight;const cols=['#f5a623','#16d6a4','#5aa6ff','#b39bff','#ff5b75','#ff7b3a'];let p=[];for(let i=0;i<120;i++)p.push({x:W/2+(Math.random()-.5)*120,y:H*.32,vx:(Math.random()-.5)*9,vy:Math.random()*-9-3,g:.28,s:Math.random()*7+4,c:cols[i%cols.length],r:Math.random()*6,vr:(Math.random()-.5)*.4,a:1});
+function fireConfetti(){if(motionOff())return;const cv=el('confetti');cv.style.display='block';const ctx=cv.getContext('2d'),W=cv.width=innerWidth,H=cv.height=innerHeight;const cols=['#f5a623','#16d6a4','#5aa6ff','#b39bff','#ff5b75','#ff7b3a'];let p=[];for(let i=0;i<120;i++)p.push({x:W/2+(Math.random()-.5)*120,y:H*.32,vx:(Math.random()-.5)*9,vy:Math.random()*-9-3,g:.28,s:Math.random()*7+4,c:cols[i%cols.length],r:Math.random()*6,vr:(Math.random()-.5)*.4,a:1});
   let t0=performance.now();(function f(t){ctx.clearRect(0,0,W,H);let alive=false;p.forEach(o=>{o.vy+=o.g;o.x+=o.vx;o.y+=o.vy;o.r+=o.vr;o.a=Math.max(0,1-(t-t0)/2200);if(o.a>0&&o.y<H+20){alive=true;ctx.save();ctx.globalAlpha=o.a;ctx.translate(o.x,o.y);ctx.rotate(o.r);ctx.fillStyle=o.c;ctx.fillRect(-o.s/2,-o.s/2,o.s,o.s*.6);ctx.restore();}});if(alive)requestAnimationFrame(f);else cv.style.display='none';})(t0);}
 // GESTURES
 function noSwipe(t){return t.closest&&t.closest('.tx-summary,.cat-bar,#habitChart,.habit-scroll,.hb-trend,.pnl-filter-row,.asset-type-row,.movers-scroll,.insights,.custom-select-dropdown,.ccy-sel-dropdown,.coin-suggestions,.cs-wrap,input,canvas,.modal-overlay,.alloc-card,.stat-grid,.breakdownList,#breakdownList,.recent-card,.alloc-body,.assets-table-wrap,.assets-summary-scroll,table,th,td');}
@@ -10212,7 +10215,7 @@ function renderInsights(ta,to,ti,nw,totalPnL,pct,best,worst){const box=el('insig
   if(soonDebt){const lbl=soonDebt.days<0?'Overdue':(soonDebt.days===0?'Due today':'Due in '+soonDebt.days+'d');C('alert',soonDebt.days<0?red:acc,(soonDebt.owed?'Collect: ':'Pay: ')+clip(soonDebt.name,11),lbl);}
   if(!chips.length){box.style.display='none';return;}box.style.display='flex';box.innerHTML=chips.map((c,i)=>c.replace('class="chip"',`class="chip" style="animation-delay:${_animateEnter?i*45:0}ms"`)).join('');}
 // RIPPLE
-function setupRipple(){document.addEventListener('pointerdown',e=>{const t=e.target.closest('.add-btn,.submit-btn,.nav-item,.empty-cta,.cat-pill,.pnl-pill,.act-pill,.preset-btn,.hdr-btn');if(!t||state.settings.reduceMotion)return;const r=t.getBoundingClientRect(),d=Math.max(r.width,r.height),x=e.clientX-r.left-d/2,y=e.clientY-r.top-d/2;t.classList.add('rippling');const s=document.createElement('span');s.className='ripple';s.style.width=s.style.height=d+'px';s.style.left=x+'px';s.style.top=y+'px';t.appendChild(s);setTimeout(()=>s.remove(),560);},{passive:true});}
+function setupRipple(){document.addEventListener('pointerdown',e=>{const t=e.target.closest('.add-btn,.submit-btn,.nav-item,.empty-cta,.cat-pill,.pnl-pill,.act-pill,.preset-btn,.hdr-btn');if(!t||motionOff())return;const r=t.getBoundingClientRect(),d=Math.max(r.width,r.height),x=e.clientX-r.left-d/2,y=e.clientY-r.top-d/2;t.classList.add('rippling');const s=document.createElement('span');s.className='ripple';s.style.width=s.style.height=d+'px';s.style.left=x+'px';s.style.top=y+'px';t.appendChild(s);setTimeout(()=>s.remove(),560);},{passive:true});}
 // FAB removed
 function openPalette(){const c=el('cmdk');c.dataset.openedAt=String(Date.now());c.classList.add('open');c.setAttribute('aria-hidden','false');paletteSel=0;el('cmdkInput').value='';renderPalette();syncBodyScrollLock();pushModalHistory();setTimeout(()=>el('cmdkInput').focus(),80);haptic('tap');}
 function closePalette(){const c=el('cmdk');c.classList.remove('open');c.setAttribute('aria-hidden','true');syncBodyScrollLock();popModalHistoryIfNeeded();}
@@ -11781,7 +11784,7 @@ function renderSpendDayChart(k,sum){
   spendDayChart=new Chart(el('spendDayChart'),{type:'bar',
     data:{labels:data.map((_,i)=>i+1),datasets:[{data,backgroundColor:colors,borderRadius:3,barPercentage:.82,categoryPercentage:.92}]},
     options:{responsive:true,maintainAspectRatio:false,
-      animation:{duration:state.settings.reduceMotion?0:400},
+      animation:{duration:motionOff()?0:400},
       plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
         title:c=>monthLabel(k).split(' ')[0]+' '+c[0].label,
         label:c=>sym+(c.parsed.y*rate).toFixed(2)}}},
@@ -11845,7 +11848,7 @@ function renderPaceChart(k,st){
        fill:true,backgroundColor:(st.statusId==='over'?'rgba(239,100,97,.13)':'rgba(91,142,125,.15)'),tension:.25,spanGaps:false},
     ]},
     options:{responsive:true,maintainAspectRatio:false,
-      animation:{duration:state.settings.reduceMotion?0:450},
+      animation:{duration:motionOff()?0:450},
       interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
         title:c=>'Day '+c[0].label,
@@ -12088,7 +12091,7 @@ function renderGoalProjChart(p){
     {data:saved,borderColor:good?cssVar('--green'):cssVar('--red'),borderWidth:2.5,pointRadius:0,
      tension:.1,fill:true,backgroundColor:good?'rgba(91,142,125,.14)':'rgba(200,80,80,.12)'},
   ]},options:{responsive:true,maintainAspectRatio:false,
-    animation:{duration:state.settings.reduceMotion?0:400},
+    animation:{duration:motionOff()?0:400},
     interaction:{mode:'index',intersect:false},
     plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
       label:c=>(c.datasetIndex===0?'Target ':'Saved ')+sym+(c.parsed.y*rate).toFixed(0)}}},
@@ -12161,7 +12164,7 @@ function renderIncomeReport(){
     {type:'bar',data:vals,backgroundColor:cssVar('--green'),borderRadius:4,barPercentage:.7,order:2},
     {type:'line',data:cum,borderColor:T.accent,borderWidth:2,pointRadius:0,tension:.3,yAxisID:'y2',order:1,fill:false},
   ]},options:{responsive:true,maintainAspectRatio:false,
-    animation:{duration:state.settings.reduceMotion?0:450},
+    animation:{duration:motionOff()?0:450},
     interaction:{mode:'index',intersect:false},
     plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
       label:c=>(c.datasetIndex===0?'This month ':'Total ')+sym+(c.parsed.y*rate).toFixed(0)}}},
@@ -12822,7 +12825,7 @@ function aiRevealDelay(){
 let _aiRevealStop=false;
 function revealAnswer(msg){
   const delay=aiRevealDelay();
-  if(delay===0||state.settings.reduceMotion){msg.shown=msg.text.length;return Promise.resolve();}
+  if(delay===0||motionOff()){msg.shown=msg.text.length;return Promise.resolve();}
   _aiRevealStop=false;
   return new Promise(resolve=>{
     const total=msg.text.length;
@@ -12924,7 +12927,7 @@ function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=curr
   const ctxC=el('catBarChart');
   deferChart(ctxC,()=>{
   if(anCatChart){try{anCatChart.destroy();}catch(e){}anCatChart=null;}
-  if(ctxC&&window.Chart&&catKeys.length){anCatChart=new Chart(ctxC,{type:'bar',data:{labels:catKeys.map(catLabel),datasets:[{label:'Invested',data:catKeys.map(k=>cats[k].inv*rate),backgroundColor:T.text3,borderRadius:5,barPercentage:.7},{label:'Current',data:catKeys.map(k=>cats[k].cur*rate),backgroundColor:catKeys.map(k=>catColors[k]||'#888'),borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:true,labels:{color:T.text2,font:{size:10},boxWidth:12}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:10}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
+  if(ctxC&&window.Chart&&catKeys.length){anCatChart=new Chart(ctxC,{type:'bar',data:{labels:catKeys.map(catLabel),datasets:[{label:'Invested',data:catKeys.map(k=>cats[k].inv*rate),backgroundColor:T.text3,borderRadius:5,barPercentage:.7},{label:'Current',data:catKeys.map(k=>cats[k].cur*rate),backgroundColor:catKeys.map(k=>catColors[k]||'#888'),borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:true,labels:{color:T.text2,font:{size:10},boxWidth:12}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:10}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
   },true);
   const tw=el('catTableWrap');
   if(tw){if(!catKeys.length){tw.innerHTML='<div class="empty-state" style="padding:16px"><p style="font-size:11px">Add assets to see analytics</p></div>';}else{const rows=catKeys.map(k=>{const inv=cats[k].inv,cur=cats[k].cur,p=cur-inv,ppc=inv>0?p/inv*100:0,alloc=current>0?cur/current*100:0;return `<tr><td><span class="atype-chip" style="color:${readableInk(catColors[k]||'#888')};background:${(catColors[k]||'#888')}22">${catLabel(k)}</span></td><td>${fmt(inv)}</td><td style="font-weight:800">${fmt(cur)}</td><td class="${p>=0?'pos':'neg'}">${p>=0?'+':''}${fmt(p)}</td><td class="${ppc>=0?'pos':'neg'}">${ppc>=0?'+':''}${ppc.toFixed(1)}%</td><td>${alloc.toFixed(1)}%</td></tr>`;}).join('');tw.innerHTML=`<table class="atable atable-fixed"><colgroup><col class="col-cat"><col class="col-num"><col class="col-num"><col class="col-num"><col class="col-num"><col class="col-num"></colgroup><thead><tr><th>Category</th><th>Invested</th><th>Current</th><th><span class="th-full">Profit &amp; Loss</span><span class="th-short">P&amp;L</span></th><th>Return</th><th><span class="th-full">Allocation</span><span class="th-short">Alloc</span></th></tr></thead><tbody>${rows}</tbody></table>`;requestAnimationFrame(()=>initTableScrollFade('catTableWrap','catTableFade'));}}
@@ -12946,7 +12949,7 @@ function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=curr
   const ctxA=el('assetBarChart');
   deferChart(ctxA,()=>{
   if(anAssetChart){try{anAssetChart.destroy();}catch(e){}anAssetChart=null;}
-  if(ctxA&&window.Chart&&perf.length){anAssetChart=new Chart(ctxA,{type:'bar',data:{labels:perf.map(x=>x.n.length>10?x.n.slice(0,10)+'…':x.n),datasets:[{data:perf.map(x=>+x.pp.toFixed(2)),backgroundColor:perf.map(x=>x.pp>=0?T.green:T.red),borderRadius:5,barPercentage:.75, /* An unmoved holding gets a sliver, not a blank column */ minBarLength:3}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.parsed.y>=0?'+':'')+c.parsed.y+'%'}}},scales:{x:{ticks:{color:T.text2,font:{size:9},maxRotation:50,minRotation:30},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>v+'%'},grid:{color:T.border}}}}});}
+  if(ctxA&&window.Chart&&perf.length){anAssetChart=new Chart(ctxA,{type:'bar',data:{labels:perf.map(x=>x.n.length>10?x.n.slice(0,10)+'…':x.n),datasets:[{data:perf.map(x=>+x.pp.toFixed(2)),backgroundColor:perf.map(x=>x.pp>=0?T.green:T.red),borderRadius:5,barPercentage:.75, /* An unmoved holding gets a sliver, not a blank column */ minBarLength:3}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.parsed.y>=0?'+':'')+c.parsed.y+'%'}}},scales:{x:{ticks:{color:T.text2,font:{size:9},maxRotation:50,minRotation:30},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>v+'%'},grid:{color:T.border}}}}});}
   },true);
   renderTreemap();
   deferChart(el('incomeChart'),()=>renderIncomeReport(),true);
@@ -12955,7 +12958,7 @@ function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=curr
   if(anMonthChart){try{anMonthChart.destroy();}catch(e){}anMonthChart=null;}
   const months={};(state.transactions||[]).forEach(t=>{if(t.txType==='sell'||t.txType==='income'||t.transfer)return;const d=new Date(t.date);if(isNaN(d))return;const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');months[k]=(months[k]||0)+(t.amount||0);});
   const mk=Object.keys(months).sort().slice(-12);
-  if(ctxM&&window.Chart&&mk.length){anMonthChart=new Chart(ctxM,{type:'bar',data:{labels:mk,datasets:[{data:mk.map(k=>months[k]*rate),backgroundColor:T.accent,borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:9}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
+  if(ctxM&&window.Chart&&mk.length){anMonthChart=new Chart(ctxM,{type:'bar',data:{labels:mk,datasets:[{data:mk.map(k=>months[k]*rate),backgroundColor:T.accent,borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:9}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
   },true);
   // These three are cheap DOM, not canvas, so they stay eager.
   renderPnLSplit();
@@ -13161,7 +13164,7 @@ function renderCompositionChart(T,sym,rate){
       borderWidth:1.5,fill:true,tension:.3,pointRadius:0,pointHoverRadius:4,
     }))},
     options:{responsive:true,maintainAspectRatio:false,
-      animation:{duration:state.settings.reduceMotion?0:450},
+      animation:{duration:motionOff()?0:450},
       interaction:{intersect:false,mode:'index'},
       plugins:{legend:{display:true,labels:{color:T.text2,font:{size:9},boxWidth:10,padding:8}},
         tooltip:{callbacks:{label:x=>x.dataset.label+': '+sym+compactNum(x.parsed.y)}}},
@@ -13191,7 +13194,7 @@ function renderDebtTimeChart(T,sym,rate){
        borderColor:T.red,backgroundColor:hexA(T.red,.16),borderWidth:2,fill:true,tension:.25,pointRadius:0,pointHoverRadius:4},
     ]},
     options:{responsive:true,maintainAspectRatio:false,
-      animation:{duration:state.settings.reduceMotion?0:450},
+      animation:{duration:motionOff()?0:450},
       interaction:{intersect:false,mode:'index'},
       plugins:{legend:{display:true,labels:{color:T.text2,font:{size:9},boxWidth:10,padding:8}},
         tooltip:{callbacks:{label:x=>x.dataset.label+': '+sym+compactNum(Math.abs(x.parsed.y))}}},
@@ -13254,7 +13257,7 @@ function renderForecast(){
       {label:'Range low',data:lower,borderWidth:0,pointRadius:0,backgroundColor:'transparent',fill:false,tension:.3},
       {label:'Actual',data:actual,borderColor:T.accent,backgroundColor:T.accent,borderWidth:2.5,pointRadius:0,tension:.3,spanGaps:false},
       {label:'Projected',data:projected,borderColor:T.text2,borderDash:[5,4],borderWidth:2,pointRadius:0,tension:.3,spanGaps:true}
-    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},
+    ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},
       plugins:{legend:{display:false},tooltip:{filter:c=>c.dataset.label==='Actual'||c.dataset.label==='Projected',callbacks:{label:c=>(c.dataset.label==='Actual'?'Net worth: ':'Projected: ')+sym+compactNum(c.parsed.y)}}},
       interaction:{mode:'index',intersect:false},
       scales:{x:{ticks:{color:T.text3,font:{size:9},maxTicksLimit:8},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});
