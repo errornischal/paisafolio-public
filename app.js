@@ -8364,7 +8364,10 @@ async function runExportWizard() {
       </div>
     </div>`;
 }
-function csvEscape(v){if(v==null)return'';const s=String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+// Text that a spreadsheet would run as a formula gets a leading apostrophe; plain numbers stay numbers.
+function csvEscape(v){if(v==null)return'';let s=String(v);
+  if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s)&&!/^[-+]?\d+(\.\d+)?$/.test(s))s="'"+s;
+  return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function exportTransactionsCSV(){
   const rate=getCurrRate(currentCurrency.code),cur=currentCurrency.code;
   const rows=[['Date','Asset','Category','Type','Quantity','Unit','Price Per Unit','Amount ('+cur+')','Realized P&L ('+cur+')']];
@@ -13297,7 +13300,7 @@ function renderForecast(){
   if(note)note.textContent=`Linear trend from ${reg.n} data points · for guidance only, not financial advice.`;
 }
 // CSV EXPORT
-function downloadCSV(name,rows){const csv=rows.map(r=>r.map(csvEscape).join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();haptic('success');toast('CSV exported','success');}
+function downloadCSV(name,rows){const csv=rows.map(r=>r.map(csvEscape).join(',')).join('\r\n');const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();haptic('success');toast('CSV exported','success');}
 function exportHoldingsCSV(){const rate=getCurrRate(currentCurrency.code),sym=currentCurrency.code;if(!state.assets.length){toast('No assets to export','error');return;}const rows=[['Name','Category','Holdings','Unit','Avg Buy ('+sym+')','Current Price ('+sym+')','Invested ('+sym+')','Value ('+sym+')','P&L ('+sym+')','Return %']];
   state.assets.forEach(a=>{const inv=a.category==='liquidity'?(a.value||0):((a.buyPrice||0)*assetUnits(a));const cv=getAssetCurrentValue(a),pnl=getAssetPnL(a),pp=getAssetPnLPct(a),cur=getAssetCurrentPrice(a);rows.push([stripParens(a.name),catLabel(a.category),a.qty||'',a.unit||'',a.buyPrice?(a.buyPrice*rate).toFixed(2):'',cur!=null?(cur*rate).toFixed(2):'',(inv*rate).toFixed(2),(cv*rate).toFixed(2),pnl!=null?(pnl*rate).toFixed(2):'',pp!=null?pp.toFixed(2):'']);});
   downloadCSV('paisafolio-holdings-'+todayStr()+'.csv',rows);}
