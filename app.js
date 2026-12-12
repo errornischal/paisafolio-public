@@ -8515,7 +8515,7 @@ function exportAssetCSV(data,safeName,dateStr){
 }
 function buildAssetMarkdown(data){
   const{a,rows,cur,summary}=data;
-  const esc2=v=>String(v==null?'':v).replace(/\|/g,'\\|');
+  const esc2=v=>String(v==null?'':v).replace(/\|/g,'\\|').replace(/\r?\n/g,' ');
   let md=`# ${a.name}, Transaction History\n\n`;
   md+=`**Category:** ${catLabel(a.category||'')}${a.unit?'  \n**Unit:** '+a.unit:''}\n\n`;
   md+='## Summary\n\n';
