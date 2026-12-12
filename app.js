@@ -2644,6 +2644,14 @@ function getLivePricePerUnitNPR(a, unit){
   }
   return null;
 }
+// Before a balance changes, credit the interest earned so far, so later interest
+// accrues only on money that was actually there.
+function creditInterest(a){
+  const acc=calcLiquidityAccrued(a);if(!(acc>0))return;
+  a.value=(a.value||0)+acc;a.interestEarned=(a.interestEarned||0)+acc;a.interestSince=new Date().toISOString();
+}
+// Interest credited so far plus what is accruing now.
+function liqInterestTotal(a){return (a.interestEarned||0)+calcLiquidityAccrued(a);}
 function calcLiquidityAccrued(a){
   if(a.category!=='liquidity'||!a.interest||!a.interestSince)return 0;
   const rate=parseFloat(a.interest);if(!rate||rate<=0)return 0;
@@ -2691,7 +2699,7 @@ function assetCost(a){
 function getAssetPnL(a){
   if(a.category==='liquidity'){
     // The deposit is not a gain; accrued interest is.
-    const acc=calcLiquidityAccrued(a);
+    const acc=liqInterestTotal(a);
     return acc>0?acc:null;
   }
   const cp=getAssetCurrentPrice(a);if(cp===null)return null;
@@ -4224,7 +4232,7 @@ function saveEditTx(){
     if(_cashDelta&&(a.value||0)+_cashDelta<-1e-9){toast(a.name+' only has '+fmt(a.value||0),'error');return;}
     t.date=el('editTxDate').value?dayToISO(el('editTxDate').value):t.date;
     {const err=resyncCashLegs(t,_newAmt);if(err){toast(err,'error');return;}}
-    if(_cashDelta)a.value=(a.value||0)+_cashDelta;
+    if(_cashDelta){creditInterest(a);a.value=(a.value||0)+_cashDelta;}
     t.amount=_newAmt;
     t.notes=el('editTxNotes').value||null;
     recalcAssetFromTransactions(a);trackPnLHistory();
@@ -4297,6 +4305,7 @@ function resyncCashLegs(t,newTotalNPR){
       leg.qty=units;leg.enteredQty=units;leg.perUnit=per;leg.amount=newTotalNPR;
       if(replay.indexOf(acct)<0)replay.push(acct);
     }else{
+      creditInterest(acct);
       acct.value=(acct.value||0)+(out?1:-1)*(leg.amount||0);   // take the old movement back out
       acct.value=(acct.value||0)+(out?-1:1)*newTotalNPR;       // and put the corrected one in
       leg.amount=newTotalNPR;leg.perUnit=newTotalNPR;
@@ -4336,7 +4345,7 @@ async function deleteEditTx(){
     const holdings=new Set();
     group.forEach(x=>{const acct=assetOf(x);if(acct&&acct.category!=='liquidity')holdings.add(acct);});
     holdings.forEach(reconcileLedger);
-    group.forEach(x=>{const acct=assetOf(x);if(acct&&acct.category==='liquidity')acct.value=(acct.value||0)-cashEffect(x);});
+    group.forEach(x=>{const acct=assetOf(x);if(acct&&acct.category==='liquidity'){creditInterest(acct);acct.value=(acct.value||0)-cashEffect(x);}});
     const ids=new Set(group.map(x=>x.id));
     state.transactions=state.transactions.filter(x=>!ids.has(x.id));
     holdings.forEach(acct=>recalcAssetFromTransactions(acct,{emptied:!txsForAsset(acct).some(x=>x.txType!=='income')}));
@@ -4895,7 +4904,8 @@ function calcAccrued(d,asOf){
     if(bal<=0||to<=from)return;
     const periods=((to-from)/864e5)/periodDays;
     if(type==='flat'){ accrued+=flat*periods; return; }
-    if(d.interest.compound){ accrued+=bal*(Math.pow(1+rate,periods)-1); return; }
+    // Unpaid interest compounds too.
+    if(d.interest.compound){ accrued+=(bal+accrued)*(Math.pow(1+rate,periods)-1); return; }
     accrued+=bal*rate*periods;
   };
   for(const e of events){
@@ -6994,6 +7004,12 @@ function saveAsset(){let name='',ticker=null,coinId=null,coinImage=null,commodit
   if(editingAssetId){
     const i=state.assets.findIndex(a=>a.id===editingAssetId);
     const prev=i!==-1?state.assets[i]:null;
+    // Keep interest earned; a new balance or rate starts accruing afresh.
+    if(prev&&asset.category==='liquidity'&&asset.interest){
+      if(prev.interestEarned)asset.interestEarned=prev.interestEarned;
+      if(Math.abs(num(prev.value)-num(asset.value))>0.01||String(prev.interest)!==String(asset.interest)){
+        asset.interestEarned=(prev.interestEarned||0)+calcLiquidityAccrued(prev);asset.interestSince=new Date().toISOString();}
+    }
     if(i!==-1)state.assets[i]=asset;
     // Rename the stored copies too, matched by the old identity; backfill assetId.
     if(prev){
@@ -7062,7 +7078,7 @@ function saveAsset(){let name='',ticker=null,coinId=null,coinImage=null,commodit
   if(existing){
     if(selectedAssetType==='liquidity'){
       // Liquidity: just add to the balance, record as a deposit transaction
-      const addVal=value||0;existing.value=(existing.value||0)+addVal;
+      const addVal=value||0;creditInterest(existing);existing.value=(existing.value||0)+addVal;
       if(el('liquidityInterest').value){existing.interest=el('liquidityInterest').value;if(!existing.interestSince)existing.interestSince=todayStr();}
       if(el('liquidityMaturity').value)existing.maturity=el('liquidityMaturity').value;
       if(el('liquidityNotes').value.trim())existing.notes=el('liquidityNotes').value.trim();
@@ -7199,6 +7215,7 @@ function saveLiqTx(id){
   const amtNPR=moneyBase('liqAmt');
   if(isNaN(amtNPR)||amtNPR<=0){toast('Enter an amount','error');return;}
   if(liqMode==='transfer')return saveLiqTransfer(a,amtNPR);
+  creditInterest(a);
   if(liqMode==='withdraw'&&amtNPR>(a.value||0)+1e-9){toast('That is more than the balance','error');return;}
   const delta=liqMode==='withdraw'?-amtNPR:amtNPR;
   a.value=(a.value||0)+delta;
@@ -7250,7 +7267,7 @@ function openAssetDetail(id){const a=state.assets.find(x=>x.id===id);if(!a)retur
   const isCommodityTx=a.category==='commodity';
   const canEarn=a.category==='stock'||a.category==='property';
   const txUI=a.category!=='liquidity'?`<div class="mini-actions" role="tablist"><button class="act-pill buy${txMode==='buy'?' active':''}" role="tab" aria-selected="${txMode==='buy'}" onclick="toggleTxForm('buy')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg> Record Buy</button><button class="act-pill sell${txMode==='sell'?' active':''}" role="tab" aria-selected="${txMode==='sell'}" onclick="toggleTxForm('sell')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg> Record Sell</button>${canEarn?`<button class="act-pill income${txMode==='income'?' active':''}" role="tab" aria-selected="${txMode==='income'}" onclick="toggleTxForm('income')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> Income</button>`:''}</div><div class="mini-form tx-form-box" id="txForm"><div style="font-size:12px;font-weight:700;margin-bottom:8px" id="txFormTitle"></div><div class="form-row-2" style="margin-bottom:8px"><div><label class="form-lbl" id="txQtyLbl" for="txQty">${(a.unit&&!isCommodityTx)?esc(unitQtyLabel(a.unit)):'QUANTITY'}</label><input class="form-input" id="txQty" type="number" step="any" inputmode="decimal" placeholder="0" oninput="autoFillTxPrice();updateTxSellPreview();updateTxCashHint(txMode)"/></div><div><label class="form-lbl" id="txPriceLbl">BUY PRICE</label><div class="input-ccy-group"><input class="form-input" id="txPrice" type="number" step="any" inputmode="decimal" placeholder="0.00" oninput="updateTxSellPreview();updateTxCashHint(txMode)"/><div class="ccy-sel-wrap" id="txPriceCcyWrap"></div></div><div id="txPriceModeSeg" class="seg-control" style="margin-top:6px;float:right"><button type="button" class="seg-btn" id="txPriceModeSegUnit" onclick="setTxPriceEntryMode(true)">PRICE / UNIT</button><button type="button" class="seg-btn" id="txPriceModeSegTotal" onclick="setTxPriceEntryMode(false)">TOTAL PRICE</button></div></div></div><div id="txSellPreview" style="display:none;font-size:11px;font-weight:600;margin:-4px 0 8px;padding:6px 8px;border-radius:6px"></div>${isCommodityTx?`<div style="margin-bottom:8px"><label class="form-lbl">UNIT</label><div id="txUnitWrap" class="custom-select-wrap"></div></div>`:''}<div class="form-row" id="txIncomeRow" style="display:none;margin-bottom:8px"><label class="form-lbl">INCOME TYPE</label><div id="txIncomeWrap" class="custom-select-wrap"></div></div><div class="form-row" id="txCashRow" style="margin-bottom:8px"><label class="form-lbl" id="txCashLbl">PROCEEDS TO</label><div id="txCashWrap" class="custom-select-wrap"></div><div class="form-hint" id="txCashHint" style="margin-top:5px"></div></div><div class="form-row-2" style="margin-bottom:8px"><div><label class="form-lbl">DATE</label><input class="form-input" id="txDate" type="date"/></div><div><label class="form-lbl">NOTES</label><input class="form-input" id="txNotes" placeholder="Optional note"/></div></div><button class="submit-btn" id="txSaveBtn" style="margin-top:0" onclick="saveTx()">Save</button></div>`:'';
-  let extra='';if(a.category==='liquidity'){const accrued=calcLiquidityAccrued(a);
+  let extra='';if(a.category==='liquidity'){const accrued=liqInterestTotal(a);
     // Liquidity gets deposit/withdraw and a balance edit.
     extra=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px"><div class="d-stat"><div class="d-stat-lbl">TYPE</div><div class="d-stat-val" style="font-size:11px">${esc(a.liquidityType||'Cash')}</div></div>${a.interest?`<div class="d-stat"><div class="d-stat-lbl">INTEREST</div><div class="d-stat-val">${a.interest}% / yr</div></div>`:''}${a.maturity?`<div class="d-stat"><div class="d-stat-lbl">MATURITY</div><div class="d-stat-val" style="font-size:10px">${formatDate(a.maturity)}</div></div>`:''}${accrued>0?`<div class="d-stat"><div class="d-stat-lbl">ACCRUED</div><div class="d-stat-val" style="color:var(--green)">+${fmt(accrued)}</div></div>`:''}</div>
     <div class="mini-actions" role="tablist"><button class="act-pill buy${liqMode==='add'?' active':''}" role="tab" aria-selected="${liqMode==='add'}" onclick="setLiqMode('add')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Deposit</button><button class="act-pill sell${liqMode==='withdraw'?' active':''}" role="tab" aria-selected="${liqMode==='withdraw'}" onclick="setLiqMode('withdraw')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg> Withdraw</button>${cashAccounts().length>1?`<button class="act-pill xfer${liqMode==='transfer'?' active':''}" role="tab" aria-selected="${liqMode==='transfer'}" onclick="setLiqMode('transfer')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"/><line x1="21" y1="6" x2="7" y2="6"/><polyline points="7 22 3 18 7 14"/><line x1="3" y1="18" x2="17" y2="18"/></svg> Transfer</button>`:''}</div>
@@ -8220,7 +8237,7 @@ function logRecurAsCash(r,when){
   const amountNPR=r.amount||0;
   let existing=state.assets.find(a=>a.category==='liquidity'&&a.name.toLowerCase()===r.name.toLowerCase());
   let targetAsset;
-  if(existing){existing.value=(existing.value||0)+amountNPR;targetAsset=existing;}
+  if(existing){creditInterest(existing);existing.value=(existing.value||0)+amountNPR;targetAsset=existing;}
   else{targetAsset={id:uid(),category:'liquidity',name:r.name,ticker:null,coinId:null,coinImage:null,commodityId:null,unit:null,isNepse:false,propertyType:null,liquidityType:'Recurring Contribution',icon:'banknote',qty:null,buyPrice:null,currentPrice:null,value:amountNPR,interest:null,maturity:null,date:null,notes:'Auto-created by recurring investment "'+r.name+'"'};state.assets.push(targetAsset);}
   state.transactions.push({id:uid(),assetId:targetAsset.id,name:r.name,category:'liquidity',icon:'banknote',coinImage:null,amount:amountNPR,qty:null,txType:'buy',recurId:r.id,date:when});
 }
@@ -9230,7 +9247,7 @@ function sanitizeImportedItem(kind, raw){
     out.coinImage = /^https?:\/\//i.test(u) ? u.slice(0, 500) : '';
   }
   // Numbers
-  ['qty','buyPrice','currentPrice','value','amount','target','saved','interest','price'].forEach(k=>{
+  ['qty','buyPrice','currentPrice','value','amount','target','saved','interest','interestEarned','price'].forEach(k=>{
     if (k in out){ const n = safeNum(out[k]); if (n === null) delete out[k]; else out[k] = n; }
   });
   // Dates
@@ -10392,6 +10409,7 @@ function pushCashLeg(acct,amountNPR,dir,date,linkId,note){
 // Liquidity balances live in `value`; stablecoins in the quantity pushCashLeg wrote.
 function applyCashLegBalance(acct,amountNPR,dir){
   if(!acct||isStablecoin(acct))return;
+  creditInterest(acct);
   acct.value=(acct.value||0)+(dir==='in'?1:-1)*amountNPR;
 }
 // A stablecoin leg needs a price to become units.
@@ -11673,6 +11691,7 @@ function applySpendCash(s){
   if(!s||!s.account)return;
   const a=(state.assets||[]).find(x=>x.id===s.account);if(!a)return;
   const amt=num(s.amount);
+  creditInterest(a);
   a.value=num(a.value)+(s.kind==='income'?amt:-amt);
   state.transactions=state.transactions||[];
   state.transactions.push({id:uid(),assetId:a.id,name:a.name,category:'liquidity',
@@ -11683,7 +11702,7 @@ function applySpendCash(s){
 function reverseSpendCash(s){
   if(!s||!s.account||!s.linkId)return;
   const a=(state.assets||[]).find(x=>x.id===s.account);
-  if(a)a.value=num(a.value)+(s.kind==='income'?-num(s.amount):num(s.amount));
+  if(a){creditInterest(a);a.value=num(a.value)+(s.kind==='income'?-num(s.amount):num(s.amount));}
   state.transactions=(state.transactions||[]).filter(t=>!(t.linkId===s.linkId&&t.transfer));
 }
 async function deleteSpend(){
