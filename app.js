@@ -2064,7 +2064,7 @@ function migrateTransactionAssetIds(){
 // Wording per asset kind: a bank buy is a deposit. Stored txType stays buy/sell.
 function txTypeLabel(t){
   if(!t)return 'BUY';
-  if(t.txType==='income')return (t.incomeKind||'income').toUpperCase();
+  if(t.txType==='income'||t.incomeKind)return incomeKindLabel(t.incomeKind).toUpperCase();
   const isCash=t.category==='liquidity';
   if(t.transfer){
     if(!isCash)return t.txType==='buy'?'MONEY IN':'MONEY OUT';
@@ -2084,13 +2084,13 @@ function txTypeWord(t){return titleWord(txTypeLabel(t));}
 // 'Bought Bitcoin', 'Deposited into Nabil Savings'.
 function txTypePhrase(t){
   const lbl=txTypeLabel(t), name=txDisplayName(t);
-  if(t&&t.txType==='income')return titleWord(lbl)+' from '+name;
+  if(t&&(t.txType==='income'||t.incomeKind))return titleWord(lbl)+' from '+name;
   return (TX_PAST[lbl]||titleWord(lbl))+' '+name;
 }
 // 'purchase', 'deposit', for 'Bitcoin purchase deleted'.
 function txTypeNoun(t){
   const lbl=txTypeLabel(t);
-  if(t&&t.txType==='income')return lbl.toLowerCase();
+  if(t&&(t.txType==='income'||t.incomeKind))return lbl.toLowerCase();
   return TX_NOUN[lbl]||lbl.toLowerCase();
 }
 // Live asset name wins; the stored name is the fallback.
@@ -3726,7 +3726,7 @@ function setAllocMode(m){allocMode=m;haptic('tap');el('allocSegCat').classList.t
 function renderBreakdown(ta,to,ti){const rows=[{label:'Investments & Assets',val:ta,color:'var(--green)'},{label:'Owed to Me',val:to,color:'var(--accent)'},{label:'I Owe',val:ti,color:'var(--red)',neg:false}];
   el('breakdownList').innerHTML=rows.map(r=>`<div style="background:var(--card);border:1px solid var(--border);border-radius:11px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;color:var(--text2)">${r.label}</span><span style="font-size:13px;font-weight:700;color:${readableInk(r.color)}">${r.neg?'-':''}${fmt(r.val)}</span></div>`).join('');}
 function renderRecentTx(){const tx=el('recentTx'),recent=[...(state.transactions||[])].filter(t=>!t.transfer).reverse().slice(0,6);if(!recent.length){tx.innerHTML='<div class="empty-state" style="padding:20px"><p>No transactions yet</p></div>';return;}const tm={};ASSET_TYPES.forEach(t=>tm[t.id]=t);
-  tx.innerHTML=recent.map((t,i)=>{const type=tm[t.category]||ASSET_TYPES[5],img=t.coinImage||'';let amtClass='neutral';if(t.txType==='sell'&&t.realized!=null)amtClass=t.realized>=0?'sell':'loss';return `<div class="tx-item${enterCls()}" style="animation-delay:${_animateEnter?i*40:0}ms"><div class="tx-icon" style="background:${type.bg}">${img?`<img src="${img}" onerror="this.style.display='none'" loading="lazy"/>`:`<div style="color:${readableInk(type.color)}">${svgIcon(t.icon||'coins',15)}</div>`}</div><div class="tx-info"><div class="tx-name">${esc(txDisplayName(t))}</div><div class="tx-date">${formatDate(t.date)}${t.notes?' · '+esc(t.notes):''}</div></div><div class="tx-vals"><div class="tx-amount ${amtClass}">${fmt(t.amount)}</div><div class="tx-type">${txTypeLabel(t)}${t.qty&&t.category!=='liquidity'?' · '+esc(fmtQty(t.qty,(state.assets||[]).find(x=>x.id===t.assetId)))+' units':''}</div></div></div>`;}).join('');}
+  tx.innerHTML=recent.map((t,i)=>{const type=tm[t.category]||ASSET_TYPES[5],img=t.coinImage||'';let amtClass='neutral';if(t.txType==='sell'&&t.realized!=null)amtClass=t.realized>=0?'sell':'loss';return `<div class="tx-item${enterCls()}" style="animation-delay:${_animateEnter?i*40:0}ms"><div class="tx-icon" style="background:${type.bg}">${img?`<img src="${img}" onerror="this.style.display='none'" loading="lazy"/>`:`<div style="color:${readableInk(type.color)}">${svgIcon(t.icon||'coins',15)}</div>`}</div><div class="tx-info"><div class="tx-name">${esc(txDisplayName(t))}</div><div class="tx-date">${formatDate(t.date)}${t.notes?' · '+esc(t.notes):''}</div></div><div class="tx-vals"><div class="tx-amount ${amtClass}">${fmt(t.amount)}</div><div class="tx-type">${txTypeLabel(t)}${t.qty&&t.category!=='liquidity'?' · '+esc(qtyWithUnit((state.assets||[]).find(x=>x.id===t.assetId)||{},t.qty))+'':''}</div></div></div>`;}).join('');}
 // ASSETS
 function onAssetSearch(){assetQuery=el('assetSearch').value.trim().toLowerCase();renderAssets();}
 function cycleAssetSort(){const i=SORTS.indexOf(assetSort);assetSort=SORTS[(i+1)%SORTS.length];state.settings.assetSort=assetSort;saveState();el('assetSortLbl').textContent=SORT_LBL[assetSort];haptic('tap');renderAssets();}
@@ -7274,7 +7274,7 @@ function openAssetDetail(id){const a=state.assets.find(x=>x.id===id);if(!a)retur
     ${hasChart?`<div class="cs-wrap"><div class="cs-readout"></div><div class="cs-loading" id="csArea">Loading price chart…</div><div class="cs-range" id="csRange"></div></div>`:''}
     ${a.category!=='liquidity'?`<div class="detail-stats"><div class="d-stat"><div class="d-stat-lbl">COST</div><div class="d-stat-val">${a.buyPrice?fmt((a.buyPrice||0)*assetUnits(a)):'-'}</div></div><div class="d-stat"><div class="d-stat-lbl">P&amp;L</div><div class="d-stat-val" style="color:${pos?'var(--green)':'var(--red)'}">${pnl!==null?(pos?'+':'')+fmt(pnl):'N/A'}</div></div><div class="d-stat"><div class="d-stat-lbl">RETURN</div><div class="d-stat-val" style="color:${pos?'var(--green)':'var(--red)'}">${pp!==null?(pos?'+':'')+pp.toFixed(2)+'%':'N/A'}</div></div></div>`:''}
     ${txUI}
-    ${(a.qty||a.date)?`<div class="ad-facts">${a.qty?`<div class="ad-fact"><span class="ad-fact-lbl">Holding</span><span class="ad-fact-val">${esc(fmtQty(a.qty,a))} ${esc(a.unit||'units')}</span></div>`:''}${a.date?`<div class="ad-fact"><span class="ad-fact-lbl">Held since</span><span class="ad-fact-val">${esc(formatDate(a.date))}</span></div>`:''}</div>`:''}
+    ${(a.qty||a.date)?`<div class="ad-facts">${a.qty?`<div class="ad-fact"><span class="ad-fact-lbl">Holding</span><span class="ad-fact-val">${esc(qtyWithUnit(a))}</span></div>`:''}${a.date?`<div class="ad-fact"><span class="ad-fact-lbl">Held since</span><span class="ad-fact-val">${esc(formatDate(a.date))}</span></div>`:''}</div>`:''}
     ${txs.length?`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 6px"><div style="font-size:9px;font-weight:700;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase">TRANSACTION HISTORY</div><div style="display:flex;align-items:center;gap:6px">${(a.commodityId&&(COMMODITIES.find(c=>c.id===a.commodityId)||COMMODITIES[0]).unitOptions.length>1)?`<div class="custom-select-wrap tx-hist-unit" id="txHistUnitWrap_${a.id}" style="width:auto;min-width:88px"></div>`:''}<button class="tx-export-btn" onclick="event.stopPropagation();openAssetExportPicker('${jsAttr(a.id)}')" aria-label="Export transaction history"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export</button></div></div>${buildTxTable(txs,a)}`:''}<div id="adPnlCalSlot"></div></div>`;
   updateCurrLabels();if(a.category==='liquidity')bindLiqAmtCcy();openModal('assetDetailModal');
   if(hasChart){
@@ -8408,8 +8408,8 @@ function assetExportData(assetId){
     takenOut:sellAmt,
     balanceNow:getAssetCurrentValue(a),
     interest:incomeAmt,
-    totalHeld:fmtQty(totalBoughtQty,a)+' '+(a.unit||'units'),
-    holdingNow:fmtQty(netQty,a)+' '+(a.unit||'units'),
+    totalHeld:qtyWithUnit(a,totalBoughtQty),
+    holdingNow:qtyWithUnit(a,netQty),
     valueThenRaw:buyAmt,
     valueNow:heldValueBase,
     realizedPnl:realizedPnl,
@@ -10339,18 +10339,18 @@ function cashOptions(mode,forAsset){
     label:(a.ticker||a.name)+' · '+(+(a.qty||0).toFixed(4))+' held',
     sub:fmt(getAssetCurrentValue(a))}));
   if(!opts.length)opts.push({value:CASH_NEW,label:'Cash in Hand (new account)'});
-  opts.push({value:CASH_NONE,label:mode==='sell'?'Not tracked, I took the money out':'Outside money'});
+  opts.push({value:CASH_NONE,label:mode==='buy'?'Outside money':mode==='income'?'Not tracked':'Not tracked, I took the money out'});
   return opts;
 }
 function defaultCashChoice(mode,forAsset){
   const accts=cashAccounts(),stables=stableAccounts(forAsset);
   const ids=new Set([...accts,...stables].map(a=>a.id));
-  const saved=mode==='sell'?state.settings.lastSellDest:state.settings.lastBuySrc;
+  const saved=mode!=='buy'?state.settings.lastSellDest:state.settings.lastBuySrc;
   if(saved&&(ids.has(saved)||saved===CASH_NONE))return saved;
   // A held stablecoin leads for crypto.
   if(stables.length)return stables[0].id;
   // Sells land somewhere by default; buys default to outside money.
-  if(mode==='sell')return accts.length?accts[0].id:CASH_NEW;
+  if(mode!=='buy')return accts.length?accts[0].id:CASH_NEW;
   return CASH_NONE;
 }
 function resolveCashAccount(choice){
@@ -10401,10 +10401,10 @@ function buildTxCashSelect(mode){
   const row=el('txCashRow');if(!row)return;
   const a=(state.assets||[]).find(x=>x.id===detailAssetId)||null;
   txCashChoice=defaultCashChoice(mode,a);
-  el('txCashLbl').textContent=mode==='sell'?'PROCEEDS TO':'PAY FROM';
+  el('txCashLbl').textContent=mode==='buy'?'PAY FROM':mode==='income'?'RECEIVED INTO':'PROCEEDS TO';
   buildCustomSelect('txCashWrap',cashOptions(mode,a),txCashChoice,v=>{
     txCashChoice=v;
-    if(v!==CASH_NEW){if(mode==='sell')state.settings.lastSellDest=v;else state.settings.lastBuySrc=v;saveState();}
+    if(v!==CASH_NEW){if(mode!=='buy')state.settings.lastSellDest=v;else state.settings.lastBuySrc=v;saveState();}
     updateTxCashHint(mode);
   });
   updateTxCashHint(mode);
@@ -10432,8 +10432,9 @@ function updateTxCashHint(mode){
 }
 // Income reshapes the form. Allowed kinds per category.
 const INCOME_KINDS_BY_CAT={
+  // Rights shares are bought, so they go through Buy.
   stock:    [{value:'dividend',label:'Dividend'},{value:'bonus_share',label:'Bonus Share'},
-             {value:'rights',label:'Rights Share'},{value:'other',label:'Other'}],
+             {value:'other',label:'Other'}],
   property: [{value:'rent',label:'Rent'},{value:'lease',label:'Lease payment'},
              {value:'other',label:'Other'}],
   liquidity:[{value:'interest',label:'Interest'},{value:'cashback',label:'Cashback'},
@@ -10443,6 +10444,24 @@ const INCOME_KINDS_BY_CAT={
   other:    [{value:'payout',label:'Payout'},{value:'other',label:'Other'}],
 };
 function incomeKindsFor(cat){return INCOME_KINDS_BY_CAT[cat]||INCOME_KINDS_BY_CAT.other;}
+// Paid in shares or coins, not cash: adds units at zero cost.
+const UNIT_INCOME=new Set(['bonus_share','staking','airdrop']);
+function incomeKindLabel(k){
+  for(const c in INCOME_KINDS_BY_CAT){const f=INCOME_KINDS_BY_CAT[c].find(x=>x.value===k);if(f)return f.label;}
+  return k==='rights'?'Rights Share':titleWord(String(k||'income').replace(/_/g,' '));
+}
+// Shows units or an amount to match the chosen income kind.
+function shapeIncomeKind(a){
+  const units=UNIT_INCOME.has(txIncomeKind);
+  const qrow=el('txQty')?el('txQty').parentElement:null;
+  if(qrow)qrow.style.display=units?'':'none';
+  const prow=el('txPrice')?el('txPrice').closest('.input-ccy-group').parentElement:null;
+  if(prow)prow.style.display=units?'none':'';
+  const row=el('txQty')?el('txQty').closest('.form-row-2'):null;
+  if(row)row.style.gridTemplateColumns='1fr';
+  const cash=el('txCashRow');if(cash)cash.style.display=units?'none':'';
+  const ql=el('txQtyLbl');if(ql&&units)ql.textContent=a.category==='stock'?'SHARES RECEIVED':'COINS RECEIVED';
+}
 let txIncomeKind='dividend';
 function applyTxModeShape(mode,a){
   const isInc=mode==='income';
@@ -10465,13 +10484,31 @@ function applyTxModeShape(mode,a){
     buildCustomSelect('txIncomeWrap',kinds,txIncomeKind,v=>{
       txIncomeKind=v;
       const m=(typeof state.settings.lastIncomeKind==='object'&&state.settings.lastIncomeKind)||{};
-      state.settings.lastIncomeKind={...m,[a.category]:v};saveState();});
+      state.settings.lastIncomeKind={...m,[a.category]:v};saveState();shapeIncomeKind(a);});
     const lbl=el('txPriceLbl');if(lbl)lbl.textContent='AMOUNT RECEIVED';
     const sp=el('txSellPreview');if(sp)sp.style.display='none';
+    shapeIncomeKind(a);
+  }else{
+    const prow=el('txPrice')?el('txPrice').closest('.input-ccy-group').parentElement:null;if(prow)prow.style.display='';
+    const cash=el('txCashRow');if(cash)cash.style.display='';
   }
 }
 function convertUnit(qty,fromUnit,toUnit){if(!qty||fromUnit===toUnit)return qty;const table=UNIT_CONVERSIONS[fromUnit];if(table&&table[toUnit]!=null)return qty*table[toUnit];return qty;/* unsupported conversion pair: assume same unit */}
 async function saveTx(){const a=state.assets.find(x=>x.id===detailAssetId);if(!a||!txMode)return;
+  if(txMode==='income'&&UNIT_INCOME.has(txIncomeKind)){
+    const qU=parseFloat(el('txQty').value)||0;
+    if(qU<=0){toast('Enter how many you received','error');return;}
+    const dateU=el('txDate')&&el('txDate').value?dayToISO(el('txDate').value):new Date().toISOString();
+    reconcileLedger(a);
+    const oldQ=a.qty||0,newQ=oldQ+qU;
+    a.buyPrice=newQ>0?oldQ*(a.buyPrice||0)/newQ:a.buyPrice;a.qty=newQ;
+    state.transactions.push({id:uid(),assetId:a.id,name:a.name,category:a.category,icon:a.icon,
+      coinImage:a.coinImage,amount:0,qty:qU,enteredQty:qU,enteredUnit:a.unit||null,perUnit:0,
+      txType:'buy',incomeKind:txIncomeKind,notes:el('txNotes')?el('txNotes').value||null:null,date:dateU});
+    haptic('success');
+    toast(qtyWithUnit(a,qU)+' added as '+incomeKindLabel(txIncomeKind).toLowerCase(),'success');
+    txMode=null;txUnit=null;txCashChoice=null;trackPnLHistory();saveState();renderAll();openAssetDetail(a.id);return;
+  }
   if(txMode==='income'){
     const rateI=getCurrRate(txPriceEntryCcy||currentCurrency.code);
     const amtI=(parseFloat(el('txPrice').value)||0)/rateI;
@@ -10484,9 +10521,9 @@ async function saveTx(){const a=state.assets.find(x=>x.id===detailAssetId);if(!a
       coinImage:a.coinImage,amount:amtI,qty:null,txType:'income',incomeKind:txIncomeKind,
       proceedsTo:destI?destI.id:null,linkId:linkI,
       notes:el('txNotes')?el('txNotes').value||null:null,date:dateI});
-    if(destI){applyCashLegBalance(destI,amtI,'in');pushCashLeg(destI,amtI,'in',dateI,linkI,txIncomeKind+' from '+a.name);}
+    if(destI){applyCashLegBalance(destI,amtI,'in');pushCashLeg(destI,amtI,'in',dateI,linkI,incomeKindLabel(txIncomeKind)+' from '+a.name);}
     haptic('success');
-    toast(fmt(amtI)+' '+txIncomeKind+(destI?' into '+destI.name:' recorded'),'success');
+    toast(fmt(amtI)+' '+incomeKindLabel(txIncomeKind).toLowerCase()+(destI?' into '+destI.name:' recorded'),'success');
     txMode=null;txUnit=null;txCashChoice=null;trackPnLHistory();saveState();renderAll();openAssetDetail(a.id);return;
   }
   // No quantity: the figure is the whole price, quantity 1.
