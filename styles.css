@@ -1309,14 +1309,12 @@ table.atable.atable-fixed{table-layout:fixed;min-width:600px}
 /* TABLET */
 @media(min-width:560px) and (max-width:879px){
   #app{width:94%;max-width:900px;margin:0 auto}
-  .stat-grid{grid-template-columns:repeat(4,1fr);padding-left:16px;padding-right:16px}
-  .an-stats{grid-template-columns:repeat(4,1fr);padding-left:16px;padding-right:16px}
-  .insights,.pnl-filter-row,.search-row,.cat-bar,.debt-summary,.plan-top-stats{padding-left:16px;padding-right:16px}
-  .nw-card,.needs,.movers-card,.alloc-card,.recent-card,.chart-card,.recur-card{margin-left:16px;margin-right:16px}
-  .assets-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-left:16px;padding-right:16px}
+  .stat-grid{grid-template-columns:repeat(4,1fr)}
+  .an-stats{grid-template-columns:repeat(4,1fr)}
+  .assets-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .assets-list>.asset-item:last-child:nth-child(odd){grid-column:1/-1}
   .assets-list.grouped{display:flex}
-  .debt-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-left:16px;padding-right:16px}
+  .debt-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .debt-list>.debt-item:last-child:nth-child(odd){grid-column:1/-1}
   .goals-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .goals-list>.goal-card:last-child:nth-child(odd){grid-column:1/-1}
@@ -2956,3 +2954,14 @@ body.no-anim .needs-dot{animation:none}
   align-items:center;justify-content:center;background:var(--accent-glow);color:var(--accent)}
 .adm-gate h1{font-size:17px;font-weight:800;color:var(--text);margin:0 0 7px}
 .adm-gate p{font-size:12px;color:var(--text2);line-height:1.6;margin:0 0 16px}
+
+/* DESKTOP EDGES: placed last so the phone spacing rules above don't re-add gutters. */
+@media(min-width:880px){
+  .page:not(#page-settings)>.page-hdr{padding-left:0;padding-right:0}
+  .page .assets-summary-scroll{margin-left:0;margin-right:0}
+  #page-spend>:not(.page-hdr){margin-left:0!important;margin-right:auto!important;max-width:1280px;width:calc(100% - 64px);box-sizing:border-box}
+  #page-spend>.spend-stats,#page-spend>.spend-actions,#page-spend>.month-bar{padding-left:0;padding-right:0}
+  .page>.habit-card{margin-left:0!important;margin-right:auto!important;max-width:1280px;width:calc(100% - 64px);box-sizing:border-box}
+  #page-settings .page-hdr{max-width:920px;width:100%;box-sizing:border-box;padding-left:32px;padding-right:32px}
+}
+@media(min-width:1600px){#page-spend>:not(.page-hdr),.page>.habit-card{max-width:1440px}}
