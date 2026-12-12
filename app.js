@@ -5928,15 +5928,26 @@ function renderPnLChart(){const c=el('pnlChart');if(!c||!window.Chart)return;if(
   const pos=data.length<2||data[data.length-1]>=data[0],T=themeColors(),col=pos?T.green:T.red;
   pnlChartInst=new Chart(c,{type:'line',data:{labels,datasets:[{data,label:'Net Worth',borderColor:col,borderWidth:2.2,tension:.4,fill:true,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,110);g.addColorStop(0,hexA(col,.22));g.addColorStop(1,hexA(col,0));return g;},pointRadius:0,pointHoverRadius:6,pointBackgroundColor:col,pointHoverBackgroundColor:'#fff',pointHoverBorderColor:col,pointHoverBorderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:state.settings.reduceMotion?0:550},plugins:{legend:{display:false},tooltip:{enabled:false,external:ctx=>buildHoverTooltip(ctx,'pnlChartTooltip',i=>labels[i]||'',{series:data,sinceLabel:'Over the window'})}},interaction:{intersect:false,mode:'index'},onHover:(e,els,chart)=>{const wrap=el('pnlChartWrap');if(els&&els.length){const x=els[0].element.x;chart._hoverX=x;if(wrap)wrap.classList.add('hovering');const vl=el('pnlChartVLine');if(vl)vl.style.left=x+'px';}else{chart._hoverX=null;if(wrap)wrap.classList.remove('hovering');}chart.draw();},scales:{x:{display:true,ticks:{color:T.text3,font:{size:9},maxRotation:0},grid:{display:false}},y:{display:false,...paddedYRange(data)}}},plugins:[sharedCrosshairPlugin]});}
 // SETTINGS
-// Stamped at commit time so a stale service-worker copy is visible.
-const BUILD_ID='65069d4';
+// Read from the service worker's cache name, so it can't go stale.
+let BUILD_ID='web';
+async function loadAppVersion(){
+  try{
+    const vs=(await caches.keys()).map(k=>/^paisafolio-v([\d.]+)-shell$/.exec(k)).filter(Boolean).map(m=>m[1]);
+    if(!vs.length)return;
+    const key=v=>v.split('.').map(n=>n.padStart(5,'0')).join('.');
+    BUILD_ID='v'+vs.sort((x,y)=>key(x)<key(y)?-1:1).pop();
+    syncBuildStamp();
+  }catch(e){}
+}
 function buildStampText(){
-  const sw=(navigator.serviceWorker&&navigator.serviceWorker.controller)?'active':'none';
-  return BUILD_ID+' · sw '+sw;
+  const sw=(navigator.serviceWorker&&navigator.serviceWorker.controller)?'works offline':'online only';
+  return BUILD_ID+' · '+sw;
 }
 function syncBuildStamp(){
   const n=el('buildStamp');
   if(n)n.textContent=buildStampText();
+  const a=el('aboutVer');
+  if(a)a.textContent=BUILD_ID==='web'?'':BUILD_ID;
 }
 async function copyBuildInfo(){
   const lines=[
@@ -9513,7 +9524,7 @@ function registerSW(){
     setInterval(()=>reg.update().catch(()=>{}),30*60*1000);
   }).catch(()=>{});
   navigator.serviceWorker.addEventListener('message',e=>{
-    if(e.data&&e.data.type==='SW_UPDATED')offerAppUpdate();
+    if(e.data&&e.data.type==='SW_UPDATED'){loadAppVersion();offerAppUpdate();}
   });
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;const it=el('installItem');if(it)it.style.display='flex';});
@@ -13287,7 +13298,7 @@ function exportHoldingsCSV(){const rate=getCurrRate(currentCurrency.code),sym=cu
 // INIT
 async function init(){
   checkAppLockOnLoad();
-  loadState();loadDevicePrefs();applyFonts();loadPriceCache();
+  loadState();loadDevicePrefs();applyFonts();loadPriceCache();loadAppVersion();
   selectedAssetType=state.settings.lastAssetType||'crypto';
   selectedCommodityId=state.settings.lastCommodityId||'gold';
   selectedCommodityUnit=state.settings.lastCommodityUnit||'gram';
