@@ -1517,7 +1517,6 @@ function manualSyncFromCenter() {
 }
 // Counts things the user changed, not rows written. The badge markup lives in supabase.js.
 function pendingBadge(){return window.PENDING_BADGE||'';}
-function pendingInline(){return '<span class="unsynced-inline" title="Waiting to sync" aria-label="Waiting to sync">'+(window.PENDING_ICON||'')+'</span>';}
 function pendingChangeCount(){
   if(typeof pendingSyncIds!=='object'||!pendingSyncIds)return 0;
   let n=0,folded=0;
@@ -1776,18 +1775,6 @@ function autoFillTxPrice(){
   const perUnitInDisplayCcy=pricePerUnitNPR*rate;
   const totalInDisplayCcy=perUnitInDisplayCcy*qEntered;
   if(priceEl)priceEl.value=(isTxPricePerUnitMode?perUnitInDisplayCcy:totalInDisplayCcy).toFixed(2);
-}
-function autoFillEditTxPrice(){
-  const t=state.transactions.find(x=>x.id===editingTxId);if(!t)return;
-  const a=state.assets.find(x=>x.id===t.assetId)||state.assets.find(x=>x.name===t.name&&x.category===t.category);if(!a)return;
-  const qEntered=parseFloat(el('editTxQty')&&el('editTxQty').value)||0;
-  const priceEl=el('editTxPrice');
-  if(!qEntered||qEntered<=0){if(priceEl)priceEl.value='';return;}
-  const unit=editTxUnit||t.enteredUnit||(a?a.unit:null);
-  const pricePerUnitNPR=getLivePricePerUnitNPR(a,unit);if(!pricePerUnitNPR)return;
-  const rate=getCurrRate(editTxPriceEntryCcy||currentCurrency.code);
-  const perUnitInDisplayCcy=pricePerUnitNPR*rate;
-  if(priceEl)priceEl.value=(isEditTxPerUnitMode?perUnitInDisplayCcy:perUnitInDisplayCcy*qEntered).toFixed(2);
 }
 let activeDebtTab='owed',activeCat='all';
 let miniChartInst=null,donutChartInst=null,pnlChartInst=null,anCatChart=null,anAssetChart=null,anMonthChart=null,anForecastChart=null;
@@ -2196,7 +2183,6 @@ function customRateFor(code){const v=num(customRates()[code]);return v>0?v:null;
 function hasCustomRate(code){return customRateFor(code)!==null;}
 // The currency every stored amount is in.
 function baseCode(){return (state.settings&&state.settings.baseCurrency)||'NPR';}
-function baseCcy(){return CURRENCIES.find(c=>c.code===baseCode())||CURRENCIES[0];}
 // USD per 1 unit of the base, for the fallback when FX has not loaded yet.
 function fxOf(code){const v=fxRates[code];return (typeof v==='number'&&v>0)?v:(FX_FALLBACK[code]||0);}
 function getCurrRate(code){
@@ -2250,7 +2236,6 @@ async function directCryptoPrices(ids){return await fetchJSON(`${CG_DIRECT}/simp
 async function directCryptoSearch(q){return await fetchJSON(`${CG_DIRECT}/search?query=${encodeURIComponent(q)}`,1);}
 async function directCryptoOHLC(id,days){return await fetchJSON(`${CG_DIRECT}/coins/${encodeURIComponent(id)}/ohlc?vs_currency=usd&days=${days}`,1);}
 async function directCryptoChart(id,days,interval){return await fetchJSON(`${CG_DIRECT}/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}${interval==='daily'?'&interval=daily':''}`,1);}
-async function directCryptoHistory(id,cgDate){return await fetchJSON(`${CG_DIRECT}/coins/${encodeURIComponent(id)}/history?date=${cgDate}&localization=false`,1);}
 // Browser fallback for api/metals.js; the scrape usually fails on CORS, then spot × FX.
 async function directMetals(){
   const fx=await fetchJSON('https://open.er-api.com/v6/latest/USD',1);
@@ -2408,15 +2393,6 @@ async function fetchCoinPrice(id){
     if(!_vercelApiDown){ try{ d=await fetchJSON(`${CG_PROXY}?action=coin&id=${id}`,1); }catch(e){ if(isVercelUnreachable(e)) _vercelApiDown=true; else throw e; } }
     if(!d && _vercelApiDown) d=await directCryptoPrices(id);
     const p=d[id];if(p){livePrices[id]={usd:p.usd,change24h:p.usd_24h_change||0};persistPrices();}return p?p.usd:null;
-  }catch(e){return null;}
-}
-async function fetchHistoricalPrice(coinId,dateStr){// dateStr: YYYY-MM-DD
-  const[y,mo,d]=dateStr.split('-');const cgDate=`${d}-${mo}-${y}`;// CoinGecko wants DD-MM-YYYY
-  try{
-    let data;
-    if(!_vercelApiDown){ try{ data=await fetchJSON(`${CG_PROXY}?action=history&id=${coinId}&date=${cgDate}`,1); }catch(e){ if(isVercelUnreachable(e)) _vercelApiDown=true; else throw e; } }
-    if(!data && _vercelApiDown) data=await directCryptoHistory(coinId,cgDate);
-    const p=data?.market_data?.current_price?.usd;return p||null;
   }catch(e){return null;}
 }
 async function fetchOHLC(id,days){
@@ -4348,7 +4324,6 @@ function openAssetEditPicker(id){
   openModal('assetEditPickerModal');
 }
 function openEditTxFromPicker(txId){openEditTx(txId);}
-function openEditAssetDetailsFromPicker(){const id=ctxAssetId;closeModal('assetEditPickerModal');setTimeout(()=>openEditAsset(id),200);}
 async function deleteAllPickerTx(){const a=state.assets.find(x=>x.id===ctxAssetId);if(!a)return;const txs=txsForAsset(a);if(!txs.length){toast('No transactions to delete');return;}if(!await askConfirm({title:'Delete all transactions?',message:'All '+txs.length+' transaction'+(txs.length>1?'s':'')+' for '+a.name+'? The asset will remain with zero holdings.',confirmText:'Delete all'}))return;const txIds=new Set(txs.map(t=>t.id));
   // Undoable, like a single delete.
   withUndo(plural(txs.length,'transaction')+' deleted',['transactions','assets'],()=>{
@@ -4794,13 +4769,6 @@ async function deleteDebtEntry(){
   editingDebtEntry=null;
   closeModal('debtEntryModal');renderAll();renderDebtDetailBody();
   haptic('tap');
-}
-async function deleteDebtPayment(debtId,payId){
-  if(!await askConfirm({title:'Delete payment?',message:'The outstanding balance on this debt will go back up by this amount.',confirmText:'Delete'}))return;
-  const d=state.debts.find(x=>x.id===debtId);if(!d||!d.payments)return;
-  d.payments=d.payments.filter(p=>p.id!==payId);
-  saveState();renderAll();renderDebtDetailBody();
-  haptic('tap');toast('Payment deleted');
 }
 // DEBTS
 function onDebtSearch(){debtQuery=el('debtSearch').value.trim().toLowerCase();renderDebts();}
@@ -6347,11 +6315,6 @@ function pushModalHistory(){
   _modalHistIds.push(id);
   try{history.pushState({pfModal:true,mhId:id},'');}catch(e){}
 }
-function anyOverlayOpen(){return modalStack.length>0||
-  (el('shortcutsHelp')&&el('shortcutsHelp').classList.contains('open'))||
-  (el('authModal')&&el('authModal').classList.contains('open'))||
-  (el('onbOverlay')&&el('onbOverlay').classList.contains('open'))||
-  (el('cmdk')&&el('cmdk').classList.contains('open'));}
 function closeTopmostOverlay(){
   if(el('cmdk')&&el('cmdk').classList.contains('open')){closePalette();return true;}
   if(el('shortcutsHelp')&&el('shortcutsHelp').classList.contains('open')){toggleShortcutsHelp();return true;}
@@ -6503,7 +6466,6 @@ function syncAssetPay(){
 function updateAssetFormFields(){syncAssetPay();const isC=selectedAssetType==='crypto',isS=selectedAssetType==='stock',isCo=selectedAssetType==='commodity',isL=selectedAssetType==='liquidity',isP=selectedAssetType==='property';
   el('cryptoSearchRow').style.display=isC?'block':'none';el('stockRow').style.display=isS?'block':'none';el('commodityRow').style.display=isCo?'block':'none';el('liquidityFields').style.display=isL?'block':'none';el('qtyPriceFields').style.display=isL?'none':'block';el('propertyIconRow').style.display=isP?'block':'none';el('assetNameRow').style.display=(isC||isCo||isS||isL)?'none':'block';el('assetDateRow').style.display=isL?'none':'block';el('qtyLabel').textContent=isCo?unitQtyLabel(selectedCommodityUnit||(COMMODITIES.find(c=>c.id===selectedCommodityId)||COMMODITIES[0]).defaultUnit):'QUANTITY';const qtyWrap=el('qtyWrapper');if(qtyWrap)qtyWrap.style.display=isP?'none':'';const qRow=el('qtyPriceRow');if(qRow)qRow.style.gridTemplateColumns=isP?'1fr':'1fr 1fr';
   if(isCo)buildCommoditySelects();if(isL){buildLiquiditySelect();onLiquidityNameInput();}if(isP)renderPropertyTypeRow();if(isS)syncNepseToggle();updateCurrentPriceVisibility();updateBuyPriceLbl();updateBuyPriceHint();}
-function isTotalInvestedMode(){return selectedAssetType!=='liquidity';}
 function assetTypeHasQty(){return selectedAssetType!=='liquidity'&&selectedAssetType!=='property';}
 function autoFillBuyPriceFromLive(){
   const qty=parseFloat(el('assetQty').value)||0;
@@ -6855,7 +6817,6 @@ function pickNepseStock(sym,name){
   autoFillBuyPriceFromLive();
   haptic('tap');
 }
-function selectStock(sym,name,isNepse){selectedStockSym=sym;selectedStockName=name;el('stockSearch').value=name;el('stockSuggestions').style.display='none';el('stockHint').style.display='none';}
 // Listed or not is decided by the feed, not the user.
 function syncNepseToggle(){selectedStockIsNepse=nepseKnows(selectedStockSym)||nepseKnows((el('stockSearch')&&el('stockSearch').value||'').trim());}
 // The toggle only appears when the feed cannot answer (unknown symbol or feed down).
@@ -6978,7 +6939,6 @@ function openEditAsset(id){const a=state.assets.find(x=>x.id===id);if(!a)return;
 
 
 
-function getLiqRate(){return getCurrRate(currentCurrency.code);}
 
 
 
@@ -7868,7 +7828,6 @@ function csReadout(canvas,c,step){
     +`<span class="cs-r-chg ${chg>=0?'up':'dn'}">${chg>=0?'+':''}${chg.toFixed(2)}%</span>`;
   box.classList.add('show');
 }
-function drawCandles(canvas,ohlc,asset){mountCandleChart(canvas,ohlc,asset);}
 // ADD/EDIT DEBT
 // With several lend entries the principal is their sum and read-only.
 function syncDebtLock(d){
@@ -11371,8 +11330,6 @@ function budgetFor(k){
   out._overridden=!!over;
   return out;
 }
-function budgetTotal(k){return SPEND_GROUPS.reduce((s,g)=>s+num(budgetFor(k)[g.id]),0);}
-function hasBudget(k){return budgetTotal(k)>0;}
 // Straight-line pace: expected spend by today vs actual.
 function budgetStatus(k){
   const b=budgetFor(k),sum=monthSummary(k);
@@ -13631,7 +13588,6 @@ function exportHindsightCSV(){
 // The panel is admin.html; this only decides whether to show the link. admin.html and
 // api/admin.js check again.
 let _isAdmin=false;
-function isAdmin(){return _isAdmin;}
 async function refreshAdminRole(){
   _isAdmin=false;
   try{

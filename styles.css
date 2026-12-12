@@ -175,8 +175,6 @@ body.no-anim .aura b{animation:none}
 .nav-item.active span{color:var(--accent)}
 .nav-item:active{transform:scale(.92)}
 .nav-item.active::before{content:'';position:absolute;top:0;left:26%;right:26%;height:3px;background:var(--accent);border-radius:0 0 4px 4px;box-shadow:0 0 10px var(--accent)}
-
-.sec-pad{padding:10px 12px}
 .sec-title{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:1.8px;text-transform:uppercase}
 .card{background:var(--glass-card);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border:1px solid var(--glass-border);border-radius:var(--radius);box-shadow:var(--glass-shadow)}
 /* Isolate each glass card in its own layer. */
@@ -441,8 +439,6 @@ body.no-anim .nw-card::before{animation:none;display:none}
 .asset-val{font-size:13px;font-weight:700;color:var(--text)}
 .asset-pnl{font-size:10px;font-weight:600;margin-top:2px}
 .asset-pnl.pos{color:var(--green)}.asset-pnl.neg{color:var(--red)}.asset-pnl.neu{color:var(--text3)}
-.asset-live-badge{font-size:8px;font-weight:700;background:var(--green-bg);color:var(--green);padding:1px 5px;border-radius:4px;display:inline-flex;align-items:center;gap:2px}
-.asset-live-badge .dot{width:4px;height:4px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
 
 /* DEBTS */
 .debt-tabs{display:flex;gap:8px;padding:0 12px 8px}
@@ -531,7 +527,6 @@ body.no-anim .nw-card::before{animation:none;display:none}
 .debt-val.grn{color:var(--green)}.debt-val.rd{color:var(--red)}
 .debt-due{font-size:9px;color:var(--text3);margin-top:2px;display:flex;gap:6px;align-items:baseline;justify-content:flex-end;white-space:nowrap}
 @keyframes overdue-pulse{0%,100%{opacity:1}50%{opacity:.45}}
-.overdue-badge{font-size:9px;font-weight:700;background:var(--red-bg);color:var(--red);padding:2px 6px;border-radius:4px;animation:overdue-pulse 1.8s ease-in-out infinite;display:inline-block}
 
 /* PLAN */
 .plan-top-stats{display:flex;gap:8px;padding:0 12px 8px}
@@ -740,15 +735,12 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .ctx-item.accent svg{color:var(--accent)}
 .ctx-item.buy svg{color:var(--blue)}
 .ctx-item.sell svg{color:var(--green)}
-.ctx-divider{height:1px;background:var(--border);margin:4px 10px}
 .ctx-cancel{display:block;width:calc(100% - 16px);margin:6px 8px 2px;padding:13px;background:var(--bg3);border:1px solid var(--border2);border-radius:12px;font-family:var(--font);font-size:14px;font-weight:700;color:var(--text2);cursor:pointer;transition:.15s}
 .ctx-cancel:active{transform:scale(.97)}
 
 /* FORMS */
 .form-row{margin-bottom:11px}
 .form-lbl{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;display:block}
-.curr-quick-btn{display:inline-flex;align-items:center;background:var(--accent-glow);color:var(--accent);border:none;border-radius:6px;padding:2px 7px;font-family:var(--font);font-size:9.5px;font-weight:700;letter-spacing:.3px;text-transform:none;cursor:pointer;vertical-align:middle;margin-left:2px}
-.curr-quick-btn:active{transform:scale(.92)}
 .form-input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:9px;padding:11px 12px;font-family:var(--font);font-size:13px;color:var(--text);outline:none;transition:.2s}
 .input-ccy-group{display:flex;align-items:stretch;background:var(--bg3);border:1px solid var(--border2);border-radius:9px;overflow:visible;transition:.2s;position:relative}
 .input-ccy-group:focus-within{border-color:var(--accent)}
@@ -825,9 +817,6 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .csd-opt-sub{font-size:10px;color:var(--text3)}
 
 .coin-search-wrap{position:relative}
-.bp-curr-pills{display:flex;gap:4px;flex-wrap:wrap}
-.bp-pill{font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;border:1px solid var(--border2);background:var(--bg3);color:var(--text3);cursor:pointer;transition:.15s}
-.bp-pill.active{background:var(--accent-fill);color:var(--accent-ink);border-color:transparent}
 .search-spinner{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:search-spin .7s linear infinite;display:none}
 .coin-search-wrap input:focus~.search-spinner,.search-spinner.visible{display:block}
 @keyframes search-spin{from{transform:translateY(-50%) rotate(0deg)}to{transform:translateY(-50%) rotate(360deg)}}
@@ -917,14 +906,6 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .d-stat{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:9px;text-align:center}
 .d-stat-lbl{font-size:9px;font-weight:600;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px}
 .d-stat-val{font-size:13px;font-weight:700;color:var(--text)}
-.tx-hist-item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
-.tx-hist-item:last-child{border-bottom:none}
-.tx-hist-type{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px}
-.tx-hist-type.buy{background:var(--blue-bg);color:var(--blue)}.tx-hist-type.sell{background:var(--green-bg);color:var(--green)}
-.tx-hist-info{flex:1;padding:0 8px}
-.tx-hist-date{font-size:10px;color:var(--text3)}
-.tx-hist-qty{font-size:11px;color:var(--text2);margin-top:1px}
-.tx-hist-val{font-size:12px;font-weight:700;color:var(--text);text-align:right}
 
 /* Value and gain on one line. */
 .ad-value-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:3px}
@@ -958,10 +939,7 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 /* Scroll chaining
    Inner lists hand the gesture on at their ends; sheets and pages contain it.
      inner list → page or sheet;  sheet → nothing;  page → no rubber-band */
-.spend-list,.tm-list,.goal-link-list,.sync-pending-list,.admin-modellist,
-.curr-list,.ai-thread,.cmdk-results,.alloc-body,.assets-table-wrap,
-.habit-scroll,.ctx-body,.spend-cat-list,.hcal-body,
-.custom-select-dropdown,.ccy-sel-dropdown,.coin-suggestions{overscroll-behavior-y:auto}
+.spend-list,.tm-list,.goal-link-list,.sync-pending-list,.admin-modellist,.curr-list,.ai-thread,.cmdk-results,.alloc-body,.assets-table-wrap,.habit-scroll,.custom-select-dropdown,.ccy-sel-dropdown,.coin-suggestions{overscroll-behavior-y:auto}
 /* Set inline by relaxScrollChaining() on scrollers not named above. */
 
 /* Candlestick skeleton. */
@@ -1144,7 +1122,6 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .mini-form{background:var(--bg3);border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:12px;display:none;position:relative;z-index:1}
 .mini-form.open{z-index:50}
 .mini-form.open{display:block;animation:enter .3s both}
-.realized-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;background:var(--green-bg);color:var(--green)}
 .contribute-presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .preset-btn{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:6px 11px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;font-family:var(--font)}
 .preset-btn:active{transform:scale(.93)}
@@ -1164,7 +1141,6 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .auth-tab{flex:1;border:none;background:none;font-family:var(--font);font-size:12px;font-weight:600;color:var(--text3);padding:8px;border-radius:8px;cursor:pointer;transition:.18s}
 .auth-tab.active{background:var(--accent-fill);color:var(--accent-ink)}
 .auth-form{display:flex;flex-direction:column;gap:10px}
-.auth-input-wrap{position:relative}
 .auth-input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:9px;padding:12px 14px;font-family:var(--font);font-size:13px;color:var(--text);outline:none;transition:.2s}
 .auth-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
 .auth-input::placeholder{color:var(--text3)}
@@ -1498,8 +1474,7 @@ table.atable.atable-fixed{table-layout:fixed;min-width:600px}
   border-radius:8px;
 }
 /* Elements that are already round need a matching ring. */
-.icon-btn:focus-visible,.fab:focus-visible,.confirm-ico:focus-visible,
-.lock-key:focus-visible,.nav-item:focus-visible{outline-offset:3px;border-radius:50%}
+.icon-btn:focus-visible,.confirm-ico:focus-visible,.nav-item:focus-visible{outline-offset:3px;border-radius:50%}
 /* Never remove the ring entirely; if a component sets outline:none, restore it. */
 :focus-visible{outline-color:var(--accent)}
 
@@ -1733,9 +1708,8 @@ body.no-anim .toast-undo-bar{animation-duration:var(--undo-ms,8000ms)!important}
 
 /* Touch targets
    Extend small controls' hit areas with a pseudo-element. */
-.hdr-btn,.see-all,.conn-banner-retry,.recur-run-btn,.curr-quick-btn,.onb-skip{position:relative}
-.hdr-btn::after,.see-all::after,.conn-banner-retry::after,
-.recur-run-btn::after,.curr-quick-btn::after,.onb-skip::after{
+.hdr-btn,.see-all,.conn-banner-retry,.recur-run-btn{position:relative}
+.hdr-btn::after,.see-all::after,.conn-banner-retry::after,.recur-run-btn::after{
   content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
   width:max(100%,44px);height:max(100%,44px);
 }
@@ -1783,7 +1757,6 @@ body.no-anim .toast-undo-bar{animation-duration:var(--undo-ms,8000ms)!important}
 
 /* Density
    A consistent 8/10/12 spacing rhythm. */
-.sec-pad{padding:8px 12px}
 .nw-card{margin:10px 12px 0;padding:15px 15px 14px}
 .pnl-filter-row{padding:0 12px;margin-top:5px}
 .movers-card,.alloc-card,.stat-grid,.recent-card{margin-top:8px}
@@ -1815,10 +1788,9 @@ body.no-anim .toast-undo-bar{animation-duration:var(--undo-ms,8000ms)!important}
 
 /* Reduced motion */
 @media(prefers-reduced-motion:reduce){
-  .overdue-badge,.live-dot,.asset-live-badge .dot,.spinning,.toast-undo-bar{animation:none}
-  .overdue-badge{outline:1px solid currentColor;outline-offset:-1px}
+  .live-dot,.spinning,.toast-undo-bar{animation:none}
 }
-body.no-anim .overdue-badge,body.no-anim .live-dot,body.no-anim .asset-live-badge .dot{animation:none}
+body.no-anim .live-dot{animation:none}
 
 /* COMPOSITING BUDGET
    Hidden or finished elements should not hold compositor layers. */
@@ -1843,7 +1815,7 @@ body.no-anim .overdue-badge,body.no-anim .live-dot,body.no-anim .asset-live-badg
 
 /* No overlay blur on phones. */
 @media(max-width:700px){
-  .modal-overlay,.onb-overlay,.auth-overlay,.verify-overlay,.cmdk,.lock-close-btn{
+  .modal-overlay,.auth-overlay,.verify-overlay,.cmdk,.lock-close-btn{
     backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
   }
   .modal-overlay{background:rgba(0,0,0,.78)}
@@ -2011,8 +1983,6 @@ body.no-anim .nav-item.active svg{animation:none}
 .profile-ident{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .profile-name{font-size:16px;font-weight:800;color:var(--text);letter-spacing:-.1px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.profile-edit{display:flex;align-items:center;gap:7px;padding-bottom:12px}
-.profile-edit .form-input{flex:1;padding:9px 11px}
 .seg-edit-btn.on{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
 .profile-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding-bottom:6px}
 .profile-stat{background:var(--bg3);border:1px solid var(--border);border-radius:10px;
@@ -2476,8 +2446,6 @@ button.hdr-brand:active{opacity:.6}
 .tip-row b{font-weight:800;font-variant-numeric:tabular-nums}
 .tip-row b.up{color:var(--green)}
 .tip-row b.dn{color:var(--red)}
-.tip-note{font-size:8.5px;color:var(--text3);font-style:italic;margin-top:5px;
-  white-space:normal;max-width:150px;line-height:1.35}
 /* Readout for the hand-rolled habit trend. */
 #habitChart{position:relative;touch-action:pan-y}
 .hb-trend-line{position:absolute;top:0;bottom:18px;width:1px;background:var(--border2);

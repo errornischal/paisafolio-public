@@ -139,14 +139,6 @@ function cleanMs(raw) {
   if (!Number.isFinite(n) || n < 0 || n > 4102444800000) return null;
   return n;
 }
-// CoinGecko /history wants strictly dd-mm-yyyy.
-function cleanDate(raw) {
-  const s = (one(raw) || '').trim();
-  if (!/^\d{2}-\d{2}-\d{4}$/.test(s)) return null;
-  const [d, m, y] = s.split('-').map(Number);
-  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2009 || y > 2100) return null;
-  return s;
-}
 
 export default async function handler(req, res) {
   const origin = req.headers.origin;
@@ -209,11 +201,6 @@ export default async function handler(req, res) {
       let q = `symbol=${symbol}&interval=${encodeURIComponent(interval)}&limit=${limit}`;
       if (endTime != null) q += `&endTime=${endTime}`;
       data = await bnFetch(`/klines?${q}`);
-    } else if (action === 'history') {
-      const id = cleanId(params.id) || 'bitcoin';
-      const date = cleanDate(params.date);
-      if (!date) return res.status(400).json({ error: 'date required as dd-mm-yyyy' });
-      data = await cgFetch(`/coins/${encodeURIComponent(id)}/history?date=${encodeURIComponent(date)}&localization=false`);
     } else {
       return res.status(400).json({ error: 'Unknown action' });
     }
