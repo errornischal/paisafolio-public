@@ -8311,7 +8311,7 @@ async function runExportWizard() {
     if (el('exportProgFill')) el('exportProgFill').style.width = Math.round(((i+1)/chosen.length)*100)+'%';
   }
   payload.exportedAt = new Date().toISOString();
-  payload.appVersion = 'Paisafolio v4';
+  payload.appVersion = 'Paisafolio '+BUILD_ID;
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const filename = 'paisafolio-backup-'+todayStr()+'.json';
