@@ -4055,7 +4055,9 @@ let isEditTxPerUnitMode=true;
 // Shape of the open sheet.
 let editTxNoQty=false,editTxIsCash=false;
 // Accounts take an AMOUNT; property a whole buy/sell price.
-function noQtyPriceLbl(type){return editTxIsCash?'AMOUNT':(type==='sell'?'SELL PRICE':'BUY PRICE');}
+// Cash income on a holding (dividend, interest) is an amount, like a cash account.
+function txAmountOnly(t,a){return assetNoQty(a)||(!!t&&t.txType==='income'&&!UNIT_INCOME.has(t.incomeKind));}
+function noQtyPriceLbl(type){return editTxIsCash||type==='income'?'AMOUNT':(type==='sell'?'SELL PRICE':'BUY PRICE');}
 function setEditTxPriceEntryMode(perUnit){
   if(perUnit===isEditTxPerUnitMode)return;
   const inp=el('editTxPrice');
@@ -4091,7 +4093,7 @@ function onEditTxQtyChange(){
 }
 // Today's price, on request.
 function editTxLivePerUnit(){
-  const t=state.transactions.find(x=>x.id===editingTxId);if(!t)return null;
+  const t=state.transactions.find(x=>x.id===editingTxId);if(!t||t.txType==='income')return null;
   const a=state.assets.find(x=>x.id===t.assetId)||state.assets.find(x=>x.name===t.name&&x.category===t.category);
   if(!a)return null;
   const unit=editTxUnit||t.enteredUnit||a.unit||null;
@@ -4126,13 +4128,17 @@ function openEditTx(txId){
   isEditTxPerUnitMode=true;
   // Cash and property: the transaction is an amount.
   {const _a0=state.assets.find(x=>x.id===t.assetId);
-   const _noQty=assetNoQty(_a0);
+   const _noQty=txAmountOnly(t,_a0);
    editTxNoQty=_noQty;editTxIsCash=assetIsCash(_a0);
    const qc=el('editTxQtyCol');if(qc)qc.style.display=_noQty?'none':'';
    const row=el('editTxQtyPriceRow');if(row)row.style.gridTemplateColumns=_noQty?'1fr':'';
    const seg=el('editTxPriceModeSeg');if(seg)seg.style.display=_noQty?'none':'';
    const pl=el('editTxPriceLbl');if(pl&&_noQty)pl.textContent=noQtyPriceLbl(t.txType||'buy');
    if(_noQty)isEditTxPerUnitMode=false;}
+  // Bonus shares, staking and airdrops cost nothing: only the quantity is editable.
+  const _free=UNIT_INCOME.has(t.incomeKind);
+  el('editTxPrice').closest('.input-ccy-group').parentElement.style.display=_free?'none':'';
+  if(_free){el('editTxQtyPriceRow').style.gridTemplateColumns='1fr';const sg=el('editTxPriceModeSeg');if(sg)sg.style.display='none';}
   const a=state.assets.find(x=>x.id===t.assetId)||state.assets.find(x=>x.name===t.name&&x.category===t.category);
   renderEditTxTypeBadge(t);
   el('editTxQty').value=t.enteredQty!=null?t.enteredQty:(t.qty||'');
@@ -4140,7 +4146,7 @@ function openEditTx(txId){
   // Price per entered unit = stored total / entered quantity; no unit conversion needed.
   {const _q=parseFloat(t.enteredQty!=null?t.enteredQty:t.qty)||0;let _pv='';
   const _totalNPR=num(t.amount);
-  const _noQtyAsset=assetNoQty(a);
+  const _noQtyAsset=txAmountOnly(t,a);
   if(_noQtyAsset){
     // No quantity: the amount is the price.
     if(_totalNPR>0)_pv=(_totalNPR*_rate).toFixed(2);
@@ -4155,12 +4161,12 @@ function openEditTx(txId){
     const _perEntered=(_u&&a.unit&&_u!==a.unit)?_perBase*convertUnit(1,_u,a.unit):_perBase;
     if(_perEntered>0)_pv=((isEditTxPerUnitMode?_perEntered:_perEntered*_q)*_rate).toFixed(2);
   }
-  el('editTxPrice').value=_pv;}
+  el('editTxPrice').value=_free?'':_pv;}
   el('editTxDate').value=t.date?t.date.split('T')[0]:'';
   el('editTxNotes').value=t.notes||'';
   // The unit is the label.
   el('editTxQtyLbl').textContent=unitQtyLabel(t.enteredUnit||(a&&a.unit)||'')||'QUANTITY';
-  el('editTxHint').textContent=esc(txDisplayName(t))+' · editing this transaction '+(editTxNoQty?'recalculates what this has cost you.':'recalculates the asset\u2019s total holdings and average cost.')+' The buy/sell type can\u2019t be changed here, delete and re-add the transaction if you recorded it as the wrong type.';
+  el('editTxHint').textContent=esc(txDisplayName(t))+' · editing this transaction '+(t.txType==='income'?'updates the income and the account it went into.':editTxNoQty?'recalculates what this has cost you.':'recalculates the asset\u2019s total holdings and average cost.')+' The buy/sell type can\u2019t be changed here, delete and re-add the transaction if you recorded it as the wrong type.';
   buildCompactCcySelect('editTxPriceCcyWrap',null,onEditTxPriceCcyChange);
   // Unit selector for commodities
   const unitRow=el('editTxUnitRow');
@@ -4207,9 +4213,9 @@ function saveEditTx(){
     toast('This payment belongs to a trade. Edit the trade instead.','error');return;}
   if(a)reconcileLedger(a);
   // No quantity required for amount-only assets.
-  const noQty=assetNoQty(a);
+  const noQty=txAmountOnly(t,a);
   if(noQty){
-    if(priceEntered<=0){toast(assetIsCash(a)?'Enter an amount':'Enter a price','error');return;}
+    if(priceEntered<=0){toast(assetIsCash(a)||type==='income'?'Enter an amount':'Enter a price','error');return;}
     if(!t.assetId)t.assetId=a.id;
     t.txType=type;
     t.qty=null;t.enteredQty=null;t.enteredUnit=null;t.perUnit=null;
@@ -4228,6 +4234,14 @@ function saveEditTx(){
     return;
   }
   if(qty<=0){toast('Enter a quantity','error');return;}
+  if(UNIT_INCOME.has(t.incomeKind)){
+    t.qty=qty;t.enteredQty=qty;t.amount=0;t.perUnit=0;
+    t.date=el('editTxDate').value?dayToISO(el('editTxDate').value):t.date;
+    t.notes=el('editTxNotes').value||null;
+    if(a){if(!t.assetId)t.assetId=a.id;recalcAssetFromTransactions(a);trackPnLHistory();}
+    saveState();closeModal('editTxModal');renderAll();if(a)openAssetDetail(a.id);haptic('success');toast('Transaction updated','success');
+    return;
+  }
   if(priceEntered<=0){toast('Enter a price','error');return;}
   // Entered in the entered unit; stored in the asset's base unit, as saveTx does.
   const enteredUnit=(a&&a.category==='commodity')?(editTxUnit||t.enteredUnit||a.unit||null):(t.enteredUnit||(a&&a.unit)||null);
