@@ -450,7 +450,8 @@ async function pushToCloud(bypassWipeGuard = false) {
     // networth_history, today's snapshot (upserted, so re-syncing same day just updates it)
     const netWorth = computeNetWorthForSync();
     if (netWorth !== null) {
-      const today = new Date().toISOString().split('T')[0];
+      // Local day, matching the app's own history.
+      const today = todayStr();
       const { error: nwErr } = await sbClient
         .from('networth_history')
         .upsert({

@@ -10908,7 +10908,7 @@ async function downloadBackup(id){
   const blob=new Blob([JSON.stringify(rec.data,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
-  a.href=url;a.download='paisafolio-backup-'+new Date(rec.ts).toISOString().slice(0,10)+'.json';
+  a.href=url;a.download='paisafolio-backup-'+dayKey(new Date(rec.ts))+'.json';
   document.body.appendChild(a);a.click();document.body.removeChild(a);
   setTimeout(()=>URL.revokeObjectURL(url),4000);
   haptic('tap');toast('Backup downloaded','success');
@@ -13633,7 +13633,7 @@ function exportHindsightCSV(){
   out.push(['Total saved',(T.saved*rate).toFixed(2)]);
   out.push(['Total potential profit missed',(T.missed*rate).toFixed(2)]);
   out.push(['Net',(T.net*rate).toFixed(2)]);
-  downloadCSV('paisafolio-sell-review-'+new Date().toISOString().slice(0,10)+'.csv',out);
+  downloadCSV('paisafolio-sell-review-'+todayStr()+'.csv',out);
 }
 
 
