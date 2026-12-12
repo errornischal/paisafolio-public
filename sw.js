@@ -1,6 +1,6 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v5.77.0';
+const VERSION = 'paisafolio-v5.78.0';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
@@ -144,14 +144,15 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req, { cache: 'no-store' })
         .then((res) => {
+          // Keyed by path: query strings (shortcuts, one-time sign-in codes) stay out of the cache.
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(SHELL).then((c) => c.put(req, copy)).catch(() => {});
+            caches.open(SHELL).then((c) => c.put(url.origin + url.pathname, copy)).catch(() => {});
           }
           return res;
         })
         .catch(() =>
-          caches.match(req)
+          caches.match(req, { ignoreSearch: true })
             .then((r) => r || caches.match('./index.html'))
             .then((r) => r || caches.match('./'))
             .then((r) => r || (req.mode === 'navigate' ? offlineResponse() : Response.error()))
@@ -160,7 +161,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Everything else (fonts, CDN libs): stale-while-revalidate
+  // Everything else same-origin (images and the like): stale-while-revalidate
   e.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req).then((res) => {
