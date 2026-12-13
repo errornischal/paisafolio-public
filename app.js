@@ -5,6 +5,7 @@ function nativeCall(fn,...a){if(!NATIVE||typeof NATIVE[fn]!=='function')return u
 // ICONS
 const ICONS={
   chevron:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>`,
+  check:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
   user:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
   sparkle:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg>`,
   eye:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
@@ -12622,6 +12623,8 @@ function setupAiBubble(){
 let aiThread=[];            // [{role:'user'|'model', text}]
 let aiBusy=false;
 const AI_SUGGESTIONS=[
+  'I spent 300 on lunch and 150 on a taxi today',
+  'Show my spending by category as a chart',
   'Where is most of my money sitting?',
   'What did I spend the most on this month?',
   'Am I on track with my budget?',
@@ -12864,6 +12867,7 @@ function aiSnapshot(){
     allocationTargets:allocation,
     prices:priceInfo,
     app:appState,
+    recordable:aiRecordable(),
   };
 }
 
@@ -12927,7 +12931,7 @@ async function sendAI(){
         message:q,
         snapshot:fitSnapshot(aiSnapshot()),
         // Everything before this turn, so follow-ups have something to attach to.
-        history:aiThread.slice(0,-1).slice(-12).map(t=>({role:t.role,text:t.text})),
+        history:aiThread.slice(0,-1).slice(-12).map(t=>({role:t.role,text:aiHistoryText(t)})),
       }),
     });
     let data=null;try{data=await res.json();}catch(e){}
@@ -12935,7 +12939,8 @@ async function sendAI(){
       aiThread.push({role:'model',text:(data&&data.error)||'Could not reach Folio.',
                      error:true,setup:!!(data&&data.setup),detail:data&&data.detail});
     }else{
-      aiThread.push({role:'model',text:data.text||'No answer came back.',shown:0});
+      const pb=parseAiBlocks(data.text||'');
+      aiThread.push({role:'model',text:pb.text||(pb.blocks.length?'':'No answer came back.'),blocks:pb.blocks,shown:0});
       aiBusy=false;
       await revealAnswer(aiThread[aiThread.length-1]);
       renderAIThread();
@@ -12996,22 +13001,208 @@ function renderAIThread(thinking){
     host.innerHTML=`<div class="ai-intro">`+
       `<div class="ai-intro-ico">${svgIcon('zap',22)}</div>`+
       `<h3>Ask Folio</h3>`+
-      `<p>Folio reads everything already in this app: your holdings, debts, goals, spending, budget, habits and history. Nothing else.</p>`+
+      `<p>Ask about your money, or just tell Folio what you spent, earned or lent and it fills in the entry for you to save. It can draw charts too.</p>`+
       `<div class="ai-chips">${AI_SUGGESTIONS.map(s=>`<button class="ai-chip" onclick="aiAsk(${JSON.stringify(s).replace(/"/g,'&quot;')})">${esc(s)}</button>`).join('')}</div>`+
       `<div class="ai-privacy">To answer, a summary of your figures is sent to a third-party AI service through this app's own server. Your data is not stored there by this app.</div>`+
       `</div>`;
     return;
   }
-  let html=aiThread.map(t=>{
+  let html=aiThread.map((t,mi)=>{
     if(t.role==='user')return `<div class="ai-msg user">${esc(t.text)}</div>`;
     if(t.error)return `<div class="ai-msg err">${esc(t.text)}${t.detail?`<span class="ai-err-detail">${esc(t.detail)}</span>`:''}</div>`;
     const revealing=t.shown!==undefined&&t.shown<t.text.length;
     const body=revealing?t.text.slice(0,t.shown):t.text;
-    return `<div class="ai-msg model${revealing?' revealing':''}">${mdLite(body)}</div>`;
+    const extra=!revealing&&t.blocks&&t.blocks.length?aiBlocksHtml(mi,t):'';
+    return (body.trim()?`<div class="ai-msg model${revealing?' revealing':''}">${mdLite(body)}</div>`:'')+extra;
   }).join('');
   if(thinking)html+=`<div class="ai-msg model thinking"><span></span><span></span><span></span></div>`;
   host.innerHTML=html;
+  mountAiCharts(host);
   host.scrollTop=host.scrollHeight;
+}
+
+// FOLIO ACTIONS AND CHARTS
+// The model proposes entries and charts as fenced JSON blocks. Nothing is written until
+// the person taps Save, and every field is re-checked here: the reply is untrusted.
+const AI_ACTIONS=['expense','income','lend','borrow','open'];
+const AI_PALETTE=['#f5a623','#16d6a4','#5aa6ff','#b39bff','#ff5b75','#ff7b3a','#ffd700','#8d99ae'];
+let _aiCharts=[];
+// What Folio needs to fill an entry in: real category ids, accounts and people.
+function aiRecordable(){
+  const rate=getCurrRate(currentCurrency.code);
+  return {
+    expenseCategories:SPEND_CATS.map(c=>({id:c.id,label:c.label})),
+    incomeCategories:INCOME_CATS.map(c=>({id:c.id,label:c.label})),
+    accounts:cashAccounts().map(a=>({id:a.id,name:a.name,balance:+(num(a.value)*rate).toFixed(2)})),
+    defaultAccount:(()=>{const d=defaultSpendAccount();const a=cashAccounts().find(x=>x.id===d);return a?a.name:null;})(),
+    people:[...new Set((state.debts||[]).map(d=>d.name).filter(Boolean))].slice(0,50),
+  };
+}
+function parseAiBlocks(src){
+  const blocks=[];
+  const text=String(src||'').replace(/```[ \t]*folio-(action|chart)[ \t]*\n([\s\S]*?)```/g,(m,kind,body)=>{
+    let d=null;try{d=JSON.parse(body.trim());}catch(e){}
+    (Array.isArray(d)?d:[d]).forEach(x=>{const v=kind==='action'?cleanAiAction(x):cleanAiChart(x);if(v)blocks.push({kind,data:v,state:'new'});});
+    return '';
+  }).replace(/\n{3,}/g,'\n\n').trim();
+  return {text,blocks:blocks.slice(0,12)};
+}
+function isDayStr(v){return /^\d{4}-\d{2}-\d{2}$/.test(String(v||''))&&!isNaN(parseDay(v));}
+function cleanAiAction(x){
+  if(!x||typeof x!=='object')return null;
+  const a=String(x.action||'').toLowerCase();
+  if(!AI_ACTIONS.includes(a))return null;
+  if(a==='open'){const p=String(x.page||'');return PAGES.includes(p)?{action:a,page:p}:null;}
+  const amount=Number(x.amount);
+  if(!isFinite(amount)||amount<=0||amount>1e12)return null;
+  const date=isDayStr(x.date)?String(x.date):todayStr();
+  const note=String(x.note||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,120);
+  if(a==='expense'||a==='income'){
+    const cats=a==='income'?INCOME_CATS:SPEND_CATS;
+    let cat=cats.find(c=>c.id===x.category);
+    if(!cat){const g=note?guessCategoryRule(note,a):null;cat=(g&&cats.find(c=>c.id===g.cat))||cats.find(c=>c.id==='other')||cats[0];}
+    const accts=cashAccounts();let account=null;
+    if(x.account){const k=String(x.account).toLowerCase();
+      const f=accts.find(c=>c.id===x.account)||accts.find(c=>c.name.toLowerCase()===k)||accts.find(c=>c.name.toLowerCase().includes(k));
+      if(f)account=f.id;}
+    if(!account){const d=defaultSpendAccount();account=d===CASH_NONE?null:d;}
+    return {action:a,amount,category:cat.id,note,date,account};
+  }
+  const person=String(x.person||x.name||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,60);
+  if(!person)return null;
+  return {action:a,amount,person,note,date,due:isDayStr(x.due)?String(x.due):''};
+}
+function cleanAiChart(x){
+  if(!x||typeof x!=='object')return null;
+  const type=['bar','line','pie','doughnut'].includes(x.type)?x.type:'bar';
+  const round=type==='pie'||type==='doughnut';
+  const labels=(Array.isArray(x.labels)?x.labels:[]).slice(0,24).map(l=>String(l).slice(0,40));
+  if(!labels.length)return null;
+  const series=(Array.isArray(x.series)?x.series:[]).slice(0,round?1:3).map(sr=>({
+    name:String((sr&&sr.name)||'').slice(0,40),
+    data:labels.map((_,i)=>{const v=Number(sr&&Array.isArray(sr.data)?sr.data[i]:NaN);return isFinite(v)?v:0;}),
+  })).filter(sr=>sr.data.some(v=>v!==0));
+  if(!series.length)return null;
+  return {type,title:String(x.title||'').slice(0,80),labels,series,unit:['money','percent','count'].includes(x.unit)?x.unit:'money'};
+}
+// The model keeps a note of what it proposed, so follow-ups make sense.
+function aiHistoryText(t){
+  if(!t.blocks||!t.blocks.length)return t.text;
+  const notes=t.blocks.map(b=>b.kind==='chart'?`[chart shown: ${b.data.title||b.data.type}]`
+    :b.data.action==='open'?`[offered to open ${b.data.page}]`
+    :`[proposed ${b.data.action} ${b.data.amount}${b.data.person?' '+b.data.person:''}: ${b.state==='saved'?'saved by the user':b.state==='opened'?'opened in the form':'not saved yet'}]`);
+  return (t.text?t.text+'\n':'')+notes.join('\n');
+}
+function aiBlk(m,b){const t=aiThread[m];return t&&t.blocks&&t.blocks[b];}
+const aiToBase=v=>v/(getCurrRate(currentCurrency.code)||1);
+function aiBlocksHtml(mi,t){
+  const parts=[];let pending=0,lastSpend=-1;
+  t.blocks.forEach((blk,bi)=>{let html='';
+    if(blk.kind==='chart'){
+      const round=blk.data.type==='pie'||blk.data.type==='doughnut';
+      parts.push(`<div class="ai-chart">${blk.data.title?`<div class="ai-chart-t">${esc(blk.data.title)}</div>`:''}<div class="ai-chart-box${round?' round':''}"><canvas data-aichart="${mi}-${bi}" role="img" aria-label="${esc(blk.data.title||'Chart')}"></canvas></div></div>`);
+      return;
+    }
+    const d=blk.data;
+    if(d.action==='open'){parts.push(`<button class="ai-open" onclick="aiOpenPage(${mi},${bi})">Open ${esc(navPageLabel(d.page))}${svgIcon('chevron',14)}</button>`);return;}
+    const spend=d.action==='expense'||d.action==='income';
+    if(spend){lastSpend=parts.length;if(blk.state==='new')pending++;}
+    const cats=d.action==='income'?INCOME_CATS:SPEND_CATS;
+    const cat=spend?(cats.find(c=>c.id===d.category)||{label:'Other'}).label:'';
+    const acct=d.account?cashAccounts().find(a=>a.id===d.account):null;
+    const head={expense:'Expense',income:'Income',lend:'You lent',borrow:'You borrowed'}[d.action];
+    const what=spend?cat:d.person;
+    const meta=[d.date===todayStr()?'Today':formatDate(parseDay(d.date)),
+      acct?(d.action==='income'?'into ':'from ')+acct.name:'',d.due?'due '+formatDate(parseDay(d.due)):''].filter(Boolean).join(' · ');
+    const sign=(d.action==='expense'||d.action==='lend')?'−':'+';
+    const btns=blk.state==='saved'?`<span class="ai-act-done">${svgIcon('check',14)}Saved</span><button class="ai-act-btn ghost" onclick="aiUndoAction(${mi},${bi})">Undo</button>`
+      :blk.state==='opened'?`<span class="ai-act-done">Opened in the form</span>`
+      :spend?`<button class="ai-act-btn ghost" onclick="aiEditAction(${mi},${bi})">Edit</button><button class="ai-act-btn" onclick="aiSaveAction(${mi},${bi})">Save</button>`
+      :`<button class="ai-act-btn" onclick="aiEditAction(${mi},${bi})">Review and save</button>`;
+    html+=`<div class="ai-act ${blk.state}"><div class="ai-act-top"><div class="ai-act-what"><span class="ai-act-kind">${head}</span><b>${esc(what)}</b>${d.note?`<span class="ai-act-note">${esc(d.note)}</span>`:''}</div>`+
+      `<div class="ai-act-amt ${sign==='+'?'pos':'neg'}">${sign}${fmt(aiToBase(d.amount))}</div></div>`+
+      `<div class="ai-act-bot"><span class="ai-act-meta">${esc(meta)}</span><span class="ai-act-btns">${btns}</span></div></div>`;
+    parts.push(html);
+  });
+  // "Save all" sits under the last entry it saves.
+  if(pending>1)parts.splice(lastSpend+1,0,`<button class="ai-act-all" onclick="aiSaveAll(${mi})">Save all ${pending}</button>`);
+  return parts.join('');
+}
+// One new spending entry, the same way the Add sheet records it. Returns an error or null.
+function recordSpend(d){
+  const amount=aiToBase(d.amount);
+  const acct=d.account?(state.assets||[]).find(a=>a.id===d.account&&a.category==='liquidity'):null;
+  if(d.action==='expense'&&acct){creditInterest(acct);if(num(acct.value)+1e-9<amount)return acct.name+' only has '+fmt(acct.value);}
+  state.spends=state.spends||[];
+  const rec={id:uid(),kind:d.action,amount,category:d.category,note:d.note||null,date:dayToISO(d.date),
+    account:acct?acct.id:null,linkId:acct?uid():null};
+  state.spends.push(rec);applySpendCash(rec);
+  return {id:rec.id};
+}
+function aiSaveAction(m,b,quiet){
+  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return false;
+  const r=recordSpend(blk.data);
+  if(typeof r==='string'){toast(r,'error');haptic('error');return false;}
+  blk.state='saved';blk.recId=r.id;
+  if(!quiet){saveState();renderAll();renderAIThread();haptic('success');toast(blk.data.action==='income'?'Income added':'Expense added','success');}
+  return true;
+}
+function aiSaveAll(m){
+  const t=aiThread[m];if(!t||!t.blocks)return;let n=0;
+  t.blocks.forEach((blk,b)=>{if(blk.kind==='action'&&(blk.data.action==='expense'||blk.data.action==='income')&&aiSaveAction(m,b,true))n++;});
+  if(n){saveState();renderAll();haptic('success');toast(n+' entries added','success');}
+  renderAIThread();
+}
+function aiUndoAction(m,b){
+  const blk=aiBlk(m,b);if(!blk||blk.state!=='saved')return;
+  const rec=(state.spends||[]).find(x=>x.id===blk.recId);
+  if(rec){reverseSpendCash(rec);state.spends=state.spends.filter(x=>x.id!==rec.id);saveState();renderAll();}
+  blk.state='new';blk.recId=null;haptic('tap');renderAIThread();
+}
+// Opens the normal sheet with everything filled in.
+function aiEditAction(m,b){
+  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return;const d=blk.data;
+  if(d.action==='expense'||d.action==='income'){
+    openAddSpend(d.action);
+    setMoneyField('spendAmount',aiToBase(d.amount));
+    spendCatChoice=d.category;spendCatPicked=true;_catSettled=true;buildSpendCatSelect();
+    el('spendNote').value=d.note||'';syncSpendNoteCopy();
+    el('spendDate').value=d.date;
+    spendAccountChoice=d.account||CASH_NONE;buildSpendAccountSelect();
+  }else{
+    openAddDebt();
+    setDebtType(d.action==='lend'?'owed':'iowe');
+    el('debtName').value=d.person;
+    setMoneyField('debtAmount',aiToBase(d.amount));
+    el('debtNote').value=d.note||'';
+    el('debtLentDate').value=d.date;syncLentQuickBtns();
+    if(d.due)setDueDateEnabled(true,d.due);
+  }
+  blk.state='opened';renderAIThread();
+}
+function aiOpenPage(m,b){const blk=aiBlk(m,b);if(!blk)return;closeModal('aiModal');goPage(blk.data.page);}
+function mountAiCharts(host){
+  _aiCharts.forEach(c=>{try{c.destroy();}catch(e){}});_aiCharts=[];
+  if(!window.Chart)return;
+  const T=themeColors(),sym=currentCurrency.sym;
+  host.querySelectorAll('canvas[data-aichart]').forEach(cv=>{
+    const [m,b]=cv.dataset.aichart.split('-').map(Number);const blk=aiBlk(m,b);if(!blk)return;
+    const c=blk.data,round=c.type==='pie'||c.type==='doughnut';
+    const fv=v=>c.unit==='percent'?(+v).toFixed(1)+'%':c.unit==='count'?String(Math.round(v)):sym+compactNum(v);
+    const tip=v=>c.unit==='money'?sym+tipAmt(+v,0):fv(v);
+    const ds=c.series.map((sr,i)=>round
+      ?{label:sr.name,data:sr.data,backgroundColor:c.labels.map((_,j)=>AI_PALETTE[j%AI_PALETTE.length]),borderColor:T.card,borderWidth:2}
+      :c.type==='line'
+      ?{label:sr.name,data:sr.data,borderColor:AI_PALETTE[i],backgroundColor:AI_PALETTE[i],tension:.35,pointRadius:2,borderWidth:2}
+      :{label:sr.name,data:sr.data,backgroundColor:AI_PALETTE[i],borderRadius:5,barPercentage:.75});
+    // Only a chart's first appearance animates; later re-renders are instant.
+    const anim={duration:(blk.drawn||motionOff())?0:500};blk.drawn=true;
+    _aiCharts.push(new Chart(cv,{type:c.type,data:{labels:c.labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,animation:anim,
+      plugins:{legend:{display:round||c.series.length>1,position:'bottom',labels:{color:T.text2,boxWidth:10,font:{size:10}}},
+        tooltip:{callbacks:{label:x=>(x.dataset.label?x.dataset.label+': ':'')+tip(round?x.parsed:x.parsed.y)}}},
+      scales:round?{}:{x:{ticks:{color:T.text3,font:{size:9},maxRotation:0,autoSkip:true},grid:{display:false}},
+        y:{beginAtZero:true,ticks:{color:T.text3,font:{size:9},callback:v=>fv(v)},grid:{color:T.border}}}}}));
+  });
 }
 
 // Minimal markdown: escape everything, then restore known shapes (bold, code, lists, tables).
