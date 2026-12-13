@@ -8156,6 +8156,7 @@ function toggleGoalLink(){
 async function saveGoal(){const name=el('goalName').value.trim();if(!name){toast('Enter a goal name','error');return;}
   const targetRaw=moneyBase('goalTarget')||0,savedRaw=moneyBase('goalSaved')||0;
   if(targetRaw<0||savedRaw<0){toast('Negative values are not allowed','error');return;}
+  if(Math.round(targetRaw*100)<=0){scrollToAndPulse('goalTarget','goalTarget');toast('Enter a target amount','error');return;}
   if(!editingGoalId&&state.goals.some(g=>g.name.toLowerCase()===name.toLowerCase())){if(!await askConfirm({title:'Goal name already used',message:'You already have a goal called “'+name+'”. Create a second one with the same name?',confirmText:'Create anyway',danger:false}))return;}
   const goal={id:editingGoalId||uid(),name,icon:selectedGoalIcon,colorTheme:selGoalColor,target:targetRaw,saved:savedRaw,date:el('goalDate').value||null,monthly:(function(){const m=moneyBase('goalMonthly');return (!isNaN(m)&&m>0)?m:null;})(),linkedAssetIds:goalLinkedAssetIds.slice(),linkedAssetId:goalLinkedAssetIds[0]||null};
   const wasDone=completedGoals.has(goal.id),nowDone=goal.target>0&&goal.saved>=goal.target;
@@ -8252,7 +8253,7 @@ function onRecurCryptoSearch(){clearTimeout(recurSearchTimeout);const q=el('recu
 function selectRecurCoin(id,name,img){recurCoinId=id;recurCoinName=name;recurCoinImage=img;el('recurCryptoSearch').value=name;el('recurCryptoSuggestions').style.display='none';el('recurCryptoHint').style.display='block';el('recurCryptoHint').textContent='Will buy '+esc(name)+' at live price each cycle';}
 function toggleRecurActive(){recurActiveVal=!recurActiveVal;const t=el('recurActiveToggle');t.className='toggle'+(recurActiveVal?' on':'');t.setAttribute('aria-checked',recurActiveVal?'true':'false');haptic('tap');}
 async function deleteRecur(){if(!editingRecurId)return;const _bill=recurKind(state.recurs.find(r=>r.id===editingRecurId))==='bill';if(!await askConfirm({title:_bill?'Delete recurring bill?':'Delete recurring investment?',message:_bill?'It will stop running. Expenses it already recorded are kept.':'It will stop running. Investments it already made are kept.',confirmText:'Delete'}))return;const _r=state.recurs.find(r=>r.id===editingRecurId);const _id=editingRecurId;withUndo((_r?stripParens(_r.name):'Recurring investment')+' deleted',['recurs'],()=>{state.recurs=state.recurs.filter(r=>r.id!==_id);saveState();});closeModal('addRecurModal');renderPlan();haptic('tap');}
-function saveRecur(){const name=el('recurName').value.trim(),amt=parseFloat(el('recurAmount').value)||0;if(!name||!amt){toast('Enter name and amount','error');return;}const amtN=moneyBase('recurAmount');
+function saveRecur(){const name=el('recurName').value.trim(),amt=parseFloat(el('recurAmount').value)||0;if(!name||Math.round(amt*100)<=0){toast(amt<0?'Amount cannot be negative':'Enter name and amount','error');return;}const amtN=moneyBase('recurAmount');
   const start=el('recurStart').value||todayStr();
   const bill=recurKindValue==='bill';
   const isC=!bill&&recurCatValue==='crypto';
