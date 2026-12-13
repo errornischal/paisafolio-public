@@ -1,4 +1,7 @@
 // Paisafolio app script. A classic script, not a module: inline onclick= handlers need globals.
+// Android app bridge; null in browsers.
+const NATIVE=(typeof window!=='undefined'&&window.PaisafolioAndroid)||null;
+function nativeCall(fn,...a){if(!NATIVE||typeof NATIVE[fn]!=='function')return undefined;try{return NATIVE[fn](...a);}catch(e){return undefined;}}
 // ICONS
 const ICONS={
   chevron:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>`,
@@ -1364,7 +1367,11 @@ function runLaunchShortcut(){
   let go='';try{go=new URLSearchParams(location.search).get('go')||'';}catch(e){}
   if(!go)return;
   try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}
-  if(!state.settings.onboarded)return;
+  if(state.settings.onboarded)launchGo(go);
+}
+// The Android app routes shortcuts here while running, without a reload.
+window.pfGo=go=>{if(state.settings.onboarded)launchGo(String(go));};
+function launchGo(go){
   if(go==='expense'){goPage('spend');setTimeout(()=>openAddSpend('expense'),250);}
   else if(go==='asset'){goPage('assets');setTimeout(openAddAsset,250);}
   else if(go==='reports')goPage('analytics');
@@ -2152,7 +2159,7 @@ function applyTheme(t){const resolved=resolveTheme(t);_inkCache={};const root=do
   // The icon shows what a tap gives; the label must match.
   const nextLbl=resolved==='dark'?'Switch to the light theme':'Switch to the dark theme';
   tt.setAttribute('aria-label',nextLbl);tt.title=nextLbl;}
-  renderNavTools();el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',t==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',t==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',t==='light');}
+  syncNativeBars();renderNavTools();el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',t==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',t==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',t==='light');}
 function setTheme(t){state.settings.theme=t;saveState();haptic('tap');applyTheme(t);invalidateCharts();renderTicker();announce(t==='auto'?'Auto theme':(t==='dark'?'Dark theme':'Light theme')); // Chart.js reads CSS vars at paint time
 // Schedule after two animation frames so CSS vars have settled
 requestAnimationFrame(()=>requestAnimationFrame(()=>{renderMiniChart(calcNetWorth());renderDonut(state.assets.reduce((s,a)=>s+getAssetCurrentValue(a),0));if(currentPage==='plan')renderPnLChart();renderSettings();}));}
@@ -6222,13 +6229,19 @@ function syncAppLockUI(){
   const sub=el('appLockSub');if(sub)sub.textContent=has?'On, PIN required to open the app on this device':'Off, anyone can open the app';
   const chg=el('changePinRow');if(chg)chg.style.display=has?'flex':'none';
   const alr=el('autoLockRow');if(alr)alr.style.display=has?'block':'none';
+  const st=has?nativeCall('bioStatus'):undefined,bioOnNow=st===0&&nativeCall('bioEnabled')===true;
+  const br=el('bioRow');if(br)br.style.display=(st===0||st===1)?'flex':'none';
+  setSwitch('tog-bio',bioOnNow);
+  const bs=el('bioSub');if(bs)bs.textContent=st===1?'Add a fingerprint or face in Android settings first':(bioOnNow?'On, your PIN still works as a backup':'Skip the PIN with your phone\u2019s biometrics');
+  const rr=el('recentsRow');if(rr)rr.style.display=NATIVE&&NATIVE.setHideRecents?'flex':'none';
+  setSwitch('tog-recents',nativeCall('hideRecents')===true);
   if(has&&el('autoLockWrap'))buildCustomSelect('autoLockWrap',[{value:'immediate',label:'Immediately'},{value:'1min',label:'After 1 minute'},{value:'5min',label:'After 5 minutes'},{value:'15min',label:'After 15 minutes'}],state.settings.autoLockDelay||'immediate',v=>{state.settings.autoLockDelay=v;saveState();});
 }
 async function onAppLockToggleClick(){
   if(hasPinSet()){
     if(!await askConfirm({title:'Turn off App Lock?',message:'Your PIN will be removed from this device and the app will open without one.',confirmText:'Turn off'}))return;
     try{localStorage.removeItem(PIN_KEY);localStorage.removeItem(PIN_SALT_KEY);}catch(e){}
-    clearAttempts();
+    clearAttempts();nativeCall('setBioEnabled',false);
     syncAppLockUI();haptic('tap');toast('App Lock turned off','success');
   }else{
     if(!supabaseUser){
@@ -6248,7 +6261,7 @@ function startPinSetup(isChange){
   // Setting a PIN is always escapable; only unlocking is not.
   lockDismissable=true;
   el('lockCloseBtn').style.display='flex';
-  el('lockScreen').classList.add('open');
+  el('lockScreen').classList.add('open');syncLockBio();
   syncBodyScrollLock();
   if(lockDismissable)pushModalHistory();
 }
@@ -6262,8 +6275,33 @@ function showLockScreen(){
   lockDismissable=false;
   el('lockCloseBtn').style.display='none';
   el('lockScreen').classList.add('open');
-  syncBodyScrollLock();
+  syncBodyScrollLock();syncLockBio();
+  if(bioOn())setTimeout(lockBioUnlock,350);
 }
+// Biometric unlock (Android app only). The PIN stays the fallback.
+function bioOn(){return hasPinSet()&&nativeCall('bioEnabled')===true&&nativeCall('bioStatus')===0;}
+let _bioCb=null,_bioQuietUntil=0;
+function nativeBio(title){return new Promise(r=>{if(!NATIVE||!NATIVE.bioPrompt||_bioCb){r(false);return;}_bioCb=r;try{NATIVE.bioPrompt(title);}catch(e){_bioCb=null;r(false);}});}
+// The prompt pauses the activity; ignore that pause/resume so it can't relock.
+window.pfBioResult=(ok)=>{const cb=_bioCb;_bioCb=null;_bioQuietUntil=Date.now()+1500;if(cb)cb(!!ok);};
+function syncLockBio(){const b=el('lockBioBtn');if(!b)return;const on=pinMode==='verify'&&bioOn();b.classList.toggle('on',on);b.tabIndex=on?0:-1;b.setAttribute('aria-hidden',on?'false':'true');}
+async function lockBioUnlock(){
+  if(pinMode!=='verify'||_bioCb)return;
+  if(!await nativeBio('Unlock Paisafolio'))return;
+  if(pinMode!=='verify')return;
+  clearAttempts();appUnlocked=true;_hiddenAt=null;hideLockScreen();haptic('success');
+}
+async function toggleBioUnlock(){
+  if(!hasPinSet())return;
+  const st=nativeCall('bioStatus');
+  if(st===1){toast('Add a fingerprint or face in Android settings first','error');return;}
+  if(st!==0)return;
+  if(nativeCall('bioEnabled')===true){nativeCall('setBioEnabled',false);haptic('tap');toast('Biometric unlock turned off','success');}
+  else{if(!await nativeBio('Confirm it\u2019s you'))return;nativeCall('setBioEnabled',true);haptic('success');toast('Biometric unlock is on','success');}
+  syncAppLockUI();
+}
+function toggleHideRecents(){nativeCall('setHideRecents',nativeCall('hideRecents')!==true);haptic('tap');syncAppLockUI();}
+function setSwitch(id,on){const t=el(id);if(!t)return;t.className='toggle'+(on?' on':'');t.setAttribute('aria-checked',on?'true':'false');}
 function hideLockScreen(){el('lockScreen').classList.remove('open');pinMode=null;syncBodyScrollLock(); /* Backing out of setup leaves no PIN; show the toggle off. */ try{syncAppLockUI();}catch(e){}}
 function dismissLockScreen(){
   if(!lockDismissable)return;
@@ -6287,7 +6325,7 @@ async function confirmLockRecovery(){
     const{data,error}=await sbClient.auth.signInWithPassword({email:supabaseUser.email,password:pass});
     if(error||!data||!data.user){el('lockRecoveryError').textContent='Incorrect password';btn.disabled=false;btn.textContent='Remove PIN';haptic('error');return;}
     try{localStorage.removeItem(PIN_KEY);localStorage.removeItem(PIN_SALT_KEY);}catch(e){}
-    clearAttempts();
+    clearAttempts();nativeCall('setBioEnabled',false);
     appUnlocked=true;hideLockScreen();syncAppLockUI();renderSettings();haptic('success');toast('PIN removed for this device','success');
   }catch(e){el('lockRecoveryError').textContent='Something went wrong, try again';btn.disabled=false;btn.textContent='Remove PIN';}
 }
@@ -6363,13 +6401,21 @@ async function lockKeyPress(d){
 function lockKeyBackspace(){if(!pinEntry.length)return;pinEntry=pinEntry.slice(0,-1);renderLockDots();haptic('tap');}
 function checkAppLockOnLoad(){if(hasPinSet()){appUnlocked=false;showLockScreen();}else{appUnlocked=true;}}
 let _hiddenAt=null;
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){_hiddenAt=Date.now();return;}
-  if(!hasPinSet()||pinMode==='setup-first'||pinMode==='setup-confirm')return;
+function bioQuiet(){return !!_bioCb||Date.now()<_bioQuietUntil;}
+function lockOnReturn(){
+  if(bioQuiet()||!hasPinSet()||pinMode)return;
   const delayMin={immediate:0,'1min':1,'5min':5,'15min':15}[state.settings.autoLockDelay||'immediate'];
   const elapsedMin=_hiddenAt?(Date.now()-_hiddenAt)/60000:Infinity;
   if(elapsedMin>=delayMin){appUnlocked=false;showLockScreen();}
-});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!bioQuiet())_hiddenAt=Date.now();return;}lockOnReturn();});
+// The Android app reports pause/resume directly; WebView visibility events can lag.
+window.pfNative=t=>{if(t==='pause'){if(!bioQuiet())_hiddenAt=Date.now();}else if(t==='resume')lockOnReturn();};
+function syncNativeBars(){
+  if(!NATIVE)return;
+  requestAnimationFrame(()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if(/^#[0-9a-f]{6}$/i.test(v))nativeCall('setBars',v,document.documentElement.dataset.theme==='light');});
+}
 // TICKER
 let modalStack=[],lastFocus=null;
 function renderTicker(){}
@@ -9921,7 +9967,9 @@ function hapticPattern(type){
   return base.map((v,i)=>(base.length===1||i%2===1)?Math.max(8,Math.round(v*m)):v);
 }
 function haptic(type){
-  if(!state.settings.haptics||!navigator.vibrate)return;
+  if(!state.settings.haptics)return;
+  if(NATIVE&&NATIVE.haptic){nativeCall('haptic',type,hapticLevel());return;}
+  if(!navigator.vibrate)return;
   const p=hapticPattern(type);
   try{navigator.vibrate(p.length===1?p[0]:p);}catch(e){}
 }
@@ -9929,14 +9977,15 @@ function haptic(type){
 function setHapticStrength(v){
   if(!HAPTIC_LEVELS[v])return;
   state.settings.hapticStrength=v;saveState();
-  if(state.settings.haptics&&navigator.vibrate){try{navigator.vibrate(hapticPattern('success'));}catch(e){}}
+  if(state.settings.haptics&&NATIVE)nativeCall('haptic','tap',v);
+  else if(state.settings.haptics&&navigator.vibrate){try{navigator.vibrate(hapticPattern('success'));}catch(e){}}
   renderHapticSeg();
   announce('Vibration strength '+v);
 }
 function renderHapticSeg(){
   const seg=el('hapticSeg'),row=el('hapticStrengthRow');
   // Nothing to set if the phone has no motor, or you have switched it off.
-  const can=!!navigator.vibrate;
+  const can=!!navigator.vibrate||!!NATIVE;
   if(row)row.style.display=(state.settings.haptics&&can)?'':'none';
   if(!seg)return;
   const cur=hapticLevel();
@@ -13384,7 +13433,9 @@ async function init(){
   updateCurrLabels();renderAll();renderTicker();renderCurrGrid();renderSettings();updateSyncLabel();
   bindPnlPills();bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();watchSwitchRows();setupModalDrag();setupRipple();setupAiBubble();syncAiEntryPoints();setupAuthKeyListeners();
   document.addEventListener('click',()=>{document.querySelectorAll('.custom-select-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.custom-select-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.ccy-sel-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.ccy-sel-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.coin-suggestions').forEach(s=>s.style.display='none');},{passive:true});
-  setTimeout(()=>{const sp=el('splash');if(sp)sp.classList.add('hide');},650);
+  // In the Android app the native splash covers boot; tell it we're painted.
+  if(NATIVE){const sp=el('splash');if(sp)sp.remove();requestAnimationFrame(()=>nativeCall('ready'));}
+  else setTimeout(()=>{const sp=el('splash');if(sp)sp.classList.add('hide');},650);
   // Auto-backup after first paint.
   setTimeout(()=>{syncBackupsSub();maybeAutoBackup().then(syncBackupsSub);},2500);
   if(!state.settings.onboarded)setTimeout(startOnboarding,900);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_expense">Add spending</string>
+    <string name="sc_asset">Add asset</string>
+    <string name="sc_reports">Reports</string>
+</resources>

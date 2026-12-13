@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="expense" android:enabled="true" android:icon="@drawable/ic_sc_expense" android:shortcutShortLabel="@string/sc_expense">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.paisafolio" android:targetClass="app.paisafolio.MainActivity" android:data="https://paisafolio.vercel.app/?go=expense"/>
+    </shortcut>
+    <shortcut android:shortcutId="asset" android:enabled="true" android:icon="@drawable/ic_sc_asset" android:shortcutShortLabel="@string/sc_asset">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.paisafolio" android:targetClass="app.paisafolio.MainActivity" android:data="https://paisafolio.vercel.app/?go=asset"/>
+    </shortcut>
+    <shortcut android:shortcutId="reports" android:enabled="true" android:icon="@drawable/ic_sc_reports" android:shortcutShortLabel="@string/sc_reports">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.paisafolio" android:targetClass="app.paisafolio.MainActivity" android:data="https://paisafolio.vercel.app/?go=reports"/>
+    </shortcut>
+</shortcuts>

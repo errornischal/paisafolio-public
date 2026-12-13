@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg">#0E0E0E</color>
+    <color name="bg_light">#EEF1F6</color>
     <color name="icon_bg">#090C17</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="SplashLight" parent="AppTheme">
+        <item name="android:windowBackground">@color/bg_light</item>
     </style>
 </resources>

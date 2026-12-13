@@ -1044,7 +1044,8 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .lock-keypad button::before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,var(--accent-glow) 0%,transparent 70%);opacity:0;transition:opacity .25s;transform:scale(.4)}
 .lock-keypad button:active{transform:scale(.9);background:var(--bg3);box-shadow:0 0 0 4px var(--accent-glow) inset}
 .lock-keypad button:active::before{opacity:1;transform:scale(1);transition:none}
-.lock-key-blank{visibility:hidden;pointer-events:none}
+.lock-key-blank,.lock-key-bio{visibility:hidden;pointer-events:none}
+.lock-key-bio.on{visibility:visible;pointer-events:auto;color:var(--accent)}
 .lock-key-back{background:transparent!important;border:none!important;box-shadow:none!important;color:var(--text3)}
 .lock-key-back:active{background:var(--bg3)!important;color:var(--text)}
 @media(min-width:560px){.lock-card{max-width:340px}.lock-keypad{max-width:300px;gap:20px}}

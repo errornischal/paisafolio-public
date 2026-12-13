@@ -4,37 +4,69 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Animatable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Environment;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 
-// The Paisafolio web app in a full-screen WebView.
+// The Paisafolio web app in a full-screen WebView, with native splash, lock and bars.
 public class MainActivity extends Activity {
     static final String HOME = "https://paisafolio.vercel.app/";
     static final String HOST = "paisafolio.vercel.app";
     static final int PICK_FILE = 1;
+    static final long MIN_SPLASH_MS = 760;
 
     WebView web;
+    FrameLayout root;
+    View splash, offline;
     ValueCallback<Uri[]> pending;
+    SharedPreferences prefs;
+    CancellationSignal bioCancel;
+    boolean ready, light;
+    long started;
 
     // Exports build a blob link and click it; WebView can't download blobs, so hand them to Java.
     static final String DOWNLOAD_HOOK =
@@ -50,13 +82,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0E0E0E"));
+        started = SystemClock.uptimeMillis();
+        prefs = getSharedPreferences("pf", MODE_PRIVATE);
+        light = prefs.getBoolean("light", false);
+        applyHideRecents(prefs.getBoolean("secure", false));
+
+        root = new FrameLayout(this);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0E0E0E"));
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         padForSystemBars(root);
+        applyBars(prefs.getInt("bg", light ? 0xFFEEF1F6 : 0xFF0E0E0E), light);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -64,8 +101,9 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setUserAgentString(s.getUserAgentString() + " PaisafolioAndroid/1");
+        s.setUserAgentString(s.getUserAgentString() + " PaisafolioAndroid/2");
         web.addJavascriptInterface(new Bridge(), "PaisafolioAndroid");
 
         web.setWebViewClient(new WebViewClient() {
@@ -82,6 +120,13 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(DOWNLOAD_HOOK, null);
+                // Older builds of the site never call ready(); don't wait on them forever.
+                root.postDelayed(MainActivity.this::markReady, 2500);
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                if (req.isForMainFrame()) { showOffline(); markReady(); }
             }
         });
 
@@ -100,14 +145,110 @@ public class MainActivity extends Activity {
             }
         });
 
+        setupSplash();
+        root.postDelayed(this::markReady, 6000);
+
         Uri start = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(start != null && HOST.equals(start.getHost()) ? start.toString() : HOME);
     }
 
+    // Android 12+: the system splash plays the animated logo and holds until the page is ready.
+    // Older versions get the same animation in an overlay.
+    void setupSplash() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            final View content = findViewById(android.R.id.content);
+            content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    if (!ready) return false;
+                    content.getViewTreeObserver().removeOnPreDrawListener(this);
+                    return true;
+                }
+            });
+            getSplashScreen().setOnExitAnimationListener(sv -> {
+                View icon = sv.getIconView();
+                if (icon != null) icon.animate().scaleX(1.15f).scaleY(1.15f).alpha(0f)
+                    .setDuration(220).setInterpolator(new AccelerateInterpolator()).start();
+                sv.animate().alpha(0f).setStartDelay(80).setDuration(240)
+                    .setInterpolator(new DecelerateInterpolator()).withEndAction(sv::remove).start();
+            });
+            return;
+        }
+        FrameLayout ov = new FrameLayout(this);
+        ov.setBackgroundColor(light ? 0xFFEEF1F6 : 0xFF0E0E0E);
+        ov.setClickable(true);
+        ImageView iv = new ImageView(this);
+        Drawable d = getDrawable(R.drawable.splash_icon);
+        iv.setImageDrawable(d);
+        int px = dp(240);
+        ov.addView(iv, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
+        root.addView(ov, new FrameLayout.LayoutParams(-1, -1));
+        splash = ov;
+        if (d instanceof Animatable) ((Animatable) d).start();
+    }
+
+    void markReady() {
+        if (ready) return;
+        long wait = started + MIN_SPLASH_MS - SystemClock.uptimeMillis();
+        if (wait > 0) { root.postDelayed(this::markReady, wait); return; }
+        ready = true;
+        findViewById(android.R.id.content).invalidate();
+        if (splash != null) {
+            final View s = splash;
+            splash = null;
+            s.animate().alpha(0f).setDuration(260).withEndAction(() -> root.removeView(s)).start();
+        }
+    }
+
+    // Shown when the first load fails (offline before the app was ever cached).
+    void showOffline() {
+        if (offline != null) return;
+        int ink = light ? 0xFF14171F : 0xFFF2F2F2, sub = light ? 0xFF5B6270 : 0xFF9A9A9A;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(32), 0, dp(32), 0);
+        box.setBackgroundColor(light ? 0xFFEEF1F6 : 0xFF0E0E0E);
+        box.setClickable(true);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        box.addView(logo, new LinearLayout.LayoutParams(dp(88), dp(88)));
+        TextView t = new TextView(this);
+        t.setText("You're offline");
+        t.setTextColor(ink);
+        t.setTextSize(20);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, dp(12), 0, dp(6));
+        box.addView(t);
+        TextView m = new TextView(this);
+        m.setText("Paisafolio needs the internet the first time it opens. After that it works offline too.");
+        m.setTextColor(sub);
+        m.setTextSize(14);
+        m.setGravity(Gravity.CENTER);
+        m.setLineSpacing(0, 1.25f);
+        box.addView(m);
+        TextView retry = new TextView(this);
+        retry.setText("Try again");
+        retry.setTextColor(0xFF1A1205);
+        retry.setTextSize(15);
+        retry.setTypeface(Typeface.DEFAULT_BOLD);
+        retry.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFFF5A623);
+        bg.setCornerRadius(dp(14));
+        retry.setBackground(bg);
+        retry.setOnClickListener(v -> { root.removeView(offline); offline = null; web.reload(); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(180), dp(48));
+        lp.topMargin = dp(24);
+        box.addView(retry, lp);
+        offline = box;
+        root.addView(box, new FrameLayout.LayoutParams(-1, -1));
+    }
+
     // Keep the page clear of the status bar, navigation bar and keyboard.
-    void padForSystemBars(View root) {
-        root.setOnApplyWindowInsetsListener((v, in) -> {
+    void padForSystemBars(View v0) {
+        v0.setOnApplyWindowInsetsListener((v, in) -> {
             int l, t, r, b;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -122,6 +263,94 @@ public class MainActivity extends Activity {
         });
     }
 
+    // Bars take the page's background; icons go dark on the light theme.
+    @SuppressWarnings("deprecation")
+    void applyBars(int color, boolean isLight) {
+        light = isLight;
+        root.setBackgroundColor(color);
+        web.setBackgroundColor(color);
+        Window w = getWindow();
+        w.setStatusBarColor(color);
+        w.setNavigationBarColor(color);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController ic = w.getInsetsController();
+            int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (ic != null) ic.setSystemBarsAppearance(isLight ? m : 0, m);
+        } else {
+            View d = w.getDecorView();
+            int m = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            int f = d.getSystemUiVisibility();
+            d.setSystemUiVisibility(isLight ? (f | m) : (f & ~m));
+        }
+    }
+
+    // A blank card in the app switcher. Android 13+ still allows screenshots; older needs FLAG_SECURE.
+    void applyHideRecents(boolean on) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!on);
+        else if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    // 0 ready, 1 nothing enrolled, 2 not available.
+    @SuppressWarnings("deprecation")
+    int bioStatus() {
+        if (Build.VERSION.SDK_INT < 28) return 2;
+        int r;
+        if (Build.VERSION.SDK_INT >= 30) {
+            r = getSystemService(BiometricManager.class).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+        } else if (Build.VERSION.SDK_INT == 29) {
+            r = getSystemService(BiometricManager.class).canAuthenticate();
+        } else {
+            return getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT) ? 0 : 2;
+        }
+        if (r == BiometricManager.BIOMETRIC_SUCCESS) return 0;
+        if (r == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) return 1;
+        return 2;
+    }
+
+    void showBio(String title) {
+        if (Build.VERSION.SDK_INT < 28) { bioResult(false, "unsupported"); return; }
+        if (bioCancel != null) bioCancel.cancel();
+        BiometricPrompt.Builder b = new BiometricPrompt.Builder(this)
+            .setTitle(title == null || title.isEmpty() ? "Unlock Paisafolio" : title)
+            .setNegativeButton("Use PIN", getMainExecutor(), (d, w) -> bioResult(false, "cancel"));
+        if (Build.VERSION.SDK_INT >= 29) b.setConfirmationRequired(false);
+        if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+        bioCancel = new CancellationSignal();
+        b.build().authenticate(bioCancel, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { bioResult(true, ""); }
+
+            @Override
+            public void onAuthenticationError(int code, CharSequence msg) {
+                bioResult(false, code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
+                    || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ? "cancel" : String.valueOf(msg));
+            }
+        });
+    }
+
+    void bioResult(boolean ok, String msg) {
+        bioCancel = null;
+        web.evaluateJavascript("window.pfBioResult&&pfBioResult(" + ok + "," + JSONObject.quote(msg) + ")", null);
+    }
+
+    @SuppressWarnings("deprecation")
+    void vibrate(String type, String level) {
+        Vibrator v = getSystemService(Vibrator.class);
+        if (v == null || !v.hasVibrator()) return;
+        if ("error".equals(type)) { v.vibrate(VibrationEffect.createWaveform(new long[]{0, 28, 70, 28}, -1)); return; }
+        if (Build.VERSION.SDK_INT >= 29) {
+            int id = "success".equals(type) ? VibrationEffect.EFFECT_DOUBLE_CLICK
+                : "light".equals(level) ? VibrationEffect.EFFECT_TICK
+                : "strong".equals(level) ? VibrationEffect.EFFECT_HEAVY_CLICK : VibrationEffect.EFFECT_CLICK;
+            v.vibrate(VibrationEffect.createPredefined(id));
+        } else {
+            v.vibrate(VibrationEffect.createOneShot("success".equals(type) ? 30 : 12, VibrationEffect.DEFAULT_AMPLITUDE));
+        }
+    }
+
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
     void openExternal(Uri u) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
@@ -130,11 +359,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Shortcuts and links: route inside the running app instead of reloading it.
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Uri u = intent.getData();
-        if (u != null && HOST.equals(u.getHost())) web.loadUrl(u.toString());
+        if (u == null || !HOST.equals(u.getHost())) return;
+        String go = u.getQueryParameter("go");
+        if (go != null && ready && offline == null) {
+            web.evaluateJavascript("window.pfGo?pfGo(" + JSONObject.quote(go) + "):location.assign("
+                + JSONObject.quote(u.toString()) + ")", null);
+        } else web.loadUrl(u.toString());
     }
 
     @Override
@@ -147,11 +382,12 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
     }
 
-    // Open sheets push history, so Back closes them before leaving the app.
+    // Open sheets push history, so Back closes them first; at the root the app goes to the background.
+    @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (offline == null && web != null && web.canGoBack()) web.goBack();
+        else moveTaskToBack(true);
     }
 
     @Override
@@ -161,12 +397,65 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); }
+    protected void onPause() {
+        super.onPause();
+        web.evaluateJavascript("window.pfNative&&pfNative('pause')", null);
+        web.onPause();
+    }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+        web.evaluateJavascript("window.pfNative&&pfNative('resume')", null);
+    }
 
     class Bridge {
+        @JavascriptInterface
+        public void ready() { runOnUiThread(MainActivity.this::markReady); }
+
+        @JavascriptInterface
+        public void setBars(String hex, boolean isLight) {
+            runOnUiThread(() -> {
+                int c;
+                try { c = Color.parseColor(hex.trim()); } catch (Exception e) { return; }
+                prefs.edit().putInt("bg", c).putBoolean("light", isLight).apply();
+                applyBars(c, isLight);
+                // Next cold start opens on the matching splash colour.
+                if (Build.VERSION.SDK_INT >= 33) getSplashScreen().setSplashScreenTheme(isLight ? R.style.SplashLight : R.style.AppTheme);
+            });
+        }
+
+        @JavascriptInterface
+        public void haptic(String type, String level) { vibrate(type, level); }
+
+        @JavascriptInterface
+        public int bioStatus() { return MainActivity.this.bioStatus(); }
+
+        @JavascriptInterface
+        public boolean bioEnabled() { return prefs.getBoolean("bio", false); }
+
+        @JavascriptInterface
+        public void setBioEnabled(boolean on) { prefs.edit().putBoolean("bio", on).apply(); }
+
+        @JavascriptInterface
+        public void bioPrompt(String title) { runOnUiThread(() -> showBio(title)); }
+
+        @JavascriptInterface
+        public boolean hideRecents() { return prefs.getBoolean("secure", false); }
+
+        @JavascriptInterface
+        public void setHideRecents(boolean on) {
+            prefs.edit().putBoolean("secure", on).apply();
+            runOnUiThread(() -> applyHideRecents(on));
+        }
+
+        @JavascriptInterface
+        public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+            catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public void save(String dataUrl, String name) {
             try {
