@@ -12377,12 +12377,13 @@ function bubbleAnchor(side, yFrac){
 }
 // How far a tucked bubble sits past the edge.
 function tuckOffset(){
-  return bubbleSize().w * 0.46 * (aiPrefs().side === 'left' ? -1 : 1);
+  return bubbleSize().w * 0.70 * (aiPrefs().side === 'left' ? -1 : 1);
 }
 function paintBubble(){
   const b = el('aiBubble'); if (!b) return;
   const x = _bubX + (_bubTucked ? tuckOffset() : 0);
   b.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + _bubY.toFixed(1) + 'px,0)';
+  b.classList.toggle('tucked', _bubTucked);
 }
 // Duration scales with distance.
 function settleBubble(toX, toY){
@@ -12939,6 +12940,13 @@ function mdLite(src){
 }
 
 // ANALYTICS
+// A legend swatch striped with each series colour, for bars coloured per category.
+function legendStripes(colors){
+  const n=12,c=document.createElement('canvas');c.width=c.height=n;
+  const g=c.getContext('2d'),list=colors.length?colors:['#888'],w=n/list.length;
+  list.forEach((col,i)=>{g.fillStyle=col;g.fillRect(Math.floor(i*w),0,Math.ceil(w),n);});
+  return c;
+}
 function compactNum(v){const a=Math.abs(v);if(a>=1e7)return (v/1e7).toFixed(2)+'Cr';if(a>=1e5)return (v/1e5).toFixed(2)+'L';if(a>=1e3)return (v/1e3).toFixed(1)+'K';return v.toFixed(0);}
 function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=currentCurrency.sym,T=themeColors();const assets=state.assets;
   // Same function as the dashboard.
@@ -12953,7 +12961,7 @@ function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=curr
   const ctxC=el('catBarChart');
   deferChart(ctxC,()=>{
   if(anCatChart){try{anCatChart.destroy();}catch(e){}anCatChart=null;}
-  if(ctxC&&window.Chart&&catKeys.length){anCatChart=new Chart(ctxC,{type:'bar',data:{labels:catKeys.map(catLabel),datasets:[{label:'Invested',data:catKeys.map(k=>cats[k].inv*rate),backgroundColor:T.text3,borderRadius:5,barPercentage:.7},{label:'Current',data:catKeys.map(k=>cats[k].cur*rate),backgroundColor:catKeys.map(k=>catColors[k]||'#888'),borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:true,labels:{color:T.text2,font:{size:10},boxWidth:12}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:10}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
+  if(ctxC&&window.Chart&&catKeys.length){anCatChart=new Chart(ctxC,{type:'bar',data:{labels:catKeys.map(catLabel),datasets:[{label:'Invested',data:catKeys.map(k=>cats[k].inv*rate),backgroundColor:T.text3,borderRadius:5,barPercentage:.7},{label:'Current',data:catKeys.map(k=>cats[k].cur*rate),backgroundColor:catKeys.map(k=>catColors[k]||'#888'),borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:true,labels:{color:T.text2,font:{size:10},boxWidth:12,usePointStyle:true,generateLabels:ch=>Chart.defaults.plugins.legend.labels.generateLabels(ch).map((l,i)=>({...l,pointStyle:i===1?legendStripes(catKeys.map(k=>catColors[k]||'#888')):'rect'}))}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:10}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
   },true);
   const tw=el('catTableWrap');
   if(tw){if(!catKeys.length){tw.innerHTML='<div class="empty-state" style="padding:16px"><p style="font-size:11px">Add assets to see analytics</p></div>';}else{const rows=catKeys.map(k=>{const inv=cats[k].inv,cur=cats[k].cur,p=cur-inv,ppc=inv>0?p/inv*100:0,alloc=current>0?cur/current*100:0;return `<tr><td><span class="atype-chip" style="color:${readableInk(catColors[k]||'#888')};background:${(catColors[k]||'#888')}22">${catLabel(k)}</span></td><td>${fmt(inv)}</td><td style="font-weight:800">${fmt(cur)}</td><td class="${p>=0?'pos':'neg'}">${p>=0?'+':''}${fmt(p)}</td><td class="${ppc>=0?'pos':'neg'}">${ppc>=0?'+':''}${ppc.toFixed(1)}%</td><td>${alloc.toFixed(1)}%</td></tr>`;}).join('');tw.innerHTML=`<table class="atable atable-fixed"><colgroup><col class="col-cat"><col class="col-num"><col class="col-num"><col class="col-num"><col class="col-num"><col class="col-num"></colgroup><thead><tr><th>Category</th><th>Invested</th><th>Current</th><th><span class="th-full">Profit &amp; Loss</span><span class="th-short">P&amp;L</span></th><th>Return</th><th><span class="th-full">Allocation</span><span class="th-short">Alloc</span></th></tr></thead><tbody>${rows}</tbody></table>`;requestAnimationFrame(()=>initTableScrollFade('catTableWrap','catTableFade'));}}

@@ -474,16 +474,22 @@ async function pushToCloud(bypassWipeGuard = false) {
       if (typeof valuationRecipe === 'function') {
         const recipe = valuationRecipe();
         if (recipe && Array.isArray(recipe.legs)) {
-          const { error: recErr } = await sbClient
-            .from('valuation_recipes')
-            .upsert({
-              user_id: uid,
-              base_ccy: recipe.base || 'NPR',
-              net_worth: recipe.nw,
-              fixed: recipe.fixed,
-              legs: recipe.legs,
-              captured_at: recipe.at,
-            }, { onConflict: 'user_id' });
+          const row = {
+            user_id: uid,
+            base_ccy: recipe.base || 'NPR',
+            net_worth: recipe.nw,
+            fixed: recipe.fixed,
+            legs: recipe.legs,
+            captured_at: recipe.at,
+            tz_offset: -new Date().getTimezoneOffset(),
+          };
+          const put = (r) => sbClient.from('valuation_recipes').upsert(r, { onConflict: 'user_id' });
+          let { error: recErr } = await put(row);
+          // Databases without the tz_offset column yet: store the rest.
+          if (recErr && /tz_offset/.test(recErr.message || '')) {
+            delete row.tz_offset;
+            ({ error: recErr } = await put(row));
+          }
           if (recErr) throw recErr;
         }
       }

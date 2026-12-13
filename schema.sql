@@ -994,6 +994,9 @@ create table if not exists public.valuation_recipes (
   updated_at  timestamptz not null default now()
 );
 
+-- Minutes the user's clock is ahead of UTC, so readings land on their local day.
+alter table public.valuation_recipes add column if not exists tz_offset smallint;
+
 alter table public.valuation_recipes enable row level security;
 
 drop policy if exists "recipes_select_own" on public.valuation_recipes;

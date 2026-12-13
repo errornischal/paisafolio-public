@@ -150,6 +150,14 @@ body.no-anim .aura b{animation:none}
   .hdr-brand{gap:7px}
   .hdr-brand .logo img{width:34px;height:34px}
 }
+/* Narrowest phones: slightly smaller buttons so the full name fits. */
+@media(max-width:350px){
+  .hdr-right{gap:2px}
+  .hdr .hdr-btn{height:32px}
+  .hdr .hdr-btn.icon-only{width:32px}
+  .hdr-brand{gap:6px}
+  .hdr-brand .logo img{width:30px;height:30px}
+}
 .hdr-btn{background:var(--glass-card);backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);border:1px solid var(--glass-border);border-radius:9px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,background .2s,border-color .2s;color:var(--text2);font-family:var(--font)}
 .hdr-btn.icon-only{width:34px}
 @media(hover:hover){.hdr-btn:hover{border-color:var(--accent);color:var(--accent)}}
@@ -2490,6 +2498,8 @@ button.hdr-brand:active{opacity:.6}
 .ai-bubble.settling{transition:transform var(--bub-dur,.5s) cubic-bezier(.22,1.25,.36,1),
   opacity .3s ease,border-radius .2s,filter .16s}
 .ai-bubble.tucking{transition:transform .46s cubic-bezier(.33,0,.2,1),opacity .4s ease}
+/* Tucked: mostly off-screen and a little quieter. */
+.ai-bubble.tucked{opacity:.85}
 /* First paint should land in place, not fly in from the corner. */
 .ai-bubble.no-anim-once{transition:none!important}
 /* Brightness on press; scale would override the translate. */

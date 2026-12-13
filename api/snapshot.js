@@ -223,10 +223,13 @@ export default async function handler(req, res) {
   const started = Date.now();
   try {
     const cutoff = new Date(started - RECIPE_MAX_AGE_DAYS * 86400000).toISOString();
-    const recipes = await sbFetch(
-      'valuation_recipes?select=user_id,base_ccy,net_worth,fixed,legs,captured_at' +
+    const recipeQuery = (cols) => sbFetch(
+      'valuation_recipes?select=' + cols +
       '&captured_at=gte.' + encodeURIComponent(cutoff) +
       '&order=captured_at.desc&limit=' + MAX_USERS);
+    const COLS = 'user_id,base_ccy,net_worth,fixed,legs,captured_at';
+    // tz_offset is newer; databases without it still get UTC days.
+    const recipes = await recipeQuery(COLS + ',tz_offset').catch(() => recipeQuery(COLS));
 
     if (!Array.isArray(recipes) || !recipes.length) {
       return res.status(200).json({ ok: true, users: 0, written: 0, ms: Date.now() - started });
@@ -245,15 +248,21 @@ export default async function handler(req, res) {
     }
 
     const today = ymd(new Date(started));
+    // Each user's own calendar day.
+    const dayFor = (r) => {
+      const tz = Number(r && r.tz_offset);
+      return Number.isInteger(tz) && Math.abs(tz) <= 840 ? ymd(new Date(started + tz * 60000)) : today;
+    };
+    const days = [...new Set(recipes.map(dayFor))];
     // Today's rows for everyone in one read, so the intraday ring is extended.
     const ids = recipes.map(r => r.user_id).filter(Boolean);
     let existing = [];
     if (ids.length) {
-      existing = await sbFetch('networth_history?select=user_id,data&snapshot_date=eq.' + today +
+      existing = await sbFetch('networth_history?select=user_id,snapshot_date,data&snapshot_date=in.(' + days.join(',') + ')' +
         '&user_id=in.(' + ids.map(encodeURIComponent).join(',') + ')') || [];
     }
     const priorById = Object.create(null);
-    for (const row of existing) priorById[row.user_id] = (row.data && row.data.intraday) || [];
+    for (const row of existing) priorById[row.user_id + '|' + row.snapshot_date] = (row.data && row.data.intraday) || [];
 
     const rows = [];
     let moved = 0;
@@ -264,11 +273,11 @@ export default async function handler(req, res) {
       if (v.moved) moved++;
       rows.push({
         user_id: r.user_id,
-        snapshot_date: today,
+        snapshot_date: dayFor(r),
         net_worth: v.netWorth,
         data: {
           assets: v.assets,
-          intraday: foldIntraday(priorById[r.user_id], started, v.netWorth),
+          intraday: foldIntraday(priorById[r.user_id + '|' + dayFor(r)], started, v.netWorth),
           src: 'cron',
           at: new Date(started).toISOString(),
         },
