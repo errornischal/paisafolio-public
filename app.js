@@ -4753,7 +4753,7 @@ function recordDebtPayment(){
   const d=state.debts.find(x=>x.id===viewingDebtId);if(!d)return;
   const rate=getCurrRate(currentCurrency.code);
   const amt=parseFloat(el('debtPayAmt').value)||0;
-  if(!amt||amt<0){toast(amt<0?'Amount cannot be negative':'Enter an amount','error');return;}
+  if(Math.round(amt*100)<=0){toast(amt<0?'Amount cannot be negative':'Enter an amount','error');return;}
   const acc=calcAccrued(d),totalPaid=(d.payments||[]).reduce((s,p)=>s+p.amount,0);
   const remaining=d.amount+acc-totalPaid;
   if(amt/rate>remaining+0.001){toast('Cannot exceed remaining '+fmt(remaining),'error');return;}
@@ -4772,7 +4772,7 @@ function recordDebtAddition(){
   const d=state.debts.find(x=>x.id===viewingDebtId);if(!d)return;
   const rate=getCurrRate(currentCurrency.code);
   const amt=parseFloat(el('debtAddAmt').value)||0;
-  if(!amt||amt<0){toast(amt<0?'Amount cannot be negative':'Enter an amount','error');return;}
+  if(Math.round(amt*100)<=0){toast(amt<0?'Amount cannot be negative':'Enter an amount','error');return;}
   const amtN=amt/rate;
   const dateVal=el('debtAddDate').value||todayStr();
   const noteVal=el('debtAddNote').value.trim();
@@ -4828,7 +4828,7 @@ function saveDebtEntry(){
   const list=debtEntryList(d,kind);
   const e=list.find(x=>x&&x.id===id);if(!e)return;
   const amt=moneyBase('debtEntryAmt');
-  if(isNaN(amt)||amt<=0){toast('Enter an amount','error');return;}
+  if(isNaN(amt)||Math.round(amt*100)<=0){toast('Enter an amount','error');return;}
   const acct=(debtEntryAcct&&debtEntryAcct!==CASH_NONE)?resolveCashAccount(debtEntryAcct):null;
   {const blk=cashLegBlocked(acct);if(blk){toast(blk,'error');return;}}
   // Reverse the old movement first so checks see the balance without this entry.
@@ -8051,7 +8051,7 @@ function onDebtNameInput(){
     toast('Adding to '+stripParens(d.name)+', currently '+fmt(debtRemaining(d)),'success');
   });
 }
-function saveDebt(){if(!selectedDebtType){['dtypeOwed','dtypeIOwe'].forEach(id=>{const b=el(id);b.classList.add('dtype-pulse');setTimeout(()=>b.classList.remove('dtype-pulse'),700);});const typeRow=el('dtypeOwed').closest('.form-row');if(typeRow){const modal=typeRow.closest('.modal-body');if(modal)modal.scrollTo({top:0,behavior:'smooth'});}toast('Select debt type','error');return;}const name=el('debtName').value.trim(),amt=parseFloat(el('debtAmount').value)||0;if(!name){scrollToAndPulse('debtName','debtName');toast('Enter a name','error');return;}if(!amt||amt<0){scrollToAndPulse('debtAmount','debtAmount');toast(amt<0?'Amount cannot be negative':'Enter an amount','error');return;}if(dueDateEnabled&&!el('debtDue').value){const df=el('dueDateField');if(df){const modal=df.closest('.modal-body');if(modal)modal.scrollTo({top:df.offsetTop-20,behavior:'smooth'});}el('debtDue').classList.add('input-error');setTimeout(()=>el('debtDue').classList.remove('input-error'),1000);toast('Pick a due date or turn off the toggle','error');return;}const amtN=moneyBase('debtAmount');let interest={enabled:false};if(interestEnabled)interest={enabled:true,type:intType,freq:intType==='flat'?intFlatFreq:intFreq,flatAmount:intType==='flat'?(moneyBase('intFlatAmount')||0):null,rate:intType==='pct'?parseFloat(el('intRate').value)||0:null,compound:intType==='pct'?intCompound:false,chargeFrom};
+function saveDebt(){if(!selectedDebtType){['dtypeOwed','dtypeIOwe'].forEach(id=>{const b=el(id);b.classList.add('dtype-pulse');setTimeout(()=>b.classList.remove('dtype-pulse'),700);});const typeRow=el('dtypeOwed').closest('.form-row');if(typeRow){const modal=typeRow.closest('.modal-body');if(modal)modal.scrollTo({top:0,behavior:'smooth'});}toast('Select debt type','error');return;}const name=el('debtName').value.trim(),amt=parseFloat(el('debtAmount').value)||0;if(!name){scrollToAndPulse('debtName','debtName');toast('Enter a name','error');return;}if(Math.round(amt*100)<=0){scrollToAndPulse('debtAmount','debtAmount');toast(amt<0?'Amount cannot be negative':'Enter an amount','error');return;}if(dueDateEnabled&&!el('debtDue').value){const df=el('dueDateField');if(df){const modal=df.closest('.modal-body');if(modal)modal.scrollTo({top:df.offsetTop-20,behavior:'smooth'});}el('debtDue').classList.add('input-error');setTimeout(()=>el('debtDue').classList.remove('input-error'),1000);toast('Pick a due date or turn off the toggle','error');return;}const amtN=moneyBase('debtAmount');let interest={enabled:false};if(interestEnabled)interest={enabled:true,type:intType,freq:intType==='flat'?intFlatFreq:intFreq,flatAmount:intType==='flat'?(moneyBase('intFlatAmount')||0):null,rate:intType==='pct'?parseFloat(el('intRate').value)||0:null,compound:intType==='pct'?intCompound:false,chargeFrom};
   const lentDate=el('debtLentDate').value||todayStr();const noteVal=el('debtNote').value.trim();const debt={id:editingDebtId||uid(),type:selectedDebtType,name,amount:amtN,note:noteVal,due:el('debtDue').value||null,interest,lentDate,date:editingDebtId?(state.debts.find(d=>d.id===editingDebtId)?.date||new Date().toISOString()):new Date().toISOString()};
   if(editingDebtId){
     const i=state.debts.findIndex(d=>d.id===editingDebtId);
