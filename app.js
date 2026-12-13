@@ -3843,7 +3843,7 @@ function renderAssets(){const list=el('assetsList'),tw=el('assetsTableWrap'),sba
       const type=tm[g.id]||ASSET_TYPES[ASSET_TYPES.length-1];
       const open=forceOpen||assetGroupOpen(g.id,assets.length);
       const pct=g.inv>0?(g.pnl/g.inv*100):null;
-      const pnlTxt=g.hasPnl?`<span class="ag-pnl ${g.pnl>=0?'pos':'neg'}">${g.pnl>=0?'+':''}${fmt(g.pnl)}${pct!==null?' ('+(pct>=0?'+':'')+pct.toFixed(1)+'%)':''}</span>`:'';
+      const pnlTxt=g.hasPnl&&Math.abs(g.pnl)>=0.005?`<span class="ag-pnl ${g.pnl>=0?'pos':'neg'}">${g.pnl>=0?'+':''}${fmt(g.pnl)}${pct!==null?' ('+(pct>=0?'+':'')+pct.toFixed(1)+'%)':''}</span>`:'';
       const label=g.id==='__rest'?'Other':catLabel(g.id);
       const body=g.items.map(a=>renderRow(a,i0++)).join('');
       // Rail in the category's colour.
