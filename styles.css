@@ -41,8 +41,9 @@
   --card:#ffffff;--card2:#f6f8fb;--border:#e2e6ee;--border2:#d3d9e4;
   /* Light theme keeps the original orange; accent buttons use a near-black label for contrast. */
   --accent:#d9820a;--accent2:#b96d00;--accent-ink:#231400;--accent-glow:rgba(217,130,10,.14);
-  --green:#0a9d73;--green-bg:rgba(10,157,115,.1);
-  --red:#dc2f4d;--red-bg:rgba(220,47,77,.1);
+  /* Text-safe on white and --bg (>=4.5:1). */
+  --green:#067a56;--green-bg:rgba(6,122,86,.1);
+  --red:#c92a45;--red-bg:rgba(201,42,69,.1);
   --blue:#2563eb;--blue-bg:rgba(37,99,235,.1);
   --purple:#7c5cf0;--purple-bg:rgba(124,92,240,.1);
   --orange:#e0631f;--teal:#0a9aa0;
