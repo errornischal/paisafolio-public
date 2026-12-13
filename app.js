@@ -1,6 +1,8 @@
 // Paisafolio app script. A classic script, not a module: inline onclick= handlers need globals.
 // Android app bridge; null in browsers.
 const NATIVE=(typeof window!=='undefined'&&window.PaisafolioAndroid)||null;
+// Monotone curves never overshoot the data (no fake dips before a rise).
+addEventListener('DOMContentLoaded',()=>{if(window.Chart)Chart.defaults.elements.line.cubicInterpolationMode='monotone';});
 function nativeCall(fn,...a){if(!NATIVE||typeof NATIVE[fn]!=='function')return undefined;try{return NATIVE[fn](...a);}catch(e){return undefined;}}
 // ICONS
 const ICONS={
