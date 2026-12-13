@@ -11752,7 +11752,8 @@ function buildSpendAccountSelect(){
 
 function saveSpend(){
   const raw=parseFloat(el('spendAmount').value);
-  if(isNaN(raw)||raw<=0){toast('Enter an amount','error');return;}
+  // Under one paisa rounds to nothing on screen but still moves balances.
+  if(isNaN(raw)||Math.round(raw*100)<=0){toast('Enter an amount','error');return;}
   const amount=moneyBase('spendAmount');
   if(isNaN(amount)||amount<=0){toast('Enter an amount','error');return;}
   const note=(el('spendNote').value||'').trim();
