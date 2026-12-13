@@ -6147,9 +6147,9 @@ function renderAiSettings(){
 }
 function toggleSetting(key){state.settings[key]=!state.settings[key];saveState();haptic('tap');
   if(key==='reduceMotion')document.body.classList.toggle('no-anim',state.settings.reduceMotion);
-  if(key==='hideBalance')syncPrivacyIcon();
+  if(key==='hideBalance'){syncPrivacyIcon();invalidateCharts();}
   renderSettings();renderAll();}
-function quickToggleBalance(){state.settings.hideBalance=!state.settings.hideBalance;saveState();haptic('tap');syncPrivacyIcon();renderSettings();renderAll();announce(state.settings.hideBalance?'Balances hidden':'Balances shown');}
+function quickToggleBalance(){state.settings.hideBalance=!state.settings.hideBalance;saveState();haptic('tap');syncPrivacyIcon();invalidateCharts();renderSettings();renderAll();announce(state.settings.hideBalance?'Balances hidden':'Balances shown');}
 function syncPrivacyIcon(){renderNavTools();const i=el('privacyIcon');if(!i)return;i.innerHTML=state.settings.hideBalance?'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>':'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';}
 // APP LOCK (PIN)
 const PIN_KEY='paisafolio_pin_hash';
@@ -11933,7 +11933,7 @@ function renderSpendDayChart(k,sum){
       animation:{duration:motionOff()?0:400},
       plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
         title:c=>monthLabel(k).split(' ')[0]+' '+c[0].label,
-        label:c=>sym+(c.parsed.y*rate).toFixed(2)}}},
+        label:c=>sym+tipAmt(c.parsed.y*rate,2)}}},
       scales:{x:{ticks:{color:T.text3,font:{size:8},autoSkip:true,maxRotation:0,maxTicksLimit:10},grid:{display:false},border:{display:false}},
               y:{display:false,beginAtZero:true}}}});
 }
@@ -11998,7 +11998,7 @@ function renderPaceChart(k,st){
       interaction:{mode:'index',intersect:false},
       plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
         title:c=>'Day '+c[0].label,
-        label:c=>(c.datasetIndex===0?'Even pace ':'Spent ')+sym+(c.parsed.y*rate).toFixed(0)}}},
+        label:c=>(c.datasetIndex===0?'Even pace ':'Spent ')+sym+tipAmt(c.parsed.y*rate,0)}}},
       // Room for the stroke at zero.
       layout:{padding:{top:3,bottom:3}},
       scales:{x:{display:false},y:{display:false,beginAtZero:true,grace:'3%'}}}});
@@ -12236,7 +12236,7 @@ function renderGoalProjChart(p){
     animation:{duration:motionOff()?0:400},
     interaction:{mode:'index',intersect:false},
     plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
-      label:c=>(c.datasetIndex===0?'Target ':'Saved ')+sym+(c.parsed.y*rate).toFixed(0)}}},
+      label:c=>(c.datasetIndex===0?'Target ':'Saved ')+sym+tipAmt(c.parsed.y*rate,0)}}},
     scales:{x:{ticks:{color:T.text3,font:{size:8},maxRotation:0,autoSkip:true,maxTicksLimit:5},
                grid:{display:false},border:{display:false}},
             y:{display:false,beginAtZero:true}}}});
@@ -12309,7 +12309,7 @@ function renderIncomeReport(){
     animation:{duration:motionOff()?0:450},
     interaction:{mode:'index',intersect:false},
     plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{
-      label:c=>(c.datasetIndex===0?'This month ':'Total ')+sym+(c.parsed.y*rate).toFixed(0)}}},
+      label:c=>(c.datasetIndex===0?'This month ':'Total ')+sym+tipAmt(c.parsed.y*rate,0)}}},
     scales:{x:{ticks:{color:T.text3,font:{size:8.5},maxRotation:0},grid:{display:false},border:{display:false}},
             y:{display:false,beginAtZero:true},
             y2:{display:false,beginAtZero:true,position:'right'}}}});
@@ -13064,7 +13064,13 @@ function legendStripes(colors){
   list.forEach((col,i)=>{g.fillStyle=col;g.fillRect(Math.floor(i*w),0,Math.ceil(w),n);});
   return c;
 }
-function compactNum(v){const a=Math.abs(v);if(a>=1e7)return (v/1e7).toFixed(2)+'Cr';if(a>=1e5)return (v/1e5).toFixed(2)+'L';if(a>=1e3)return (v/1e3).toFixed(1)+'K';return v.toFixed(0);}
+// Exact chart tooltip amount, masked when balances are hidden.
+function tipAmt(x,d){return state.settings.hideBalance?'••••':x.toFixed(d);}
+// Chart axes and tooltips: same units as fmt(), trailing zeros dropped (80L, 1.32Cr).
+function compactNum(v){if(state.settings.hideBalance)return '••';const a=Math.abs(v),s=v<0?'-':'',S=(x,d=2)=>String(+x.toFixed(d));
+  if(LAKH_CRORE_CCY.has(currentCurrency.code)){if(a>=1e7)return s+S(a/1e7)+'Cr';if(a>=1e5)return s+S(a/1e5)+'L';}
+  else{if(a>=1e9)return s+S(a/1e9)+'B';if(a>=1e6)return s+S(a/1e6)+'M';}
+  if(a>=1e3)return s+S(a/1e3,1)+'K';return s+a.toFixed(0);}
 function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=currentCurrency.sym,T=themeColors();const assets=state.assets;
   // Same function as the dashboard.
   const _PL=portfolioPnL();
@@ -13109,7 +13115,7 @@ function renderAnalytics(){const rate=getCurrRate(currentCurrency.code),sym=curr
   if(anMonthChart){try{anMonthChart.destroy();}catch(e){}anMonthChart=null;}
   const months={};(state.transactions||[]).forEach(t=>{if(t.txType==='sell'||t.txType==='income'||t.transfer)return;const d=new Date(t.date);if(isNaN(d))return;const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');months[k]=(months[k]||0)+(t.amount||0);});
   const mk=Object.keys(months).sort().slice(-12);
-  if(ctxM&&window.Chart&&mk.length){anMonthChart=new Chart(ctxM,{type:'bar',data:{labels:mk,datasets:[{data:mk.map(k=>months[k]*rate),backgroundColor:T.accent,borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:9}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
+  if(ctxM&&window.Chart&&mk.length){anMonthChart=new Chart(ctxM,{type:'bar',data:{labels:mk.map(k=>{const[y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString('en',{month:'short',year:'numeric'});}),datasets:[{data:mk.map(k=>months[k]*rate),backgroundColor:T.accent,borderRadius:5,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>sym+compactNum(c.parsed.y)}}},scales:{x:{ticks:{color:T.text2,font:{size:9}},grid:{display:false}},y:{ticks:{color:T.text3,font:{size:9},callback:v=>sym+compactNum(v)},grid:{color:T.border}}}}});}
   },true);
   // These three are cheap DOM, not canvas, so they stay eager.
   renderPnLSplit();
@@ -13418,7 +13424,7 @@ function renderForecast(){
   const monthlyRate=dailySlope*30*rate;
   const confidence=reg.r2>=.7?'High':reg.r2>=.4?'Moderate':'Low';
   if(stats)stats.innerHTML=[
-    [`IN ${forecastMonths}${forecastMonths>=12?'M':'M'}`,sym+compactNum(finalProjected),(growthPct>=0?'+':'')+growthPct.toFixed(1)+'%'],
+    [forecastMonths<12?`IN ${forecastMonths} MONTHS`:`IN ${forecastMonths/12} YEAR${forecastMonths>12?'S':''}`,sym+compactNum(finalProjected),(growthPct>=0?'+':'')+growthPct.toFixed(1)+'%'],
     ['MONTHLY TREND',(monthlyRate>=0?'+':'')+sym+compactNum(Math.abs(monthlyRate)),monthlyRate>=0?'growing':'declining'],
     ['CONFIDENCE',confidence,'R² '+reg.r2.toFixed(2)]
   ].map(([l,v,s])=>`<div class="forecast-stat"><div class="l">${l}</div><div class="v">${v}</div><div class="s text3" style="font-size:9px;margin-top:2px">${s}</div></div>`).join('');
