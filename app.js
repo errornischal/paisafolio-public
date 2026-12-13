@@ -9453,6 +9453,13 @@ function mergeImportedData(data){
   if (data.settings && typeof data.settings === 'object'){
     const incoming = { ...data.settings };
     BK_DEVICE_ONLY.forEach(k=>{ delete incoming[k]; });
+    // Keep only values shaped like ours: same type, short strings, code-like currencies.
+    Object.keys(incoming).forEach(k=>{
+      const v = incoming[k], cur = state.settings[k];
+      if (cur !== undefined && cur !== null && typeof v !== typeof cur) delete incoming[k];
+      else if (typeof v === 'string' && v.length > 64) delete incoming[k];
+      else if ((k === 'currency' || k === 'baseCurrency') && !/^[A-Za-z0-9]{2,8}$/.test(String(v))) delete incoming[k];
+    });
     state.settings = { ...state.settings, ...incoming, onboarded:true };
   }
   state.lastUpdated = new Date().toISOString();
