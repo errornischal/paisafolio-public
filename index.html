@@ -186,10 +186,7 @@ if (typeof window.isPendingSync !== 'function') {
     </button>
     <div class="hdr-right">
       <span class="live-dot" title="Live prices" aria-hidden="true"></span>
-      <button class="hdr-btn icon-only ai-hdr-btn" id="aiHdrBtn" onclick="openAI()" aria-label="Ask the assistant" data-testid="ai-btn"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8L16.5 18.5l1.8-.7L19 16z"/></svg></button>
       <button class="hdr-btn icon-only" onclick="openGlobalSearch()" aria-label="Search everything" data-testid="global-search-btn"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
-      <button class="hdr-btn icon-only" onclick="quickToggleBalance()" aria-label="Toggle privacy / hide balances" data-testid="privacy-toggle" id="privacyBtn"><svg id="privacyIcon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <button class="hdr-btn icon-only" id="themeToggle" onclick="toggleTheme()" aria-label="Switch theme" title="Switch theme" data-testid="theme-toggle"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
       <button class="acct-btn" id="acctBtn" onclick="openAuthOrAccount()" aria-label="Account" data-testid="acct-btn"><div id="acctBtnInner"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div></button>
     </div>
   </header>
@@ -589,7 +586,7 @@ if (typeof window.isPendingSync !== 'function') {
           </button>
           <button class="s-item" onclick="toggleAiPref('header')">
             <span class="s-item-ico"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/></svg></span>
-            <span class="s-item-info"><span class="s-item-name">Header Button</span><span class="s-item-sub">The sparkle beside search</span></span>
+            <span class="s-item-info"><span class="s-item-name">In the Menu</span><span class="s-item-sub">Ask Folio from the menu and the sidebar</span></span>
             <span class="s-item-right"><span class="toggle" id="tog-aiHeader" role="switch" aria-checked="true"><span class="toggle-knob"></span></span></span>
           </button>
           <div class="s-item s-item-static">
@@ -835,16 +832,44 @@ if (typeof window.isPendingSync !== 'function') {
   </main>
 
   <!-- BOTTOM NAV -->
-  <nav class="bnav" role="tablist" aria-label="Primary">
+  <nav class="bnav" aria-label="Primary">
     <span class="nav-ind" id="navInd" aria-hidden="true"></span>
-    <button class="nav-item active" id="nav-dash" onclick="goPage('dash')" role="tab" aria-selected="true" data-testid="nav-dash"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Home</span></button>
-    <button class="nav-item" id="nav-assets" onclick="goPage('assets')" role="tab" aria-selected="false" data-testid="nav-assets"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg><span>Assets</span></button>
-    <button class="nav-item" id="nav-spend" onclick="goPage('spend')" role="tab" aria-selected="false" data-testid="nav-spend"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg><span>Spendings</span></button>
-    <button class="nav-item" id="nav-debts" onclick="goPage('debts')" role="tab" aria-selected="false" data-testid="nav-debts"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Debts</span></button>
-    <button class="nav-item" id="nav-plan" onclick="goPage('plan')" role="tab" aria-selected="false" data-testid="nav-plan"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Plan</span></button>
-    <button class="nav-item" id="nav-analytics" onclick="goPage('analytics')" role="tab" aria-selected="false" data-testid="nav-analytics"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Reports</span></button>
-    <button class="nav-item" id="nav-settings" onclick="goPage('settings')" role="tab" aria-selected="false" data-testid="nav-settings"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41M21 12h-2M5 12H3M12 3V1M12 23v-2"/></svg><span>Settings</span></button>
+    <!-- Desktop sidebar only: brand and search. -->
+    <div class="side-top">
+      <button class="side-brand" onclick="goHome()" aria-label="Paisafolio, go to Home">
+        <img src="icon.svg" width="34" height="34" alt=""/>
+        <span class="side-brand-name">Paisafolio</span>
+        <span class="live-dot" title="Live prices" aria-hidden="true"></span>
+      </button>
+      <button class="side-search" onclick="openGlobalSearch()" aria-label="Search everything"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Search</span></button>
+    </div>
+    <button class="nav-item active" id="nav-dash" onclick="goPage('dash')" aria-current="page" data-testid="nav-dash"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>Home</span></button>
+    <button class="nav-item" id="nav-assets" onclick="goPage('assets')" data-testid="nav-assets"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg><span>Assets</span></button>
+    <button class="nav-item" id="nav-spend" onclick="goPage('spend')" data-testid="nav-spend"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg><span>Spending</span></button>
+    <button class="nav-item" id="nav-debts" onclick="goPage('debts')" data-testid="nav-debts"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Debts</span></button>
+    <button class="nav-item nav-extra" id="nav-plan" onclick="goPage('plan')" data-testid="nav-plan"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Plan</span></button>
+    <button class="nav-item nav-extra" id="nav-analytics" onclick="goPage('analytics')" data-testid="nav-analytics"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Reports</span></button>
+    <button class="nav-item nav-extra" id="nav-settings" onclick="goPage('settings')" data-testid="nav-settings"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41M21 12h-2M5 12H3M12 3V1M12 23v-2"/></svg><span>Settings</span></button>
+    <button class="nav-item nav-more" id="nav-more" onclick="openNavMenu()" aria-haspopup="dialog" aria-controls="navMenu" data-testid="nav-more"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="14" y2="17"/></svg><span>Menu</span></button>
+    <!-- Desktop sidebar only: quick settings and account. -->
+    <div class="side-foot">
+      <div class="nav-tools" data-navtools></div>
+      <button class="nav-acct" data-navacct onclick="openAuthOrAccount()"></button>
+    </div>
   </nav>
+
+  <!-- MENU DRAWER (phones and tablets) -->
+  <div class="modal-overlay drawer-overlay" id="navMenu" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true">
+    <div class="modal-sheet drawer-sheet">
+      <div class="drawer-hd">
+        <button class="nav-acct" data-navacct onclick="navMenuThen(openAuthOrAccount)"></button>
+        <button class="drawer-x" onclick="closeModal('navMenu')" aria-label="Close menu"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <div class="drawer-nav" id="drawerNav"></div>
+      <div class="nav-tools" data-navtools></div>
+      <div class="drawer-ver" data-navver></div>
+    </div>
+  </div>
 
 <!-- ADD/EDIT SPEND -->
 <div class="modal-overlay" id="spendModal" role="dialog" aria-modal="true" aria-label="Add spending entry" aria-hidden="true" onclick="if(event.target===this&&!justOpened(this))closeModal('spendModal')">

@@ -1,6 +1,12 @@
 // Paisafolio app script. A classic script, not a module: inline onclick= handlers need globals.
 // ICONS
 const ICONS={
+  chevron:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>`,
+  user:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+  sparkle:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg>`,
+  eye:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeoff:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`,
+  moon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
   search:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
   bitcoin:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11.767 19.089c4.924.868 6.14-6.025 1.216-6.894m-1.216 6.894L5.86 18.047m5.908 1.042-.858 4.873m1.220-11.867c4.924.868 6.140-6.026 1.216-6.894m-1.216 6.894L4.641 9.132m7.126 4.055-.858-4.873"/></svg>`,
   coins:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg>`,
@@ -1444,6 +1450,7 @@ function updateAuthUI() {
     acctBtn.title = 'Sign in';
     updateSyncDot('offline');
   }
+  renderNavAccount();
   // Update settings account sections
   const acctSection = el('settingsAccountSection');
   const signInSection = el('settingsSignInSection');
@@ -2145,7 +2152,7 @@ function applyTheme(t){const resolved=resolveTheme(t);_inkCache={};const root=do
   // The icon shows what a tap gives; the label must match.
   const nextLbl=resolved==='dark'?'Switch to the light theme':'Switch to the dark theme';
   tt.setAttribute('aria-label',nextLbl);tt.title=nextLbl;}
-  el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',t==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',t==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',t==='light');}
+  renderNavTools();el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',t==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',t==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',t==='light');}
 function setTheme(t){state.settings.theme=t;saveState();haptic('tap');applyTheme(t);invalidateCharts();renderTicker();announce(t==='auto'?'Auto theme':(t==='dark'?'Dark theme':'Light theme')); // Chart.js reads CSS vars at paint time
 // Schedule after two animation frames so CSS vars have settled
 requestAnimationFrame(()=>requestAnimationFrame(()=>{renderMiniChart(calcNetWorth());renderDonut(state.assets.reduce((s,a)=>s+getAssetCurrentValue(a),0));if(currentPage==='plan')renderPnLChart();renderSettings();}));}
@@ -2765,11 +2772,54 @@ const PAGE_ORDER=['dash','assets','spend','debts','plan','analytics','settings']
 function positionNavIndicator(page){
   const ind=el('navInd');
   if(!ind)return;
-  const btn=el('nav-'+(page||currentPage));
+  let btn=el('nav-'+(page||currentPage));
+  // Pages outside the bottom bar light up the Menu tab.
+  if(!btn||!btn.offsetParent)btn=el('nav-more');
   if(!btn||!btn.offsetParent)return;
   ind.style.setProperty('--ind-x',(btn.offsetLeft+(btn.offsetWidth-22)/2).toFixed(1)+'px');
 }
 window.addEventListener('resize',()=>positionNavIndicator(),{passive:true});
+// Pages with their own tab on phones; the rest live in the Menu drawer.
+const NAV_MAIN=['dash','assets','spend','debts'];
+function markNav(p){
+  document.querySelectorAll('.nav-item').forEach(e=>{e.classList.remove('active');e.removeAttribute('aria-current');});
+  const nv=el('nav-'+p);if(nv){nv.classList.add('active');nv.setAttribute('aria-current','page');}
+  const more=el('nav-more');if(more)more.classList.toggle('active',NAV_MAIN.indexOf(p)<0);
+  renderDrawerNav();
+}
+// MENU DRAWER and SIDEBAR FOOT
+function navPageLabel(p){const s=el('nav-'+p)&&el('nav-'+p).querySelector('span');return s?s.textContent:p;}
+function renderDrawerNav(){
+  const box=el('drawerNav');if(!box)return;
+  box.innerHTML=PAGE_ORDER.map(p=>{const b=el('nav-'+p);const ico=b?b.querySelector('svg').outerHTML:'';const on=p===currentPage;
+    return `<button class="drawer-item${on?' active':''}"${on?' aria-current="page"':''} onclick="navMenuGo('${p}')">${ico}<span>${esc(navPageLabel(p))}</span></button>`;}).join('');
+}
+function renderNavAccount(){
+  const signedIn=!!supabaseUser;
+  const name=signedIn?displayName():'Guest';
+  const sub=signedIn?((supabaseUser.email||'')+''):'Sign in to sync across devices';
+  document.querySelectorAll('[data-navacct]').forEach(n=>{
+    n.innerHTML=`<span class="nav-acct-av"></span><span class="nav-acct-txt"><span class="nav-acct-name">${esc(name)}</span><span class="nav-acct-sub">${esc(sub)}</span></span>${svgIcon('chevron',14)}`;
+    const av=n.querySelector('.nav-acct-av');
+    if(signedIn)paintAvatarInto(av,(name||'?').trim()[0].toUpperCase());
+    else av.innerHTML=svgIcon('user',16);
+    n.setAttribute('aria-label',signedIn?'Account, '+name:'Sign in');
+  });
+}
+function renderNavTools(){
+  const hide=!!state.settings.hideBalance,t=state.settings.theme||'dark',ai=aiPrefs().header;
+  const seg=(v,l)=>`<button class="nav-seg-btn${t===v?' active':''}" aria-pressed="${t===v}" onclick="setTheme('${v}')">${l}</button>`;
+  const html=(ai?`<button class="nav-tool" onclick="navMenuThen(openAI)">${svgIcon('sparkle',16)}<span>Ask Folio</span></button>`:'')
+    +`<button class="nav-tool" role="switch" aria-checked="${hide}" onclick="quickToggleBalance()">${svgIcon(hide?'eyeoff':'eye',16)}<span>Hide balances</span><span class="toggle${hide?' on':''}" aria-hidden="true"><span class="toggle-knob"></span></span></button>`
+    +`<div class="nav-tool nav-theme">${svgIcon(resolveTheme(t)==='dark'?'moon':'sun',16)}<span>Theme</span><span class="nav-seg" role="group" aria-label="Theme">${seg('dark','Dark')}${seg('light','Light')}${seg('auto','Auto')}</span></div>`;
+  document.querySelectorAll('[data-navtools]').forEach(n=>{n.innerHTML=html;});
+  document.querySelectorAll('[data-navver]').forEach(n=>{n.textContent='Paisafolio '+(BUILD_ID==='web'?'':BUILD_ID);});
+}
+function renderNavChrome(){renderNavAccount();renderNavTools();renderDrawerNav();}
+function openNavMenu(){renderNavChrome();openModal('navMenu');haptic('tap');}
+// Close the drawer first so the next sheet or page is not stacked under it.
+function navMenuThen(fn){closeModal('navMenu');setTimeout(fn,180);}
+function navMenuGo(p){closeModal('navMenu');goPage(p);}
 // Logo: back to the dashboard, top, sheets closed.
 function goHome(){
   while(modalStack.length)closeModal(modalStack[modalStack.length-1]);
@@ -2785,18 +2835,16 @@ function goPage(p,dir){if(p===currentPage){window.scrollTo({top:0,behavior:'smoo
   const np=el('page-'+p), nv=el('nav-'+p);
   if(!np||!nv)return;
   haptic('tap');const pages=document.querySelectorAll('.page');pages.forEach(e=>e.classList.remove('active','from-left','from-right'));
-  document.querySelectorAll('.nav-item').forEach(e=>{e.classList.remove('active');e.setAttribute('aria-selected','false');});
   np.style.setProperty('--page-dx',(goingRight?14:-14)+'px');
   window.scrollTo(0,0);np.classList.add('active');
-  nv.classList.add('active');nv.setAttribute('aria-selected','true');currentPage=p;
+  currentPage=p;markNav(p);
   positionNavIndicator(p);
   state.settings.lastPage=p;saveState();try{localStorage.setItem('paisafolio_lastpage',p);}catch(e){}
   renderAnimated(()=>{if(p==='dash')renderDashboard();if(p==='assets')renderAssets();if(p==='spend')renderSpend();if(p==='debts')renderDebts();if(p==='plan')renderPlan();if(p==='analytics')renderAnalytics();if(p==='settings')renderSettings();});playPageArrival('page-'+p);}
 function restorePage(){let p;try{p=localStorage.getItem('paisafolio_lastpage');}catch(e){}if(!p)p=state.settings.lastPage;if(!p||p==='dash'||!el('page-'+p))return;
   document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(e=>{e.classList.remove('active');e.setAttribute('aria-selected','false');});
-  el('page-'+p).classList.add('active');const nv=el('nav-'+p);if(nv){nv.classList.add('active');nv.setAttribute('aria-selected','true');}
-  currentPage=p;positionNavIndicator(p);}
+  el('page-'+p).classList.add('active');
+  currentPage=p;markNav(p);positionNavIndicator(p);}
 // Only the visible page renders; goPage() renders on arrival.
 function renderAllNow(){if(currentPage==='dash')renderDashboard();if(currentPage==='assets')renderAssets();if(currentPage==='spend')renderSpend();if(currentPage==='debts')renderDebts();if(currentPage==='plan')renderPlan();if(currentPage==='analytics')renderAnalytics();syncChartFallbacks();bindScrollHints();}
 // Chart.js failed to load (offline/blocked CDN): collapse chart boxes and say why.
@@ -6095,7 +6143,7 @@ function toggleSetting(key){state.settings[key]=!state.settings[key];saveState()
   if(key==='hideBalance')syncPrivacyIcon();
   renderSettings();renderAll();}
 function quickToggleBalance(){state.settings.hideBalance=!state.settings.hideBalance;saveState();haptic('tap');syncPrivacyIcon();renderSettings();renderAll();announce(state.settings.hideBalance?'Balances hidden':'Balances shown');}
-function syncPrivacyIcon(){const i=el('privacyIcon');if(!i)return;i.innerHTML=state.settings.hideBalance?'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>':'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';}
+function syncPrivacyIcon(){renderNavTools();const i=el('privacyIcon');if(!i)return;i.innerHTML=state.settings.hideBalance?'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>':'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';}
 // APP LOCK (PIN)
 const PIN_KEY='paisafolio_pin_hash';
 let pinEntry='',pinMode=null,pinFirstEntry='',appUnlocked=false;
@@ -12410,6 +12458,7 @@ function syncAiEntryPoints(){
     requestAnimationFrame(() => b.classList.remove('no-anim-once'));
     scheduleAiTuck();
   }
+  renderNavTools();
   const h = el('aiHdrBtn');
   if (h) h.style.display = p.header ? '' : 'none';
 }
