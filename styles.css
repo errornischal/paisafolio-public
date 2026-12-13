@@ -1362,7 +1362,6 @@ table.atable.atable-fixed{table-layout:fixed;min-width:600px}
   }
   .bnav .nav-item span{font-size:13.5px}
   .bnav .nav-item svg{width:21px;height:21px;flex-shrink:0}
-  .bnav .nav-item:hover{background:var(--card)}
   .bnav .nav-item.active{background:var(--accent-glow)}
   .bnav .nav-item.active svg,.bnav .nav-item.active span{color:var(--accent)}
   .bnav .nav-item.active::before{display:none}
@@ -3067,3 +3066,12 @@ body.no-anim .drawer-overlay .drawer-sheet{transition:none}
 @media(min-width:880px) and (max-width:1099px){
   .side-foot .nav-tool{gap:9px;padding:6px 8px;font-size:12.5px}
 }
+@media(min-width:880px) and (hover:hover){.bnav .nav-item:hover{background:var(--card)}}
+/* Long-press on controls shouldn't select their labels. */
+button,[role=button],[role=switch],[role=tab],.s-item,.nav-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* Pull-to-refresh: rides down from the top edge. Browser pull-to-reload is off so ours runs. */
+html{overscroll-behavior-y:contain}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) - 44px);z-index:30;width:40px;height:40px;border-radius:50%;background:var(--bg2);border:1px solid var(--border);box-shadow:0 6px 20px var(--shadow);color:var(--text3);display:flex;align-items:center;justify-content:center;transform:translate(-50%,0);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .2s}
+.ptr svg{transition:color .15s}
+.ptr.armed{color:var(--accent)}
+.ptr.spin svg{animation:spin .8s linear infinite}

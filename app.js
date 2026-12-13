@@ -9805,6 +9805,25 @@ function fireConfetti(){if(motionOff())return;const cv=el('confetti');cv.style.d
 // GESTURES
 function noSwipe(t){return t.closest&&t.closest('.tx-summary,.cat-bar,#habitChart,.habit-scroll,.hb-trend,.pnl-filter-row,.asset-type-row,.movers-scroll,.insights,.custom-select-dropdown,.ccy-sel-dropdown,.coin-suggestions,.cs-wrap,input,canvas,.modal-overlay,.alloc-card,.stat-grid,.breakdownList,#breakdownList,.recent-card,.alloc-body,.assets-table-wrap,.assets-summary-scroll,table,th,td');}
 function hasScrollableParent(el){let n=el;while(n&&n!==document.body){const s=window.getComputedStyle(n);const ox=s.overflowX;if((ox==='auto'||ox==='scroll')&&n.scrollWidth>n.clientWidth+1)return true;n=n.parentElement;}return false;}
+// Pull down at the top of a page to refresh prices (phones, touch only).
+function setupPullRefresh(){
+  const ind=document.createElement('div');ind.className='ptr';ind.setAttribute('aria-hidden','true');
+  ind.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>';
+  document.body.appendChild(ind);const ico=ind.firstChild;
+  const MAX=100,TRIG=66;let sx=0,sy=0,pull=0,on=false,armed=false;
+  const blocked=t=>modalStack.length||document.documentElement.classList.contains('modal-open')||el('lockScreen').classList.contains('open')||innerWidth>=880||(t.closest&&t.closest('canvas,input,textarea'))||hasScrollableParent(t)||scrolledParent(t);
+  const set=(d,anim)=>{ind.style.transition=anim?'':'none';ind.style.transform=`translate(-50%,${d}px)`;ind.style.opacity=Math.min(1,d/TRIG);ico.style.transform=`rotate(${d*3.2}deg)`;ind.classList.toggle('armed',d>=TRIG);};
+  addEventListener('touchstart',e=>{on=false;if(e.touches.length!==1||scrollY>0||_refreshInFlight||blocked(e.target))return;const t=e.touches[0];sx=t.clientX;sy=t.clientY;pull=0;armed=false;on=true;},{passive:true});
+  addEventListener('touchmove',e=>{if(!on)return;const t=e.touches[0],dy=t.clientY-sy,dx=t.clientX-sx;
+    if(scrollY>0||dy<=0||Math.abs(dx)>dy){if(pull){pull=0;set(0,true);}if(Math.abs(dx)>12)on=false;return;}
+    pull=Math.min(MAX,dy*.5);set(pull,false);
+    if(pull>=TRIG&&!armed){armed=true;haptic('tap');}else if(pull<TRIG)armed=false;},{passive:true});
+  const end=()=>{if(!on)return;on=false;
+    if(pull>=TRIG){set(TRIG,true);if(!motionOff())ind.classList.add('spin');Promise.resolve(refreshAll()).finally(()=>{ind.classList.remove('spin');set(0,true);});}
+    else set(0,true);pull=0;};
+  addEventListener('touchend',end,{passive:true});addEventListener('touchcancel',()=>{if(on){on=false;pull=0;set(0,true);}},{passive:true});
+}
+function scrolledParent(n){while(n&&n!==document.body){if(n.scrollTop>0)return true;n=n.parentElement;}return false;}
 function setupGestures(){const pagesEl=document.querySelector('.pages');let sx=0,sy=0,sw=false;
   pagesEl.addEventListener('touchstart',e=>{if(e.touches.length!==1){sw=false;return;}const t=e.touches[0];sx=t.clientX;sy=t.clientY;sw=!noSwipe(e.target)&&!hasScrollableParent(e.target);},{passive:true});
   pagesEl.addEventListener('touchmove',e=>{if(!sw)return;const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)&&hasScrollableParent(e.target)){sw=false;}},{passive:true});
@@ -13431,7 +13450,7 @@ async function init(){
   syncAdminVisibility();
   restorePage();
   updateCurrLabels();renderAll();renderTicker();renderCurrGrid();renderSettings();updateSyncLabel();
-  bindPnlPills();bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();watchSwitchRows();setupModalDrag();setupRipple();setupAiBubble();syncAiEntryPoints();setupAuthKeyListeners();
+  bindPnlPills();bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();setupPullRefresh();watchSwitchRows();setupModalDrag();setupRipple();setupAiBubble();syncAiEntryPoints();setupAuthKeyListeners();
   document.addEventListener('click',()=>{document.querySelectorAll('.custom-select-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.custom-select-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.ccy-sel-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.ccy-sel-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.coin-suggestions').forEach(s=>s.style.display='none');},{passive:true});
   // In the Android app the native splash covers boot; tell it we're painted.
   if(NATIVE){const sp=el('splash');if(sp)sp.remove();requestAnimationFrame(()=>nativeCall('ready'));}
