@@ -7311,7 +7311,7 @@ function updateLiqPreview(id){
 function saveLiqTx(id){
   const a=state.assets.find(x=>x.id===id); if(!a) return;
   const amtNPR=moneyBase('liqAmt');
-  if(isNaN(amtNPR)||amtNPR<=0){toast('Enter an amount','error');return;}
+  if(isNaN(amtNPR)||Math.round((parseFloat(el('liqAmt').value)||0)*100)<=0){toast('Enter an amount','error');return;}
   if(liqMode==='transfer')return saveLiqTransfer(a,amtNPR);
   creditInterest(a);
   if(liqMode==='withdraw'&&amtNPR>(a.value||0)+1e-9){toast('That is more than the balance','error');return;}
@@ -10658,7 +10658,7 @@ async function saveTx(){const a=state.assets.find(x=>x.id===detailAssetId);if(!a
   if(txMode==='income'){
     const rateI=getCurrRate(txPriceEntryCcy||currentCurrency.code);
     const amtI=(parseFloat(el('txPrice').value)||0)/rateI;
-    if(amtI<=0){toast('Enter an amount','error');return;}
+    if(Math.round((parseFloat(el('txPrice').value)||0)*100)<=0){toast('Enter an amount','error');return;}
     const dateI=el('txDate')&&el('txDate').value?dayToISO(el('txDate').value):new Date().toISOString();
     const destI=(txCashChoice&&txCashChoice!==CASH_NONE)?resolveCashAccount(txCashChoice):null;
     {const blk=cashLegBlocked(destI);if(blk){toast(blk,'error');return;}}
@@ -10674,7 +10674,7 @@ async function saveTx(){const a=state.assets.find(x=>x.id===detailAssetId);if(!a
   }
   // No quantity: the figure is the whole price, quantity 1.
   const _noQtyA=assetNoQty(a);
-  const qEntered=_noQtyA?1:(parseFloat(el('txQty').value)||0),priceDispRaw=parseFloat(el('txPrice').value)||0,rate=getCurrRate(txPriceEntryCcy||currentCurrency.code);const priceDisp=(_noQtyA||!isTxPricePerUnitMode)?priceDispRaw:priceDispRaw*qEntered;const priceN=priceDisp/rate;if(!_noQtyA&&qEntered<=0){toast('Enter a quantity','error');return;}if(priceN<=0){toast('Enter a price','error');return;}
+  const qEntered=_noQtyA?1:(parseFloat(el('txQty').value)||0),priceDispRaw=parseFloat(el('txPrice').value)||0,rate=getCurrRate(txPriceEntryCcy||currentCurrency.code);const priceDisp=(_noQtyA||!isTxPricePerUnitMode)?priceDispRaw:priceDispRaw*qEntered;const priceN=priceDisp/rate;if(!_noQtyA&&qEntered<=0){toast('Enter a quantity','error');return;}if(Math.round(priceDisp*100)<=0){toast('Enter a price','error');return;}
   const enteredUnit=_noQtyA?null:((a.category==='commodity'&&txUnit)?txUnit:(a.unit||null));
   const q=_noQtyA?1:((a.category==='commodity'&&a.unit&&enteredUnit)?convertUnit(qEntered,enteredUnit,a.unit):qEntered);
   const unitNote=(a.category==='commodity'&&enteredUnit&&a.unit&&enteredUnit!==a.unit)?(qEntered+' '+enteredUnit):null;
