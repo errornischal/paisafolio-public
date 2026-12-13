@@ -1580,7 +1580,7 @@ function renderSyncCenter() {
       debts:        ['coins',    'Debts'],
       goals:        ['target',   'Goals'],
       recurs:       ['coins',    'Recurring'],
-      spends:       ['banknote', 'Spendings'],
+      spends:       ['banknote', 'Spending'],
       transactions: ['clock',    'Transactions'],
     };
     // A queued transaction whose asset is also queued is folded into it.
@@ -2248,8 +2248,9 @@ function fmt(valNPR){if(state.settings.hideBalance)return currentCurrency.sym+'�
     if(a>=1e6)return sign+sym+S(a/1e6)+'M';
     if(a>=1e3)return sign+sym+S(a/1e3)+'K';
   }
-  // Under 1000: group thousands, keep 2dp, so small balances stay exact.
-  return sign+sym+a.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+  // Under 1000: exact to the paisa, but a whole amount drops the .00.
+  const dp=Math.round(a*100)%100===0?0:2;
+  return sign+sym+a.toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp});}
 function usdToBase(usd){const b=fxOf(baseCode());return usd*(b>0?b:1);}
 // Legacy name: into the base currency.
 const usdToNpr=usdToBase;
@@ -10367,7 +10368,7 @@ function setupRipple(){document.addEventListener('pointerdown',e=>{const t=e.tar
 function openPalette(){const c=el('cmdk');c.dataset.openedAt=String(Date.now());c.classList.add('open');c.setAttribute('aria-hidden','false');paletteSel=0;el('cmdkInput').value='';renderPalette();syncBodyScrollLock();pushModalHistory();setTimeout(()=>el('cmdkInput').focus(),80);haptic('tap');}
 function closePalette(){const c=el('cmdk');c.classList.remove('open');c.setAttribute('aria-hidden','true');syncBodyScrollLock();popModalHistoryIfNeeded();}
 function paletteData(){const q=el('cmdkInput').value.trim().toLowerCase(),items=[];
-  const acts=[{n:'Ask Folio',ico:'zap',fn:()=>openAI()},{n:'Search Everything',ico:'search',fn:()=>openGlobalSearch()},{n:'Add Expense',ico:'banknote',fn:()=>{goPage('spend');setTimeout(()=>openAddSpend('expense'),260);}},{n:'Add Income',ico:'banknote',fn:()=>{goPage('spend');setTimeout(()=>openAddSpend('income'),260);}},{n:'Set Monthly Budget',ico:'target',fn:()=>{goPage('spend');setTimeout(openBudgetModal,260);}},{n:'Add Asset',ico:'wallet',fn:()=>openAddAsset()},{n:'Add Debt',ico:'coins',fn:()=>openAddDebt()},{n:'Add Goal',ico:'target',fn:()=>{goPage('plan');setTimeout(openAddGoal,260);}},{n:'Add Recurring Investment',ico:'coins',fn:()=>{goPage('plan');setTimeout(openAddRecur,260);}},{n:'View All Transactions',ico:'clock',fn:()=>openLedger()},{n:'Refresh Everything',ico:'zap',fn:()=>refreshAll()},{n:'Check Due Recurring Investments',ico:'coins',fn:()=>runDueRecurs(false)},{n:'Toggle Theme',ico:'sun',fn:()=>toggleTheme()},{n:state.settings.hideBalance?'Show Balances':'Hide Balances',ico:'shield',fn:()=>quickToggleBalance()},{n:'Export Data (JSON)',ico:'box',fn:()=>exportData()},{n:'Go to Dashboard',ico:'home',fn:()=>goPage('dash')},{n:'Go to Spendings',ico:'banknote',fn:()=>goPage('spend')},{n:'Go to Settings',ico:'briefcase',fn:()=>goPage('settings')}];
+  const acts=[{n:'Ask Folio',ico:'zap',fn:()=>openAI()},{n:'Search Everything',ico:'search',fn:()=>openGlobalSearch()},{n:'Add Expense',ico:'banknote',fn:()=>{goPage('spend');setTimeout(()=>openAddSpend('expense'),260);}},{n:'Add Income',ico:'banknote',fn:()=>{goPage('spend');setTimeout(()=>openAddSpend('income'),260);}},{n:'Set Monthly Budget',ico:'target',fn:()=>{goPage('spend');setTimeout(openBudgetModal,260);}},{n:'Add Asset',ico:'wallet',fn:()=>openAddAsset()},{n:'Add Debt',ico:'coins',fn:()=>openAddDebt()},{n:'Add Goal',ico:'target',fn:()=>{goPage('plan');setTimeout(openAddGoal,260);}},{n:'Add Recurring Investment',ico:'coins',fn:()=>{goPage('plan');setTimeout(openAddRecur,260);}},{n:'View All Transactions',ico:'clock',fn:()=>openLedger()},{n:'Refresh Everything',ico:'zap',fn:()=>refreshAll()},{n:'Check Due Recurring Investments',ico:'coins',fn:()=>runDueRecurs(false)},{n:'Toggle Theme',ico:'sun',fn:()=>toggleTheme()},{n:state.settings.hideBalance?'Show Balances':'Hide Balances',ico:'shield',fn:()=>quickToggleBalance()},{n:'Export Data (JSON)',ico:'box',fn:()=>exportData()},{n:'Go to Dashboard',ico:'home',fn:()=>goPage('dash')},{n:'Go to Spending',ico:'banknote',fn:()=>goPage('spend')},{n:'Go to Settings',ico:'briefcase',fn:()=>goPage('settings')}];
   state.assets.forEach(a=>{items.push({grp:'Assets',n:a.name,meta:fmt(getAssetCurrentValue(a)),ico:a.icon||'coins',fn:()=>{goPage('assets');setTimeout(()=>openAssetDetail(a.id),250);}});
     if(a.category!=='liquidity'){items.push({grp:'Quick Actions',n:'Record Buy, '+a.name,ico:'trending',fn:()=>{goPage('assets');setTimeout(()=>{openAssetDetail(a.id);setTimeout(()=>toggleTxForm('buy'),260);},250);}});
       items.push({grp:'Quick Actions',n:'Record Sell, '+a.name,ico:'trending',fn:()=>{goPage('assets');setTimeout(()=>{openAssetDetail(a.id);setTimeout(()=>toggleTxForm('sell'),260);},250);}});}});
@@ -12057,7 +12058,7 @@ function renderSpendList(k){
       (isPendingSync('spends',s.id)?pendingBadge():'')+
       `<span class="spend-ico" style="background:${isIn?'rgba(91,142,125,.16)':'rgba(255,255,255,.05)'};color:${isIn?'var(--green)':(c.color?readableInk(c.color):'var(--text2)')}">${svgIcon(c.icon||'box',15)}</span>`+
       `<span class="spend-info"><span class="spend-name">${esc(s.note||c.label)}</span>`+
-      `<span class="spend-meta">${esc(c.label)}${acct?' · '+esc(acct.name):''}</span></span>`+
+      `<span class="spend-meta">${esc([s.note?c.label:'',acct?acct.name:''].filter(Boolean).join(' · ')||(isIn?'Income':'Expense'))}</span></span>`+
       `<span class="spend-amt ${isIn?'in':'out'}">${isIn?'+':'−'}${fmt(num(s.amount))}</span></button>`;
   });
   host.innerHTML=html;
