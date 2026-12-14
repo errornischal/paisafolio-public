@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.3.4 (Dec 14, 2026)
+- Extra guard on recurring items: before recording one, the app checks
+  whether an entry for that item on that day already exists (for example,
+  from another device). If it does, it just moves on to the next due date.
+
 ## v6.3.3 (Dec 14, 2026)
 - Recurring items (rent, SIPs and so on) could be recorded twice if you use
   two devices. Each device ran the due item from its own copy before

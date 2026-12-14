@@ -8305,9 +8305,13 @@ async function runDueRecurs(silent){
     while(parseDay(r.nextDue)<=today&&guard<24){ // cap catch-up runs so a long-dormant rule doesn't explode
       // A missed cycle is dated on its due day.
       const dueIso=new Date(r.nextDue+'T12:00:00').toISOString();
-      if(recurKind(r)==='bill')executeRecurBill(r,dueIso);
-      else{await executeRecurOnce(r,dueIso);touchedAssets=true;}
-      r.runCount=(r.runCount||0)+1;
+      // Already recorded for this day (e.g. by another device): just move on.
+      const done=[...(state.spends||[]),...(state.transactions||[])].some(x=>x&&x.recurId===r.id&&x.date&&dayKey(parseDay(x.date))===r.nextDue);
+      if(!done){
+        if(recurKind(r)==='bill')executeRecurBill(r,dueIso);
+        else{await executeRecurOnce(r,dueIso);touchedAssets=true;}
+        r.runCount=(r.runCount||0)+1;
+      }
       r.nextDue=nextDueAfter(r.nextDue,r.freq,r.start);
       ran++;guard++;
     }
