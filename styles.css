@@ -2247,6 +2247,39 @@ body.no-anim .nav-item.active svg{animation:none}
 .aik-msg{min-height:18px;margin:10px 2px;font-size:12px;color:var(--green);line-height:1.5}
 .aik-msg.bad{color:var(--red)}
 .aik-remove{display:block;width:100%;margin-top:10px;padding:12px;background:none;border:none;color:var(--red);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+/* Admin */
+.adm-tabs{margin:0 0 12px}
+.adm-msg{font-size:12px;color:var(--text2);min-height:0}
+.adm-msg:not(:empty){margin:0 0 10px}
+.adm-msg.err{color:var(--red)}
+.adm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.adm-stat{background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:11px 12px}
+.adm-stat b{display:block;font-size:20px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.adm-stat span{font-size:11px;color:var(--text3)}
+.adm-sub{font-size:11px;color:var(--text3);margin:12px 0 0;line-height:1.5}
+.adm-search{margin-bottom:10px}
+.adm-user{border:1px solid var(--border);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+.adm-user-top{display:flex;align-items:center;gap:8px}
+.adm-user-name{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-role{font-size:10px;font-weight:800;color:var(--accent);background:var(--accent-glow);border-radius:6px;padding:2px 7px}
+.adm-user-mail{font-size:12px;color:var(--text2);overflow-wrap:anywhere}
+.adm-user-meta{font-size:11px;color:var(--text3);margin-top:4px;line-height:1.5}
+.adm-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.adm-acts button{background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:6px 10px;font:inherit;font-size:11px;font-weight:700;color:var(--text2);cursor:pointer}
+.adm-acts button.danger{color:var(--red)}
+.adm-acts button:disabled{opacity:.5;cursor:default}
+.adm-ta{resize:vertical;min-height:70px;line-height:1.5}
+.adm-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);margin:2px 0 12px;cursor:pointer}
+.adm-check input{width:16px;height:16px;accent-color:var(--accent)}
+.adm-link{display:block;width:100%;margin-top:8px;padding:11px;background:none;border:none;color:var(--text2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.adm-news{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:8px}
+.adm-news b{font-size:13px;color:var(--text)}
+.adm-news p{font-size:12px;color:var(--text2);margin:3px 0 0;line-height:1.5}
+.adm-news.off{opacity:.55}
+.adm-notify{display:flex;gap:6px;margin-top:8px}
+.adm-notify .form-input{flex:1;min-width:0}
+.adm-notify button{background:var(--accent-fill);color:var(--accent-ink);border:none;border-radius:9px;padding:0 14px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.adm-empty{font-size:12px;color:var(--text3);padding:10px 0}
 .ai-err-detail{font-weight:500;color:var(--text2);font-size:11px;line-height:1.5}
 .ai-msg p{margin:0 0 7px}
 .ai-msg p:last-child{margin-bottom:0}

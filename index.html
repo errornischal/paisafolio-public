@@ -142,6 +142,11 @@
         <button class="vb-act" id="verifyBannerBtn" onclick="event.stopPropagation();resendVerifyEmail(this)">Send link</button>
         <button class="vb-x" onclick="event.stopPropagation();dismissVerifyBanner()" aria-label="Hide until next time"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
+      <div class="verify-banner ann-banner" id="annBanner" role="status" style="display:none">
+        <div class="vb-ico"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></div>
+        <div class="vb-text"><b id="annTitle"></b><span id="annBody"></span></div>
+        <button class="vb-x" onclick="event.stopPropagation();dismissAnnouncement()" aria-label="Dismiss"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
       <div class="conn-banner" id="connBanner" role="status" style="display:none">
         <div class="conn-banner-ico"></div>
         <div class="conn-banner-text"><span id="connBannerMsg"></span></div>
@@ -635,6 +640,11 @@
             <span class="s-item-info"><span class="s-item-name">Verify your email</span><span class="s-item-sub" id="verifySettingsSub">Not verified yet. Tap to send the link again.</span></span>
             <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>
           </button>
+          <button class="s-item" id="adminRow" style="display:none" onclick="openAdmin()">
+            <span class="s-item-ico" style="color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <span class="s-item-info"><span class="s-item-name">Admin</span><span class="s-item-sub">Users, announcements and notifications</span></span>
+            <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </button>
           <button class="s-item" onclick="signOut()">
             <span class="s-item-ico" style="color:var(--red)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
             <span class="s-item-info"><span class="s-item-name" style="color:var(--red)">Sign Out</span><span class="s-item-sub">Your local data stays safe on this device</span></span>
@@ -867,6 +877,35 @@
       <div class="budget-vs-income" id="budgetVsIncome"></div>
       <div class="budget-legend" id="budgetLegend"></div>
       <button class="submit-btn" onclick="saveBudget()">Save budget</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="adminModal" role="dialog" aria-modal="true" aria-label="Admin" aria-hidden="true" onclick="if(event.target===this&&!justOpened(this))closeModal('adminModal')">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><div class="modal-title">Admin</div><button class="modal-close" onclick="closeModal('adminModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body">
+      <div class="seg-3 adm-tabs" role="tablist" aria-label="Admin sections">
+        <button class="seg-3-btn" id="admTabOverview" role="tab" onclick="adminTab('overview')">Overview</button>
+        <button class="seg-3-btn" id="admTabUsers" role="tab" onclick="adminTab('users')">Users</button>
+        <button class="seg-3-btn" id="admTabNews" role="tab" onclick="adminTab('news')">Announce</button>
+      </div>
+      <div class="adm-msg" id="admMsg" role="status"></div>
+      <div class="adm-pane" id="admOverview"></div>
+      <div class="adm-pane" id="admUsers" hidden>
+        <input class="form-input adm-search" id="admSearch" type="search" placeholder="Search name or email" autocomplete="off" oninput="renderAdminUsers()"/>
+        <div id="admUserList"></div>
+      </div>
+      <div class="adm-pane" id="admNews" hidden>
+        <div class="bk-note">An announcement shows as a banner at the top of Home for every signed-in user until they dismiss it.</div>
+        <div class="form-row"><label class="form-lbl" for="admNewsTitle">TITLE</label><input class="form-input" id="admNewsTitle" maxlength="80" placeholder="New: price alerts"/></div>
+        <div class="form-row"><label class="form-lbl" for="admNewsBody">MESSAGE</label><textarea class="form-input adm-ta" id="admNewsBody" maxlength="500" rows="3" placeholder="One or two short sentences."></textarea></div>
+        <label class="adm-check"><input type="checkbox" id="admNewsPush" checked/> Also send it as a push notification</label>
+        <button class="submit-btn" id="admNewsPost" onclick="adminPost()">Post announcement</button>
+        <button class="adm-link" onclick="adminTestPush()">Send a test notification to my devices</button>
+        <div class="form-lbl" style="margin-top:16px">POSTED</div>
+        <div id="admNewsList"></div>
+      </div>
     </div>
   </div>
 </div>

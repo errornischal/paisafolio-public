@@ -1471,6 +1471,169 @@ function updateAuthUI() {
     }
   }
   syncVerifyUI();
+  refreshAdminRole();
+  loadAnnouncement();
+}
+
+// ADMIN
+// The Admin row shows for profiles.role = 'admin'. That only hides UI: /api/admin
+// re-checks the role on every call with the service role.
+let _adminFor = null, _adminUsers = null, _adminTab = 'overview';
+async function refreshAdminRole(){
+  const row = el('adminRow');
+  if (!row) return;
+  const uid = supabaseUser && supabaseUser.id;
+  if (!uid || !sbClient) { _adminFor = null; row.style.display = 'none'; return; }
+  if (_adminFor === uid) return;
+  _adminFor = uid;
+  try {
+    const { data } = await sbClient.from('profiles').select('role').eq('user_id', uid).maybeSingle();
+    if (supabaseUser && supabaseUser.id === uid) row.style.display = (data && data.role === 'admin') ? '' : 'none';
+  } catch (e) { _adminFor = null; }
+}
+async function adminApi(action, extra){
+  const { data } = await sbClient.auth.getSession();
+  const token = data && data.session && data.session.access_token;
+  if (!token) throw new Error('Sign in first.');
+  const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ action, ...(extra || {}) }) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(j.error || ('Request failed (' + r.status + ')'));
+  return j;
+}
+function adminMsg(t, err){ const m = el('admMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); }
+function openAdmin(){ openModal('adminModal'); adminTab(_adminTab); }
+function adminTab(t){
+  _adminTab = t; adminMsg('');
+  [['overview','admTabOverview','admOverview'],['users','admTabUsers','admUsers'],['news','admTabNews','admNews']].forEach(([k,b,p]) => {
+    el(b).classList.toggle('on', k === t); el(b).setAttribute('aria-selected', k === t ? 'true' : 'false'); el(p).hidden = k !== t;
+  });
+  if (t === 'overview') loadAdminOverview(); else if (t === 'users') loadAdminUsers(); else loadAdminNews();
+}
+async function loadAdminOverview(){
+  const box = el('admOverview');
+  box.innerHTML = '<div class="adm-empty">Loading…</div>';
+  try {
+    const o = await adminApi('overview');
+    const tile = (v, l) => `<div class="adm-stat"><b>${esc(fmtCount(v))}</b><span>${esc(l)}</span></div>`;
+    box.innerHTML = `<div class="adm-grid">${tile(o.users,'Users')}${tile(o.active7,'Active this week')}${tile(o.new7,'New this week')}${tile(o.new30,'New this month')}${tile(o.google,'Signed up with Google')}${tile(o.unconfirmed,'Email not confirmed')}${tile(o.devices,'Devices with notifications')}${tile(o.announcements,'Live announcements')}</div>`
+      + `<p class="adm-sub">Records across all users: ${esc(fmtCount(o.assets))} assets, ${esc(fmtCount(o.tx))} transactions, ${esc(fmtCount(o.spends))} spends, ${esc(fmtCount(o.debts))} debts.`
+      + (o.push ? '' : ' Push notifications are not set up on the server yet.') + '</p>';
+  } catch (e) { box.innerHTML = ''; adminMsg(e.message, true); }
+}
+function fmtCount(n){ return Number(n || 0).toLocaleString('en-IN'); }
+async function loadAdminUsers(){
+  el('admUserList').innerHTML = '<div class="adm-empty">Loading…</div>';
+  try { _adminUsers = (await adminApi('users')).users || []; renderAdminUsers(); }
+  catch (e) { el('admUserList').innerHTML = ''; adminMsg(e.message, true); }
+}
+function renderAdminUsers(){
+  if (!_adminUsers) return;
+  const q = (el('admSearch').value || '').trim().toLowerCase();
+  const list = _adminUsers.filter(u => !q || (u.email + ' ' + u.name + ' ' + u.handle).toLowerCase().includes(q));
+  const me = supabaseUser && supabaseUser.id;
+  const day = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+  const last = u => { const t = Math.max(Date.parse(u.lastSignIn || 0) || 0, Date.parse(u.lastWrite || 0) || 0); return t ? relTime(t) : 'never'; };
+  el('admUserList').innerHTML = list.length ? list.map(u => {
+    const id = jsAttr(u.id), admin = u.role === 'admin', self = u.id === me;
+    const via = u.providers.includes('google') ? 'Google' : 'Email' + (u.confirmed ? '' : ' (not confirmed)');
+    return `<div class="adm-user"><div class="adm-user-top"><span class="adm-user-name">${esc(u.name || u.handle || u.email)}${self ? ' (you)' : ''}</span>${admin ? '<span class="adm-role">ADMIN</span>' : ''}</div>`
+      + `<div class="adm-user-mail">${esc(u.email)}${u.handle ? ' · @' + esc(u.handle) : ''}</div>`
+      + `<div class="adm-user-meta">Joined ${esc(day(u.created))} · active ${esc(last(u))} · ${esc(via)}<br>${u.assets} assets · ${u.tx} transactions · ${u.spends} spends · ${u.debts} debts · ${u.devices} device${u.devices === 1 ? '' : 's'}</div>`
+      + `<div class="adm-acts"><button onclick="adminSetRole('${id}',${admin ? 'false' : 'true'})">${admin ? 'Remove admin' : 'Make admin'}</button>`
+      + `<button onclick="adminNotifyUser('${id}')"${u.devices ? '' : ' disabled'}>Notify</button>`
+      + (self ? '' : `<button class="danger" onclick="adminDeleteUser('${id}')">Delete</button>`) + '</div>'
+      + `<div class="adm-notify" id="admN-${esc(u.id)}" hidden><input class="form-input" maxlength="240" placeholder="Message to ${esc(u.name || u.email)}"/><button onclick="adminSendUser('${id}')">Send</button></div></div>`;
+  }).join('') : '<div class="adm-empty">No users match.</div>';
+}
+function adminUser(id){ return (_adminUsers || []).find(u => u.id === id) || { email: '' }; }
+async function adminSetRole(id, makeAdmin){
+  const u = adminUser(id);
+  const ok = await askConfirm({ title: makeAdmin ? 'Make admin?' : 'Remove admin?',
+    message: makeAdmin ? u.email + ' will see every user and be able to post announcements, send notifications and delete accounts.' : u.email + ' goes back to a normal account.',
+    confirmText: makeAdmin ? 'Make admin' : 'Remove admin', danger: false });
+  if (!ok) return;
+  try { await adminApi('setRole', { userId: id, role: makeAdmin ? 'admin' : 'user' }); toast('Updated', 'success'); _adminFor = null; refreshAdminRole(); loadAdminUsers(); }
+  catch (e) { adminMsg(e.message, true); }
+}
+async function adminDeleteUser(id){
+  const u = adminUser(id);
+  const ok = await askConfirm({ title: 'Delete this account?', message: u.email + ' and every record in it will be deleted for good. This cannot be undone.', confirmText: 'Delete account' });
+  if (!ok) return;
+  try { await adminApi('deleteUser', { userId: id }); toast('Account deleted', 'success'); loadAdminUsers(); }
+  catch (e) { adminMsg(e.message, true); }
+}
+function adminNotifyUser(id){
+  const box = el('admN-' + id); if (!box) return;
+  box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus();
+}
+async function adminSendUser(id){
+  const inp = el('admN-' + id).querySelector('input'), text = inp.value.trim();
+  if (!text) { inp.focus(); return; }
+  try {
+    const r = await adminApi('push', { userId: id, title: 'Paisafolio', body: text });
+    adminMsg(r.skipped || ('Sent to ' + r.sent + ' device' + (r.sent === 1 ? '' : 's') + '.'), !!r.skipped);
+    if (!r.skipped) { inp.value = ''; el('admN-' + id).hidden = true; }
+  } catch (e) { adminMsg(e.message, true); }
+}
+async function adminTestPush(){
+  try { const r = await adminApi('push', { userId: 'me', title: 'Test from Paisafolio', body: 'Notifications are working on this device.' }); adminMsg(r.skipped || ('Sent to ' + r.sent + ' of your devices.'), !!r.skipped); }
+  catch (e) { adminMsg(e.message, true); }
+}
+async function loadAdminNews(){
+  const box = el('admNewsList');
+  box.innerHTML = '<div class="adm-empty">Loading…</div>';
+  try {
+    const list = (await adminApi('announcements')).announcements || [];
+    box.innerHTML = list.length ? list.map(a => `<div class="adm-news${a.active ? '' : ' off'}"><b>${esc(a.title)}</b>${a.body ? '<p>' + esc(a.body) + '</p>' : ''}`
+      + `<div class="adm-user-meta">${esc(new Date(a.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · ${a.active ? 'showing' : 'hidden'}</div>`
+      + `<div class="adm-acts"><button onclick="adminSetNews(${Number(a.id)},${a.active ? 'false' : 'true'})">${a.active ? 'Hide' : 'Show again'}</button><button class="danger" onclick="adminRemoveNews(${Number(a.id)})">Delete</button></div></div>`).join('')
+      : '<div class="adm-empty">Nothing posted yet.</div>';
+  } catch (e) { box.innerHTML = ''; adminMsg(e.message, true); }
+}
+async function adminPost(){
+  const title = el('admNewsTitle').value.trim(), body = el('admNewsBody').value.trim(), btn = el('admNewsPost');
+  if (!title) { adminMsg('Add a title.', true); el('admNewsTitle').focus(); return; }
+  btn.disabled = true;
+  try {
+    const r = await adminApi('announce', { title, body, push: el('admNewsPush').checked });
+    el('admNewsTitle').value = ''; el('admNewsBody').value = '';
+    adminMsg('Posted.' + (r.push ? (r.push.skipped ? ' ' + r.push.skipped : ' Sent to ' + r.push.sent + ' device' + (r.push.sent === 1 ? '' : 's') + '.') : ''), !!(r.push && r.push.skipped));
+    _annLoadedFor = null; loadAnnouncement(); loadAdminNews();
+  } catch (e) { adminMsg(e.message, true); }
+  finally { btn.disabled = false; }
+}
+async function adminSetNews(id, active){
+  try { await adminApi('setAnnouncement', { id, active }); _annLoadedFor = null; loadAnnouncement(); loadAdminNews(); } catch (e) { adminMsg(e.message, true); }
+}
+async function adminRemoveNews(id){
+  if (!await askConfirm({ title: 'Delete announcement?', message: 'It disappears for everyone.', confirmText: 'Delete' })) return;
+  try { await adminApi('setAnnouncement', { id, remove: true }); _annLoadedFor = null; loadAnnouncement(); loadAdminNews(); } catch (e) { adminMsg(e.message, true); }
+}
+
+// ANNOUNCEMENTS: the newest live one shows on Home until dismissed (per device).
+const ANN_SEEN = 'pf_ann_seen';
+let _annLoadedFor = null, _annId = 0;
+async function loadAnnouncement(){
+  const b = el('annBanner');
+  if (!b) return;
+  const uid = supabaseUser && supabaseUser.id;
+  if (!uid || !sbClient) { _annLoadedFor = null; b.style.display = 'none'; return; }
+  if (_annLoadedFor === uid) return;
+  _annLoadedFor = uid;
+  try {
+    const { data } = await sbClient.from('announcements').select('id,title,body').order('created_at', { ascending: false }).limit(1);
+    const a = data && data[0];
+    let seen = 0; try { seen = Number(localStorage.getItem(ANN_SEEN)) || 0; } catch (e) {}
+    if (!a || a.id <= seen) { b.style.display = 'none'; return; }
+    _annId = a.id; el('annTitle').textContent = a.title; el('annBody').textContent = a.body || '';
+    el('annBody').style.display = a.body ? '' : 'none';
+    b.style.display = '';
+  } catch (e) { _annLoadedFor = null; }
+}
+function dismissAnnouncement(){
+  try { localStorage.setItem(ANN_SEEN, String(_annId)); } catch (e) {}
+  el('annBanner').style.display = 'none'; haptic('tap');
 }
 
 // SYNC CONFIRM MODAL

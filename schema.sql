@@ -1037,6 +1037,63 @@ end $$;
 
 
 -- ═══════════════════════════════════════════════════════════════════════
+-- 20. ADMIN, ANNOUNCEMENTS AND PUSH DEVICES
+-- Admins are profiles.role = 'admin' (section 16; only the service role can set it).
+-- Every admin action goes through /api/admin, which checks the caller's role with the
+-- service role. Clients can read active announcements and manage their own devices.
+-- ═══════════════════════════════════════════════════════════════════════
+
+create table if not exists public.announcements (
+  id          bigint generated always as identity primary key,
+  title       text not null check (char_length(title) between 1 and 80),
+  body        text not null default '' check (char_length(body) <= 500),
+  active      boolean not null default true,
+  created_by  uuid references auth.users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+alter table public.announcements enable row level security;
+drop policy if exists announcements_read on public.announcements;
+create policy announcements_read on public.announcements
+  for select to authenticated using (active);
+revoke all on public.announcements from anon, authenticated;
+grant select on public.announcements to authenticated;
+grant all on public.announcements to service_role;
+
+-- One row per device that allowed notifications. prefs: which kinds it wants.
+create table if not exists public.push_devices (
+  token       text primary key check (char_length(token) between 20 and 4096),
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  platform    text not null check (platform in ('web','android')),
+  prefs       jsonb not null default '{}'::jsonb,
+  tz_offset   int not null default 345 check (tz_offset between -720 and 840),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists push_devices_user on public.push_devices(user_id);
+alter table public.push_devices enable row level security;
+drop policy if exists push_devices_own on public.push_devices;
+create policy push_devices_own on public.push_devices
+  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+revoke all on public.push_devices from anon;
+grant select, insert, update, delete on public.push_devices to authenticated;
+grant all on public.push_devices to service_role;
+
+-- Per-user record counts and last activity, for the admin list. Service role only.
+create or replace function public.admin_user_counts()
+returns table(user_id uuid, assets int, tx int, spends int, debts int, devices int, last_write timestamptz)
+language sql stable security definer set search_path = public as $$
+  select u.id,
+    (select count(*)::int from assets a where a.user_id = u.id),
+    (select count(*)::int from transactions t where t.user_id = u.id),
+    (select count(*)::int from spends s where s.user_id = u.id),
+    (select count(*)::int from debts d where d.user_id = u.id),
+    (select count(*)::int from push_devices p where p.user_id = u.id),
+    (select max(x.updated_at) from settings x where x.user_id = u.id)
+  from auth.users u;
+$$;
+revoke all on function public.admin_user_counts() from public, anon, authenticated;
+grant execute on function public.admin_user_counts() to service_role;
+
+-- ═══════════════════════════════════════════════════════════════════════
 -- DONE (part two). Every table is RLS-locked to auth.uid(). Other users can only
 -- SELECT through an accepted friendship plus a share. The snapshot job uses the
 -- service role, reads no names or notes, and needs CRON_SECRET.

@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.9.0 (Dec 14 2026): admin
+- Admins (profiles.role = 'admin', settable only on the server) get Settings > Admin:
+  - Overview: users, active this week, new sign-ups, Google vs email, unconfirmed emails, devices with notifications, record totals.
+  - Users: search, see each account's activity and record counts, make or remove admins, send one person a notification, delete an account (and all its data).
+  - Announce: post a banner that shows at the top of Home for every signed-in user until they dismiss it, optionally also as a push notification; hide, show again or delete past ones; send yourself a test notification.
+- /api/admin checks the caller's session and role with the service role on every call; the app only hides the row.
+- Database (schema.sql section 20): announcements and push_devices tables, admin_user_counts() for the service role only.
+- Server push sender (api/_fcm.js, api/_push.js) for Firebase Cloud Messaging; it switches on once FIREBASE_SERVICE_ACCOUNT is set in Vercel.
+
 ## v6.8.0 (Dec 14 2026)
 - Google sign-in on the website now goes straight to Google and comes back to paisafolio.vercel.app, then trades Google's ID token for a session (with a nonce). Google's screen now names paisafolio.vercel.app instead of the Supabase address, and shows "Paisafolio" once Google verifies the app's branding. The Android app keeps its native account picker.
 - New Privacy Policy (privacy.html) and Terms of Service (terms.html) pages, needed for Google's brand verification. Linked under the sign-in sheet and at the bottom of Settings.
