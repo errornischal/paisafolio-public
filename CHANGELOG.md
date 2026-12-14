@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.6.0 and Android 2.1.0 (Dec 14 2026)
+- Launcher icon smaller: the logo inside the Android icon went from 90% to 74% of its canvas, the themed (monochrome) icon from 80% to 66%, and the installed web app now has its own padded maskable icon.
+- New splash on Android: a soft amber glow fades in behind the logo, the logo eases up into place, and the "Paisafolio" wordmark rises in under it. The glow breathes slowly while the page loads, then the logo lifts slightly and the whole screen fades into the app. It plays the same on every Android version and honours the system animation setting.
+- Google sign-in in the Android app now opens Android's own Google account list instead of the browser. The app gets a Google ID token and trades it for a Supabase session. If that fails for any reason, it falls back to the old browser sign-in. Needs a one-time setup in Google Cloud (see the owner notes below).
+
 ## v6.5.0 (Dec 14 2026)
 - Navigation put back the way it was, as the owner asked: header with AI, search, hide balance, theme and account buttons; 7 tabs in the phone bottom bar; the plain 7-item sidebar on desktop. The Menu drawer is gone.
 - Kept the later fixes: no cloud push per tab tap, Android bar colours follow the theme, charts redraw when balances are hidden.

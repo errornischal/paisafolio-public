@@ -827,6 +827,22 @@ document.addEventListener('visibilitychange', () => {
     .catch(() => {});
 });
 
+// Android app: the native account picker gives a Google ID token (WebViews can't run Google's page).
+// True when handled (signed in, or the user cancelled); false falls back to the browser flow.
+async function nativeGoogleSignIn() {
+  const nat = window.PaisafolioAndroid, cid = window.SB_GOOGLE_CLIENT;
+  if (!nat || typeof nat.googleSignIn !== 'function' || !cid) return false;
+  const r = await new Promise(res => { window.__pfGsi = (t, e) => res({ t, e }); nat.googleSignIn(cid); });
+  window.__pfGsi = null;
+  if (r.e === 'cancel') return true;
+  if (!r.t) return false;
+  try {
+    const { error } = await sbClient.auth.signInWithIdToken({ provider: 'google', token: r.t });
+    if (!error) return true;
+  } catch (e) {}
+  return false;
+}
+
 // Redirect OAuth; onAuthStateChange picks up the session on return.
 async function signInWithGoogle() {
   if (!sbClient) {
@@ -836,6 +852,7 @@ async function signInWithGoogle() {
   const btn = document.getElementById('authGoogleBtn');
   if (btn) { btn.disabled = true; }
   markInteractiveSignIn();
+  if (await nativeGoogleSignIn()) { if (btn) btn.disabled = false; return; }
   try {
     const { error } = await sbClient.auth.signInWithOAuth({
       provider: 'google',

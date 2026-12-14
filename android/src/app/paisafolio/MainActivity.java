@@ -1,5 +1,9 @@
 package app.paisafolio;
 
+import android.accounts.Account;
+import android.accounts.AccountManager;
+import android.accounts.OperationCanceledException;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
@@ -8,7 +12,6 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.biometrics.BiometricManager;
@@ -25,13 +28,13 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
+import android.view.animation.PathInterpolator;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -58,8 +61,8 @@ public class MainActivity extends Activity {
     static final String HOST = "paisafolio.vercel.app";
     // The JS bridge answers only while the main frame is the app itself.
     volatile boolean trusted = false;
-    static final int PICK_FILE = 1;
-    static final long MIN_SPLASH_MS = 760;
+    static final int PICK_FILE = 1, PICK_ACCOUNT = 2;
+    static final long MIN_SPLASH_MS = 1100;
 
     WebView web;
     FrameLayout root;
@@ -69,6 +72,8 @@ public class MainActivity extends Activity {
     CancellationSignal bioCancel;
     boolean ready, light;
     long started;
+    String gsiClient;
+    ValueAnimator glowPulse;
 
     // Exports build a blob link and click it; WebView can't download blobs, so hand them to Java.
     static final String DOWNLOAD_HOOK =
@@ -162,39 +167,59 @@ public class MainActivity extends Activity {
         else web.loadUrl(start != null && HOST.equals(start.getHost()) ? start.toString() : HOME);
     }
 
-    // Android 12+: the system splash plays the animated logo and holds until the page is ready.
-    // Older versions get the same animation in an overlay.
+    // The system splash (Android 12+) shows only the background; this overlay plays the animated logo
+    // and wordmark on every version, then fades away once the page is ready.
     void setupSplash() {
-        if (Build.VERSION.SDK_INT >= 31) {
-            final View content = findViewById(android.R.id.content);
-            content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-                @Override
-                public boolean onPreDraw() {
-                    if (!ready) return false;
-                    content.getViewTreeObserver().removeOnPreDrawListener(this);
-                    return true;
-                }
-            });
-            getSplashScreen().setOnExitAnimationListener(sv -> {
-                View icon = sv.getIconView();
-                if (icon != null) icon.animate().scaleX(1.15f).scaleY(1.15f).alpha(0f)
-                    .setDuration(220).setInterpolator(new AccelerateInterpolator()).start();
-                sv.animate().alpha(0f).setStartDelay(80).setDuration(240)
-                    .setInterpolator(new DecelerateInterpolator()).withEndAction(sv::remove).start();
-            });
-            return;
-        }
+        if (Build.VERSION.SDK_INT >= 31) getSplashScreen().setOnExitAnimationListener(sv -> sv.remove());
+        final PathInterpolator out = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
+        int bg = light ? 0xFFEEF1F6 : 0xFF0E0E0E;
         FrameLayout ov = new FrameLayout(this);
-        ov.setBackgroundColor(light ? 0xFFEEF1F6 : 0xFF0E0E0E);
+        ov.setBackgroundColor(bg);
         ov.setClickable(true);
+
+        View glow = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientRadius(dp(150));
+        g.setColors(new int[]{light ? 0x40F8A81B : 0x38F8A81B, 0x00F8A81B});
+        glow.setBackground(g);
+        ov.addView(glow, new FrameLayout.LayoutParams(dp(300), dp(300), Gravity.CENTER));
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
         ImageView iv = new ImageView(this);
-        Drawable d = getDrawable(R.drawable.splash_icon);
-        iv.setImageDrawable(d);
-        int px = dp(240);
-        ov.addView(iv, new FrameLayout.LayoutParams(px, px, Gravity.CENTER));
+        iv.setImageResource(R.drawable.logo);
+        col.addView(iv, new LinearLayout.LayoutParams(dp(92), dp(92)));
+        TextView word = new TextView(this);
+        word.setText("Paisafolio");
+        word.setTextSize(26);
+        word.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        word.setLetterSpacing(0.01f);
+        word.setTextColor(light ? 0xFF10131A : 0xFFF5F5F5);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2);
+        wl.topMargin = dp(18);
+        col.addView(word, wl);
+        ov.addView(col, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         root.addView(ov, new FrameLayout.LayoutParams(-1, -1));
         splash = ov;
-        if (d instanceof Animatable) ((Animatable) d).start();
+
+        glow.setAlpha(0f); glow.setScaleX(.5f); glow.setScaleY(.5f);
+        glow.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(out)
+            .withEndAction(() -> {
+                // Slow breathing while the page loads.
+                glowPulse = ValueAnimator.ofFloat(1f, .72f);
+                glowPulse.setDuration(1400);
+                glowPulse.setRepeatMode(ValueAnimator.REVERSE);
+                glowPulse.setRepeatCount(ValueAnimator.INFINITE);
+                glowPulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                glowPulse.addUpdateListener(v -> glow.setAlpha((float) v.getAnimatedValue()));
+                glowPulse.start();
+            }).start();
+        iv.setAlpha(0f); iv.setScaleX(.86f); iv.setScaleY(.86f); iv.setTranslationY(dp(10));
+        iv.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setStartDelay(60).setDuration(700).setInterpolator(out).start();
+        word.setAlpha(0f); word.setTranslationY(dp(14));
+        word.animate().alpha(1f).translationY(0).setStartDelay(260).setDuration(640).setInterpolator(out).start();
     }
 
     void markReady() {
@@ -202,11 +227,15 @@ public class MainActivity extends Activity {
         long wait = started + MIN_SPLASH_MS - SystemClock.uptimeMillis();
         if (wait > 0) { root.postDelayed(this::markReady, wait); return; }
         ready = true;
-        findViewById(android.R.id.content).invalidate();
         if (splash != null) {
             final View s = splash;
             splash = null;
-            s.animate().alpha(0f).setDuration(260).withEndAction(() -> root.removeView(s)).start();
+            if (glowPulse != null) glowPulse.cancel();
+            View col = ((FrameLayout) s).getChildAt(1);
+            col.animate().scaleX(1.06f).scaleY(1.06f).alpha(0f).setDuration(320)
+                .setInterpolator(new AccelerateInterpolator(1.5f)).start();
+            s.animate().alpha(0f).setStartDelay(120).setDuration(380)
+                .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> root.removeView(s)).start();
         }
     }
 
@@ -388,6 +417,21 @@ public class MainActivity extends Activity {
             pending = null;
             return;
         }
+        if (req == PICK_ACCOUNT) {
+            String name = res == RESULT_OK && data != null ? data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) : null;
+            if (name == null || gsiClient == null) { gsiDone(null, "cancel"); return; }
+            final AccountManager am = AccountManager.get(this);
+            am.getAuthToken(new Account(name, "com.google"), "audience:server:client_id:" + gsiClient, null, this, f -> {
+                try {
+                    String tok = f.getResult().getString(AccountManager.KEY_AUTHTOKEN);
+                    // ID tokens are cached; drop this one so the next sign-in gets a fresh token.
+                    if (tok != null) am.invalidateAuthToken("com.google", tok);
+                    gsiDone(tok, tok == null ? "error" : null);
+                } catch (OperationCanceledException e) { gsiDone(null, "cancel"); }
+                catch (Exception e) { gsiDone(null, "error"); }
+            }, null);
+            return;
+        }
         super.onActivityResult(req, res, data);
     }
 
@@ -419,7 +463,25 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.pfNative&&pfNative('resume')", null);
     }
 
+    void gsiDone(String tok, String err) {
+        runOnUiThread(() -> web.evaluateJavascript("window.__pfGsi&&window.__pfGsi(" +
+            (tok == null ? "null" : JSONObject.quote(tok)) + "," + (err == null ? "null" : JSONObject.quote(err)) + ")", null));
+    }
+
     class Bridge {
+        // Native Google account picker; the web side trades the ID token for a Supabase session.
+        @JavascriptInterface
+        public void googleSignIn(String clientId) {
+            if (!trusted || clientId == null || !clientId.endsWith(".apps.googleusercontent.com")) return;
+            runOnUiThread(() -> {
+                gsiClient = clientId;
+                try {
+                    startActivityForResult(AccountManager.newChooseAccountIntent(null, null,
+                        new String[]{"com.google"}, null, null, null, null), PICK_ACCOUNT);
+                } catch (Exception e) { gsiDone(null, "error"); }
+            });
+        }
+
         @JavascriptInterface
         public void ready() { if (!trusted) return; runOnUiThread(MainActivity.this::markReady); }
 
