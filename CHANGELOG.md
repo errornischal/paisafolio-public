@@ -1,0 +1,51 @@
+# Changelog
+
+What changed and why, newest first, for the owner to review.
+
+## v6.0.0 (Dec 14, 2026)
+- Light theme: orange text (amounts owed to you, "See all", "Categories",
+  goal %, active tab) is a deeper amber, #A86200, so it reads at 4.8:1 on
+  white instead of 2.9:1. Buttons keep the bright orange.
+
+## v5.99.0 (Dec 14)
+- Recurring plans on the 29th to 31st keep their day. Before, a plan on the
+  31st went Jan 31, Feb 28, then stuck on the 28th. Now: Feb 28, Mar 31, Apr 30.
+
+## v5.98.0 (Dec 13)
+- Importing a backup keeps a setting only if it has the right type. Strings
+  are capped at 64 characters, and currencies must look like a code. A
+  tampered backup can no longer store junk settings.
+
+## v5.93.0 to v5.97.0 (Dec 13)
+- Amounts under one paisa (e.g. 0.001) are refused everywhere money is
+  entered: expenses, debts (add, payment, lend more, edit), recurring plans,
+  liquidity balances, buy/sell totals, dividends, and deposits. They used to
+  save, show "Rs.0" and still nudge balances.
+- Recurring plans refuse negative amounts.
+- Goals need a target; one without showed "Rs.0 left, 0.0%".
+
+## v5.92.0 (Dec 13)
+- Light theme green and red text darkened slightly for 4.5:1 contrast.
+
+## v5.91.0 (Dec 13)
+- Line charts use monotone curves, so a trend can no longer dip below the
+  real data just before a rise.
+
+## v5.90.0 (Dec 13)
+- Assets: group headers hide "+Rs.0 (+0.0%)" when there is no gain.
+
+## v5.89.0 (Dec 13)
+- Spending: title "Spending" (was "Spendings"); rows without a note no longer
+  repeat the category; whole small amounts drop ".00" (Rs.450, not Rs.450.00).
+
+## Checked, no change needed
+- Dark theme contrast; offline start; reduced motion; keyboard focus in sheets.
+- Long names and huge amounts at 360px; layouts at 360, 768, 1024 and 1440px.
+- Midnight and New Year dates in Nepal time.
+- Interest maths (simple, compound, flat, part-paid, from due date).
+- Average cost and realized P&L.
+- Server security: price APIs, cron secret, admin role guard, AI limits.
+
+## Open question for the owner
+- Debt repayments reduce principal before interest. Many lenders take
+  interest first. Left as is; say if you want interest first.

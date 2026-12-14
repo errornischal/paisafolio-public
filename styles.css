@@ -39,8 +39,8 @@
 [data-theme=light]{
   --bg:#eef1f6;--bg2:#ffffff;--bg3:#f1f3f7;
   --card:#ffffff;--card2:#f6f8fb;--border:#e2e6ee;--border2:#d3d9e4;
-  /* Light theme keeps the original orange; accent buttons use a near-black label for contrast. */
-  --accent:#d9820a;--accent2:#b96d00;--accent-ink:#231400;--accent-glow:rgba(217,130,10,.14);
+  /* Orange text is a deeper amber for 4.5:1 on white; buttons keep the bright --accent-fill. */
+  --accent:#a86200;--accent2:#b96d00;--accent-ink:#231400;--accent-glow:rgba(168,98,0,.12);
   /* Text-safe on white and --bg (>=4.5:1). */
   --green:#067a56;--green-bg:rgba(6,122,86,.1);
   --red:#c92a45;--red-bg:rgba(201,42,69,.1);
