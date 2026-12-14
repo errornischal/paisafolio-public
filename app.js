@@ -3388,8 +3388,9 @@ function rangeCutDate(range){
     case '1d':  cut.setDate(now.getDate() - 1); break;
     case '7d':  cut.setDate(now.getDate() - 7); break;
     case '30d': cut.setDate(now.getDate() - 30); break;
-    case '3m':  cut.setMonth(now.getMonth() - 3); break;
-    case '6m':  cut.setMonth(now.getMonth() - 6); break;
+    case '3m': case '6m': {  // clamp the day: May 31 minus 3 months is Feb 28, not Mar 3
+      const day = now.getDate(); cut.setDate(1); cut.setMonth(now.getMonth() - (range === '3m' ? 3 : 6));
+      cut.setDate(Math.min(day, new Date(cut.getFullYear(), cut.getMonth() + 1, 0).getDate())); break; }
     case 'ytd': cut.setMonth(0); cut.setDate(1); break;
     case '1y':  cut.setFullYear(now.getFullYear() - 1); break;
     case '5y':  cut.setFullYear(now.getFullYear() - 5); break;

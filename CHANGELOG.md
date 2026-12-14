@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.3.5 (Dec 14, 2026)
+- The 3M and 6M chart ranges are exact at month-end. On May 31, 3M started
+  on Mar 3; it now starts on Feb 28.
+- Checked, no change needed:
+  - Display currency round trip: a $10 spend is stored as Rs.1,410 and
+    shows as $10 again, including in the edit form.
+  - Goals and Ask Folio entries convert the same way.
+  - Budget pace and forecast maths.
+
 ## v6.3.4 (Dec 14, 2026)
 - Extra guard on recurring items: before recording one, the app checks
   whether an entry for that item on that day already exists (for example,
