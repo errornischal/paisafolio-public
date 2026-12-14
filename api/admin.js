@@ -36,7 +36,7 @@ async function overview() {
     google: users.filter((u) => (u.app_metadata && (u.app_metadata.providers || []).includes('google'))).length,
     unconfirmed: users.filter((u) => !u.email_confirmed_at).length,
     devices: sum('devices'), assets: sum('assets'), tx: sum('tx'), spends: sum('spends'), debts: sum('debts'),
-    announcements: (ann || []).length, push: fcm.configured(),
+    announcements: (ann || []).length, push: fcm.configured() || require('./_webpush.js').configured(),
   };
 }
 

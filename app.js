@@ -1406,6 +1406,8 @@ async function signOut() {
     reduceMotion: state.settings.reduceMotion,
   };
 
+  // This device stops getting that account's notifications.
+  await forgetPushDevice();
   // Perform the actual Supabase sign-out
   await sbClient.auth.signOut();
   supabaseUser = null;
@@ -1473,6 +1475,7 @@ function updateAuthUI() {
   syncVerifyUI();
   refreshAdminRole();
   loadAnnouncement();
+  refreshPushDevice();
 }
 
 // ADMIN
@@ -1609,6 +1612,132 @@ async function adminSetNews(id, active){
 async function adminRemoveNews(id){
   if (!await askConfirm({ title: 'Delete announcement?', message: 'It disappears for everyone.', confirmText: 'Delete' })) return;
   try { await adminApi('setAnnouncement', { id, remove: true }); _annLoadedFor = null; loadAnnouncement(); loadAdminNews(); } catch (e) { adminMsg(e.message, true); }
+}
+
+// NOTIFICATIONS (web push). Each device keeps its own subscription and choices in
+// push_devices; the server sends with /api/notify (scheduled) and /api/admin.
+const PUSH_TOKEN = 'pf_push_token';
+const PUSH_KINDS = [
+  ['bills', 'Bills and recurring', 'The day before and on the due day'],
+  ['debts', 'Debts', 'Due dates and overdue reminders'],
+  ['daily', 'Daily summary', 'Each evening: net worth and today’s spending'],
+  ['weekly', 'Weekly summary', 'Sunday evening: your week in money'],
+  ['monthly', 'Monthly report', 'On the 1st: last month at a glance'],
+  ['goals', 'Goals', 'When you pass 25%, 50%, 75% and 100%'],
+  ['market', 'Big moves', 'When your net worth moves 5% or more in a day'],
+  ['news', 'Announcements', 'News and messages from Paisafolio'],
+];
+let _pushPrefs = {}, _pushFor = null;
+function pushToken(){ try { return localStorage.getItem(PUSH_TOKEN) || ''; } catch (e) { return ''; } }
+function pushSupported(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function notifMsg(t, err){ const m = el('notifMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); }
+function b64uBytes(s){ const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function openNotif(){
+  if (!supabaseUser) { openAuthModal(); return; }
+  openModal('notifModal'); notifMsg('');
+  const on = !!pushToken() && pushSupported() && Notification.permission === 'granted';
+  el('notifOn').hidden = on; el('notifKinds').hidden = !on;
+  if (!pushSupported()) {
+    el('notifOn').hidden = true;
+    notifMsg(window.PaisafolioAndroid ? 'Notifications in the Android app arrive with the next app update.'
+      : /iphone|ipad/i.test(navigator.userAgent) ? 'On iPhone, first add Paisafolio to your Home Screen (Share, then Add to Home Screen), then open it from there.'
+      : 'This browser cannot show notifications.', true);
+    return;
+  }
+  if (Notification.permission === 'denied') notifMsg('Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.', true);
+  if (on) {
+    try {
+      const { data } = await sbClient.from('push_devices').select('prefs').eq('token', pushToken()).maybeSingle();
+      _pushPrefs = (data && data.prefs) || {};
+      if (!data) { el('notifOn').hidden = false; el('notifKinds').hidden = true; return; }
+    } catch (e) {}
+    renderNotifKinds();
+  }
+}
+function renderNotifKinds(){
+  el('notifKindList').innerHTML = PUSH_KINDS.map(([k, n, sub]) => {
+    const on = _pushPrefs[k] !== false;
+    return `<div class="s-item s-item-static"><span class="s-item-info"><span class="s-item-name">${esc(n)}</span><span class="s-item-sub">${esc(sub)}</span></span>`
+      + `<span class="toggle${on ? ' on' : ''}" role="switch" tabindex="0" aria-checked="${on}" aria-label="${esc(n)}" onclick="togglePushKind('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePushKind('${k}')}"><span class="toggle-knob"></span></span></div>`;
+  }).join('');
+}
+async function togglePushKind(k){
+  _pushPrefs = { ..._pushPrefs, [k]: _pushPrefs[k] === false };
+  renderNotifKinds(); haptic('tap');
+  try { await sbClient.from('push_devices').update({ prefs: _pushPrefs, updated_at: new Date().toISOString() }).eq('token', pushToken()); }
+  catch (e) { notifMsg('Could not save. Check your connection.', true); }
+}
+// Subscribes this browser with the server's current key and stores the device.
+async function subscribePush(){
+  const reg = await navigator.serviceWorker.ready;
+  const key = (await (await fetch('/api/push')).json()).web;
+  if (!key) throw new Error('Notifications are not set up on the server yet.');
+  let sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    const cur = sub.options && sub.options.applicationServerKey;
+    const same = cur && btoa(String.fromCharCode(...new Uint8Array(cur))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === key;
+    if (!same) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) });
+  const token = JSON.stringify(sub);
+  const old = pushToken();
+  if (old && old !== token) await sbClient.from('push_devices').delete().eq('token', old).then(() => {}, () => {});
+  const row = { token, user_id: supabaseUser.id, platform: 'web', tz_offset: -new Date().getTimezoneOffset(), updated_at: new Date().toISOString() };
+  const { data: had } = await sbClient.from('push_devices').select('prefs').eq('token', token).maybeSingle();
+  _pushPrefs = (had && had.prefs) || _pushPrefs || {};
+  const { error } = await sbClient.from('push_devices').upsert({ ...row, prefs: _pushPrefs });
+  if (error) throw new Error('Could not save this device.');
+  try { localStorage.setItem(PUSH_TOKEN, token); } catch (e) {}
+}
+async function enablePush(){
+  const btn = el('notifOn'); btn.disabled = true; notifMsg('');
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { notifMsg(perm === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.' : 'Notifications were not allowed.', true); return; }
+    await subscribePush();
+    el('notifOn').hidden = true; el('notifKinds').hidden = false; renderNotifKinds(); syncNotifSub();
+    toast('Notifications are on', 'success');
+  } catch (e) { notifMsg(/permission|denied|registration/i.test(e.message || '') ? 'This browser refused push. Try Chrome, Edge or Firefox, or install Paisafolio to your home screen.' : (e.message || 'Could not turn on notifications.'), true); }
+  finally { btn.disabled = false; }
+}
+async function disablePush(){
+  const token = pushToken();
+  try {
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+  } catch (e) {}
+  if (token && sbClient) await sbClient.from('push_devices').delete().eq('token', token).then(() => {}, () => {});
+  try { localStorage.removeItem(PUSH_TOKEN); } catch (e) {}
+  el('notifOn').hidden = false; el('notifKinds').hidden = true; notifMsg('Turned off on this device.'); syncNotifSub();
+}
+async function testPush(){
+  try {
+    const { data } = await sbClient.auth.getSession();
+    const r = await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: '{"action":"test"}' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Could not send.');
+    notifMsg(j.skipped || (j.sent ? 'Sent. It should arrive in a few seconds.' : 'No device received it. Turn notifications off and on again.'), !j.sent);
+  } catch (e) { notifMsg(e.message, true); }
+}
+function syncNotifSub(){
+  const s = el('notifSub'); if (!s) return;
+  s.textContent = (pushToken() && pushSupported() && Notification.permission === 'granted') ? 'On for this device' : 'Reminders, summaries and alerts';
+}
+// After sign-in: keep this device's row fresh (time zone, key changes), once per user.
+async function refreshPushDevice(){
+  syncNotifSub();
+  const uid = supabaseUser && supabaseUser.id;
+  if (!uid || _pushFor === uid || !pushToken() || !pushSupported() || Notification.permission !== 'granted') return;
+  _pushFor = uid;
+  try { await subscribePush(); } catch (e) { _pushFor = null; }
+}
+async function forgetPushDevice(){
+  const token = pushToken();
+  if (!token || !sbClient) return;
+  await sbClient.from('push_devices').delete().eq('token', token).then(() => {}, () => {});
+  try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+  try { localStorage.removeItem(PUSH_TOKEN); } catch (e) {}
+  _pushFor = null;
 }
 
 // ANNOUNCEMENTS: the newest live one shows on Home until dismissed (per device).

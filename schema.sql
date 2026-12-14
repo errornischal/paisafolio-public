@@ -1093,6 +1093,19 @@ $$;
 revoke all on function public.admin_user_counts() from public, anon, authenticated;
 grant execute on function public.admin_user_counts() to service_role;
 
+-- What /api/notify already sent (or, for goals, the last milestone seen), so nothing
+-- repeats. Server only.
+create table if not exists public.notify_log (
+  user_id  uuid not null references auth.users(id) on delete cascade,
+  key      text not null,
+  val      int not null default 0,
+  at       timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table public.notify_log enable row level security;
+revoke all on public.notify_log from anon, authenticated;
+grant all on public.notify_log to service_role;
+
 -- ═══════════════════════════════════════════════════════════════════════
 -- DONE (part two). Every table is RLS-locked to auth.uid(). Other users can only
 -- SELECT through an accepted friendship plus a share. The snapshot job uses the

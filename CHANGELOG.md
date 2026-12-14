@@ -2,6 +2,12 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.10.0 (Dec 14 2026): notifications
+- Settings > Notifications turns on push for this browser (Chrome, Edge, Firefox, Android Chrome, installed iPhone app). Each device picks its own kinds: bills, debts, daily summary, weekly summary, monthly report, goal milestones, big market moves, news.
+- Web Push is sent by the server itself (api/_webpush.js, RFC 8291 encryption with a VAPID key derived from CRON_SECRET), so no Firebase setup is needed for the website.
+- /api/notify runs hourly (pg_cron, 15 past) and uses each device's time zone: bills and debts due today or tomorrow, overdue debts on Mondays, monthly report on the 1st, goals at 25/50/75/100%, assets moving 5%+ in a day (9am to 9pm); daily and Sunday weekly summaries (8pm to 11pm). notify_log stops repeats.
+- The service worker shows pushes and opens the app on tap. Signing out removes this device's subscription.
+
 ## v6.9.0 (Dec 14 2026): admin
 - Admins (profiles.role = 'admin', settable only on the server) get Settings > Admin:
   - Overview: users, active this week, new sign-ups, Google vs email, unconfirmed emails, devices with notifications, record totals.

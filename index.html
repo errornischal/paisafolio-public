@@ -640,6 +640,11 @@
             <span class="s-item-info"><span class="s-item-name">Verify your email</span><span class="s-item-sub" id="verifySettingsSub">Not verified yet. Tap to send the link again.</span></span>
             <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>
           </button>
+          <button class="s-item" onclick="openNotif()">
+            <span class="s-item-ico" style="color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+            <span class="s-item-info"><span class="s-item-name">Notifications</span><span class="s-item-sub" id="notifSub">Reminders, summaries and alerts</span></span>
+            <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </button>
           <button class="s-item" id="adminRow" style="display:none" onclick="openAdmin()">
             <span class="s-item-ico" style="color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
             <span class="s-item-info"><span class="s-item-name">Admin</span><span class="s-item-sub">Users, announcements and notifications</span></span>
@@ -877,6 +882,23 @@
       <div class="budget-vs-income" id="budgetVsIncome"></div>
       <div class="budget-legend" id="budgetLegend"></div>
       <button class="submit-btn" onclick="saveBudget()">Save budget</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="notifModal" role="dialog" aria-modal="true" aria-label="Notifications" aria-hidden="true" onclick="if(event.target===this&&!justOpened(this))closeModal('notifModal')">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><div class="modal-title">Notifications</div><button class="modal-close" onclick="closeModal('notifModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body">
+      <div class="bk-note" id="notifNote">Paisafolio can remind you about bills and debts, sum up your money each day, week and month, and tell you about big moves. Each device chooses for itself.</div>
+      <button class="submit-btn" id="notifOn" onclick="enablePush()">Turn on notifications on this device</button>
+      <div class="adm-msg" id="notifMsg" role="status"></div>
+      <div id="notifKinds" hidden>
+        <div class="form-lbl" style="margin-top:4px">SEND ME</div>
+        <div id="notifKindList"></div>
+        <button class="adm-link" onclick="testPush()">Send a test notification</button>
+        <button class="aik-remove" onclick="disablePush()">Turn off on this device</button>
+      </div>
     </div>
   </div>
 </div>

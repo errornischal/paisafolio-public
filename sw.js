@@ -1,6 +1,6 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v6.9.0';
+const VERSION = 'paisafolio-v6.10.0';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
@@ -175,4 +175,21 @@ self.addEventListener('fetch', (e) => {
       return cached || network;
     })
   );
+});
+// Push: show what the server sent; tapping opens (or focuses) the app at its URL.
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'Paisafolio', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(m.title || 'Paisafolio', {
+    body: m.body || '', icon: './icon-192.png', badge: './icon-192.png',
+    tag: m.tag || undefined, data: { url: m.url || './' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) { c.navigate && url !== c.url && c.navigate(url); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
 });
