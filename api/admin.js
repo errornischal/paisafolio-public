@@ -1,7 +1,6 @@
 // Admin actions. Every call proves the caller is signed in and has profiles.role = 'admin'.
 const { configured, sbJson, sb, caller, foreignOrigin } = require('./_sb.js');
 const { pushTo } = require('./_push.js');
-const fcm = require('./_fcm.js');
 const { limited } = require('./_limit.js');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -36,7 +35,7 @@ async function overview() {
     google: users.filter((u) => (u.app_metadata && (u.app_metadata.providers || []).includes('google'))).length,
     unconfirmed: users.filter((u) => !u.email_confirmed_at).length,
     devices: sum('devices'), assets: sum('assets'), tx: sum('tx'), spends: sum('spends'), debts: sum('debts'),
-    announcements: (ann || []).length, push: fcm.configured() || require('./_webpush.js').configured(),
+    announcements: (ann || []).length, push: require('./_webpush.js').configured(),
   };
 }
 

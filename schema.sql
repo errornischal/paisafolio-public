@@ -1077,6 +1077,22 @@ revoke all on public.push_devices from anon;
 grant select, insert, update, delete on public.push_devices to authenticated;
 grant all on public.push_devices to service_role;
 
+-- Messages waiting for the Android app, which collects them in the background
+-- (api/push.js GET with X-Device). Server only; rows older than 3 days are pruned.
+create table if not exists public.push_inbox (
+  id      bigserial primary key,
+  token   text not null references public.push_devices(token) on delete cascade,
+  title   text not null,
+  body    text not null default '',
+  url     text not null default '/',
+  tag     text not null default '',
+  at      timestamptz not null default now()
+);
+create index if not exists push_inbox_token on public.push_inbox(token, id);
+alter table public.push_inbox enable row level security;
+revoke all on public.push_inbox from anon, authenticated;
+grant all on public.push_inbox to service_role;
+
 -- Per-user record counts and last activity, for the admin list. Service role only.
 create or replace function public.admin_user_counts()
 returns table(user_id uuid, assets int, tx int, spends int, debts int, devices int, last_write timestamptz)

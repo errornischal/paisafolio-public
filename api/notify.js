@@ -163,6 +163,7 @@ module.exports = async function handler(req, res) {
     }
     // Keep the log small.
     await sb('/rest/v1/notify_log?at=lt.' + new Date(Date.now() - 120 * 86400000).toISOString() + '&key=not.like.goal:*', { method: 'DELETE' }).catch(() => {});
+    await sb('/rest/v1/push_inbox?at=lt.' + new Date(Date.now() - 3 * 86400000).toISOString(), { method: 'DELETE' }).catch(() => {});
     return res.status(200).json({ ok: true, ...stats, ms: Date.now() - started });
   } catch (e) {
     console.error('[notify]', String(e.message || e).slice(0, 200));
