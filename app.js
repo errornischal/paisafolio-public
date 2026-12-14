@@ -1707,12 +1707,14 @@ async function enablePush(){
     if (perm !== 'granted') { notifMsg(perm === 'denied' ? 'Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.' : 'Notifications were not allowed.', true); return; }
     await subscribePush();
     }
+    try { localStorage.removeItem('pf_notif_off'); } catch (e) {}
     el('notifOn').hidden = true; el('notifKinds').hidden = false; renderNotifKinds(); syncNotifSub();
     toast('Notifications are on', 'success');
   } catch (e) { notifMsg(/permission|denied|registration/i.test(e.message || '') ? 'This browser refused push. Try Chrome, Edge or Firefox, or install Paisafolio to your home screen.' : (e.message || 'Could not turn on notifications.'), true); }
   finally { btn.disabled = false; }
 }
 async function disablePush(){
+  try { localStorage.setItem('pf_notif_off', '1'); } catch (e) {}
   await forgetPushDevice();
   el('notifOn').hidden = false; el('notifKinds').hidden = true; notifMsg('Turned off on this device.'); syncNotifSub();
 }
@@ -1734,19 +1736,30 @@ function syncNotifSub(){
 async function refreshPushDevice(){
   syncNotifSub();
   const uid = supabaseUser && supabaseUser.id;
-  if (uid && nativePush() && !pushToken()) return firstAskNative();
+  if (uid && nativePush() && !pushToken()) return autoNativePush();
   if (!uid || _pushFor === uid || !pushReady()) return;
   _pushFor = uid;
   try { await subscribePush(); } catch (e) { _pushFor = null; }
 }
-// In the Android app, ask once after the first sign-in instead of waiting for Settings.
-async function firstAskNative(){
-  try { if (localStorage.getItem('pf_notif_asked')) return; localStorage.setItem('pf_notif_asked', '1'); } catch (e) { return; }
+// In the Android app, notifications turn on by themselves once Android allows them and
+// someone is signed in, unless they were turned off in Settings. The app asks for the
+// permission on first start (2.4.1+); older apps ask once here.
+let _autoPush = false;
+async function autoNativePush(){
+  if (_autoPush || !supabaseUser || !nativePush() || pushToken()) return;
+  try { if (localStorage.getItem('pf_notif_off')) return; } catch (e) { return; }
+  _autoPush = true;
   try {
-    if (!(await askNativeNotif())) return;
+    let ok;
+    if (typeof PaisafolioAndroid.notifAllowed === 'function') ok = PaisafolioAndroid.notifAllowed();
+    else {
+      try { if (localStorage.getItem('pf_notif_asked')) return; localStorage.setItem('pf_notif_asked', '1'); } catch (e) { return; }
+      ok = await askNativeNotif();
+    }
+    if (!ok) return;
     await subscribePush(); PaisafolioAndroid.setPush(true); syncNotifSub();
     toast('Notifications are on. Change them in Settings.', 'success');
-  } catch (e) {}
+  } catch (e) {} finally { _autoPush = false; }
 }
 async function forgetPushDevice(){
   const token = pushToken();
@@ -6765,7 +6778,7 @@ function lockOnReturn(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!bioQuiet())_hiddenAt=Date.now();return;}lockOnReturn();});
 // The Android app reports pause/resume directly; WebView visibility events can lag.
-window.pfNative=t=>{if(t==='pause'){if(!bioQuiet())_hiddenAt=Date.now();}else if(t==='resume')lockOnReturn();};
+window.pfNative=t=>{if(t==='pause'){if(!bioQuiet())_hiddenAt=Date.now();}else if(t==='resume')lockOnReturn();else if(t==='notif')autoNativePush();};
 function syncNativeBars(){
   if(!NATIVE)return;
   requestAnimationFrame(()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();

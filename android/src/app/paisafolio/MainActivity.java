@@ -249,6 +249,16 @@ public class MainActivity extends Activity {
             s.animate().alpha(0f).setStartDelay(120).setDuration(380)
                 .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> root.removeView(s)).start();
         }
+        root.postDelayed(this::maybeAskNotif, 900);
+    }
+
+    // First start: ask for notification permission once (Android 13+), after the splash
+    // and any fingerprint lock. The page turns notifications on when the answer comes back.
+    void maybeAskNotif() {
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("askedNotif", false) || InboxJob.allowed(this)) return;
+        if (bioCancel != null || isFinishing()) { root.postDelayed(this::maybeAskNotif, 1500); return; }
+        prefs.edit().putBoolean("askedNotif", true).apply();
+        requestPermissions(new String[]{ android.Manifest.permission.POST_NOTIFICATIONS }, ASK_NOTIF);
     }
 
     // Shown when the first load fails (offline before the app was ever cached).
@@ -478,7 +488,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
-        if (req == ASK_NOTIF) notifAnswer();
+        if (req == ASK_NOTIF) { notifAnswer(); web.evaluateJavascript("window.pfNative&&pfNative('notif')", null); }
     }
 
     void notifAnswer() {
@@ -534,6 +544,9 @@ public class MainActivity extends Activity {
         // Notifications: the page registers pushToken() with the server, then turns them on.
         @JavascriptInterface
         public String pushToken() { if (!trusted) return ""; return InboxJob.token(MainActivity.this); }
+
+        @JavascriptInterface
+        public boolean notifAllowed() { if (!trusted) return false; return InboxJob.allowed(MainActivity.this); }
 
         @JavascriptInterface
         public boolean pushOn() { if (!trusted) return false; return InboxJob.on(MainActivity.this) && InboxJob.allowed(MainActivity.this); }

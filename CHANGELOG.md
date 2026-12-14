@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.13.1 (Dec 14 2026): APK 2.4.1, the app asks for notifications on first start
+- 2.4.0 only asked after a fresh sign-in, so updating while signed in never asked. Now the app asks once on its first start (after the splash and any fingerprint lock).
+- When Android allows notifications and someone is signed in, they turn on by themselves (no trip to Settings). Turning them off in Settings is remembered, so they don't come back on by themselves.
+
 ## v6.13.0 (Dec 14 2026): APK 2.4.0, instant notifications
 - The app now has its Firebase settings (from the owner's google-services.json, kept in android/firebase.properties, not committed) and the server has FIREBASE_SERVICE_ACCOUNT, so Android notifications arrive the moment they are sent.
 - GET /api/push also says whether Android push is set up (android: true/false).
