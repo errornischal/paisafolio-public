@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.7.1 (Dec 14 2026): new accounts
+- The app now uses the new Supabase project (Mumbai) and the new Google sign-in client, both under paisafolio@gmail.com. Unique's and Tika's data was copied over with the same user IDs; everyone else was removed.
+- supabase.js no longer carries a built-in copy of the old project's address and key; it reads only sb-config.js.
+- Server functions run in Mumbai (vercel.json regions: bom1), next to the database.
+
 ## Schema (Dec 14 2026)
 - schema.sql now grants table access explicitly (section 19), so it works on a new Supabase project created with "Grant API access to new tables automatically" turned off. Signed-in users get row access (still limited to their own rows); anon gets none; the service role gets everything.
 

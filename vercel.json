@@ -3,6 +3,7 @@
   "outputDirectory": ".",
   "installCommand": null,
   "framework": null,
+  "regions": ["bom1"],
   "headers": [
     {
       "source": "/(.*)",
