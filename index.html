@@ -65,71 +65,6 @@
 <link rel="preload" href="fonts/poppins-700-latin-ext.woff2" as="font" type="font/woff2" crossorigin/>
 <!-- Chart.js and supabase-js are vendored: CDNs are blocked on some networks. -->
 <script defer src="vendor/chart.umd.js" onerror="console.warn('chart.umd.js failed to load, charts will be unavailable')"></script>
-<script src="sb-config.js"></script>
-<script src="vendor/supabase-js.umd.js" onerror="console.warn('supabase-js.umd.js failed to load, cloud sync will be unavailable')"></script>
-<script src="supabase.js" onerror="console.warn('supabase.js failed to load, running fully offline/local-only')"></script>
-<script>
-// Offline stand-ins for when supabase.js does not load, so the app runs local-only.
-// Assigned on window (and `var` for sbClient) so a stale duplicate can never throw
-// "already been declared".
-var sbClient = null;
-if (typeof window.STORE_KEY === 'undefined') window.STORE_KEY = 'paisafolio_local';
-if (typeof window.cloudKey === 'undefined') window.cloudKey = function (uid) { return 'paisafolio_cloud_' + uid; };
-if (typeof window.supabaseUser === 'undefined') window.supabaseUser = null;
-if (typeof window.syncStatus === 'undefined') window.syncStatus = 'offline';
-if (typeof window.lastSyncTime === 'undefined') window.lastSyncTime = null;
-if (typeof window.initSupabase !== 'function') {
-  window.initSupabase = function () { console.warn('[offline mode] initSupabase: supabase.js not loaded'); };
-}
-if (typeof window.schedulePush !== 'function') {
-  window.schedulePush = function () {};
-}
-if (typeof window.manualSync !== 'function') {
-  window.manualSync = function () { if (typeof toast === 'function') toast('Cloud sync unavailable in this preview', 'error'); };
-}
-if (typeof window.signInWithGoogle !== 'function') {
-  window.signInWithGoogle = function () { if (typeof toast === 'function') toast('Cloud sign-in unavailable in this preview', 'error'); };
-}
-if (typeof window.pullFromCloud !== 'function') {
-  window.pullFromCloud = async function () {};
-}
-if (typeof window.pushToCloud !== 'function') {
-  window.pushToCloud = async function () {};
-}
-if (typeof window.loadCloudCache !== 'function') {
-  window.loadCloudCache = function () {};
-}
-if (typeof window.updateSyncDot !== 'function') {
-  window.updateSyncDot = function () {
-    var dot = document.getElementById('syncDot');
-    if (dot) dot.style.display = 'none';
-  };
-}
-if (typeof window.updateSyncLabels !== 'function') {
-  window.updateSyncLabels = function () {};
-}
-if (typeof window.importLocalToCloud !== 'function') {
-  window.importLocalToCloud = function () {};
-}
-if (typeof window.discardLocalStartFresh !== 'function') {
-  window.discardLocalStartFresh = function () {};
-}
-if (typeof window.showImportLocalPrompt !== 'function') {
-  window.showImportLocalPrompt = function () {};
-}
-if (typeof window.openSyncConfirm !== 'function') {
-  window.openSyncConfirm = function (kind, resolve) { if (resolve) resolve('cancel'); };
-}
-if (typeof window.renderSyncCenter !== 'function') {
-  window.renderSyncCenter = function () {};
-}
-if (typeof window.pendingSyncCount !== 'function') {
-  window.pendingSyncCount = function () { return 0; };
-}
-if (typeof window.isPendingSync !== 'function') {
-  window.isPendingSync = function () { return false; };
-}
-</script>
 <link rel="stylesheet" href="styles.css"/>
 </head>
 
@@ -1817,6 +1752,72 @@ if (typeof window.isPendingSync !== 'function') {
 <input type="file" id="avatarFileInput" accept="image/*" style="display:none" onchange="onAvatarPicked(event)"/>
 <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" onchange="doImport(event)"/>
 
+<!-- Sync scripts sit here, not in <head>, so they no longer block the first paint. -->
+<script src="sb-config.js"></script>
+<script src="vendor/supabase-js.umd.js" onerror="console.warn('supabase-js.umd.js failed to load, cloud sync will be unavailable')"></script>
+<script src="supabase.js" onerror="console.warn('supabase.js failed to load, running fully offline/local-only')"></script>
+<script>
+// Offline stand-ins for when supabase.js does not load, so the app runs local-only.
+// Assigned on window (and `var` for sbClient) so a stale duplicate can never throw
+// "already been declared".
+var sbClient = null;
+if (typeof window.STORE_KEY === 'undefined') window.STORE_KEY = 'paisafolio_local';
+if (typeof window.cloudKey === 'undefined') window.cloudKey = function (uid) { return 'paisafolio_cloud_' + uid; };
+if (typeof window.supabaseUser === 'undefined') window.supabaseUser = null;
+if (typeof window.syncStatus === 'undefined') window.syncStatus = 'offline';
+if (typeof window.lastSyncTime === 'undefined') window.lastSyncTime = null;
+if (typeof window.initSupabase !== 'function') {
+  window.initSupabase = function () { console.warn('[offline mode] initSupabase: supabase.js not loaded'); };
+}
+if (typeof window.schedulePush !== 'function') {
+  window.schedulePush = function () {};
+}
+if (typeof window.manualSync !== 'function') {
+  window.manualSync = function () { if (typeof toast === 'function') toast('Cloud sync unavailable in this preview', 'error'); };
+}
+if (typeof window.signInWithGoogle !== 'function') {
+  window.signInWithGoogle = function () { if (typeof toast === 'function') toast('Cloud sign-in unavailable in this preview', 'error'); };
+}
+if (typeof window.pullFromCloud !== 'function') {
+  window.pullFromCloud = async function () {};
+}
+if (typeof window.pushToCloud !== 'function') {
+  window.pushToCloud = async function () {};
+}
+if (typeof window.loadCloudCache !== 'function') {
+  window.loadCloudCache = function () {};
+}
+if (typeof window.updateSyncDot !== 'function') {
+  window.updateSyncDot = function () {
+    var dot = document.getElementById('syncDot');
+    if (dot) dot.style.display = 'none';
+  };
+}
+if (typeof window.updateSyncLabels !== 'function') {
+  window.updateSyncLabels = function () {};
+}
+if (typeof window.importLocalToCloud !== 'function') {
+  window.importLocalToCloud = function () {};
+}
+if (typeof window.discardLocalStartFresh !== 'function') {
+  window.discardLocalStartFresh = function () {};
+}
+if (typeof window.showImportLocalPrompt !== 'function') {
+  window.showImportLocalPrompt = function () {};
+}
+if (typeof window.openSyncConfirm !== 'function') {
+  window.openSyncConfirm = function (kind, resolve) { if (resolve) resolve('cancel'); };
+}
+if (typeof window.renderSyncCenter !== 'function') {
+  window.renderSyncCenter = function () {};
+}
+if (typeof window.pendingSyncCount !== 'function') {
+  window.pendingSyncCount = function () { return 0; };
+}
+if (typeof window.isPendingSync !== 'function') {
+  window.isPendingSync = function () { return false; };
+}
+</script>
 <script src="app.js"></script>
 </body>
 </html>

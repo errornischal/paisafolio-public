@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.1.0 (Dec 14, 2026)
+- Faster first paint: the cloud-sync scripts load at the end of the page
+  instead of in <head>, so the screen draws before they arrive. Run order is
+  unchanged.
+
 ## v6.0.0 (Dec 14, 2026)
 - Light theme: orange text (amounts owed to you, "See all", "Categories",
   goal %, active tab) is a deeper amber, #A86200, so it reads at 4.8:1 on
