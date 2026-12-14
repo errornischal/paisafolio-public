@@ -2911,7 +2911,7 @@ function playPageArrival(pageId){
     void n.offsetWidth;                      // restart the animation
     n.style.setProperty('--arrive-delay',(i*55)+'ms');
     n.classList.add('arrive');
-    n.addEventListener('animationend',()=>n.classList.remove('arrive'),{once:true});
+    if(!n._arriveBound){n._arriveBound=true;n.addEventListener('animationend',e=>{if(e.target===n)n.classList.remove('arrive');});}
   });
 }
 function renderAll(){
@@ -10057,7 +10057,7 @@ function watchSwitchRows(){
     attributeFilter:['class','aria-checked']});
 }
 function plural(n,one,many){return n+' '+(Math.abs(n)===1?one:(many||one+'s'));}
-function initTableScrollFade(wrapId,fadeId){const wrap=el(wrapId),fade=el(fadeId);if(!wrap||!fade)return;const update=()=>{const hasOverflow=wrap.scrollWidth>wrap.clientWidth+1;const atEnd=wrap.scrollLeft+wrap.clientWidth>=wrap.scrollWidth-1;fade.classList.toggle('show',hasOverflow&&!atEnd);};update();wrap.addEventListener('scroll',update,{passive:true});if(window.ResizeObserver){new ResizeObserver(update).observe(wrap);}else{window.addEventListener('resize',update);}}
+function initTableScrollFade(wrapId,fadeId){const wrap=el(wrapId),fade=el(fadeId);if(!wrap||!fade)return;const update=()=>{const hasOverflow=wrap.scrollWidth>wrap.clientWidth+1;const atEnd=wrap.scrollLeft+wrap.clientWidth>=wrap.scrollWidth-1;fade.classList.toggle('show',hasOverflow&&!atEnd);};update();if(wrap._fadeBound)return;wrap._fadeBound=true;wrap.addEventListener('scroll',update,{passive:true});if(window.ResizeObserver){new ResizeObserver(update).observe(wrap);}else{window.addEventListener('resize',update);}}
 function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"'`=\/]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;','=':'&#61;','/':'&#47;'}[c]));}
 // Escape for a JS string inside an HTML attribute; esc() alone is decoded back by the browser first.

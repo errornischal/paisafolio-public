@@ -2,6 +2,17 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.1.4 (Dec 14, 2026)
+- Fixed two small leaks found by switching pages 46 times in a row:
+  - Every Reports visit added another scroll listener and another size
+    watcher to the category table. Now they are added once.
+  - Every page visit added an "animation finished" listener to each card.
+    Leaving a page before its cards finished arriving left those listeners
+    behind. Now each card gets one listener. It also no longer clears early
+    when a child's animation ends first.
+  - Result: event listeners stay flat (738) instead of growing about 6 per
+    round. Chart count and page nodes were already flat.
+
 ## v6.1.3 (Dec 14, 2026)
 - Ask Folio: when a reply contains a fenced code block (```), it now shows
   as a grey box that scrolls sideways, instead of raw ``` marks with the
