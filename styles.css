@@ -2931,7 +2931,9 @@ body.no-anim .needs-dot{animation:none}
 .admin-user:last-child{border-bottom:none}
 .admin-user-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .admin-user-name{font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.admin-user-sub{font-size:9.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-user-sub{font-size:9.5px;color:var(--text3);white-space:nowrap;display:flex;min-width:0}
+.admin-user-email{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.admin-user-joined{flex-shrink:0}
 .admin-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:8px}
 .admin-stat{background:var(--bg3);border-radius:10px;padding:10px}
 .admin-stat-n{font-size:17px;font-weight:800;color:var(--text)}

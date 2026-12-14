@@ -262,7 +262,7 @@ async function renderAdminUsers(){
     <div class="admin-users">${out.users.map(u=>`<div class="admin-user">
       <div class="admin-user-main">
         <span class="admin-user-name">${esc(u.full_name||u.username||u.email||'Unnamed')}</span>
-        <span class="admin-user-sub">${esc(u.email||'')}${u.created_at?' · joined '+formatDate(u.created_at):''}</span>
+        <span class="admin-user-sub"><span class="admin-user-email">${esc(u.email||'')}</span>${u.created_at?'<span class="admin-user-joined">&nbsp;· joined '+formatDate(u.created_at)+'</span>':''}</span>
       </div>
       <button class="admin-btn${u.role==='admin'?' primary':''}" onclick="adminToggleRole('${jsAttr(u.user_id)}','${jsAttr(u.role==='admin'?'user':'admin')}')">
         ${u.role==='admin'?'Admin':'Make admin'}</button>

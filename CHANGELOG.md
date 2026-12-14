@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.1.2 (Dec 14, 2026)
+- Admin page, Users tab: on a phone, a long email no longer pushes the
+  "joined" date out of view. The email now shortens with "…" and the date
+  always shows.
+
 ## v6.1.1 (Dec 14, 2026)
 - Removed two unused CSS rules left from earlier redesigns (the old blank
   lock-screen key and the old AI header button). A sweep found no other dead
