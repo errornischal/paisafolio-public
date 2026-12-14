@@ -2,6 +2,13 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.8 (Dec 14, 2026)
+- Goals, on the 29th to 31st of a month:
+  - The projection chart showed months like "Jan, Mar, Mar, May, May".
+    Now "Jan, Feb, Mar, Apr".
+  - "You reach it by …" could name a month too late (Jan 31 + 1 month said
+    March). Now February.
+
 ## v6.2.7 (Dec 14, 2026)
 - Same protection across a restart. If you closed the app while offline with
   unsent edits, the next start-up fetch used to replace them with the cloud

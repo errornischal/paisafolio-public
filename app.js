@@ -12191,7 +12191,9 @@ function goalProjection(target,saved,monthly,dateStr){
   // Where the current rate actually lands you.
   if(m>0){
     out.monthsToTarget=Math.ceil(remaining/m);
-    const reach=new Date(now.getFullYear(),now.getMonth()+out.monthsToTarget,now.getDate());
+    // Clamp the day so Jan 31 + 1 month is Feb, not early March.
+    const ry=now.getFullYear(),rm=now.getMonth()+out.monthsToTarget;
+    const reach=new Date(ry,rm,Math.min(now.getDate(),new Date(ry,rm+1,0).getDate()));
     out.reachDate=reach;
     if(monthsLeft!==null){
       out.projectedByDue=s+m*Math.max(0,monthsLeft);
@@ -12249,7 +12251,7 @@ function renderGoalProjChart(p){
   const span=Math.max(1,Math.min(120,Math.max(p.monthsLeft||0,p.monthsToTarget||0)+1));
   const labels=[],saved=[],targetLine=[];
   for(let i=0;i<=span;i++){
-    const dte=new Date();dte.setMonth(dte.getMonth()+i);
+    const n0=new Date(),dte=new Date(n0.getFullYear(),n0.getMonth()+i,1);  // day 1: no month-end skips
     labels.push(fmtMonthYear(dte));
     saved.push(+(p.saved+(p.monthly||0)*i).toFixed(2));
     targetLine.push(+p.target.toFixed(2));
