@@ -439,6 +439,7 @@ async function syncTable(table, userId, items, toRow, bypassWipeGuard = false) {
 }
 
 let pushInFlight = false;
+let lastProfileSent = null;
 let pushQueuedAgain = false;
 
 async function pushToCloud(bypassWipeGuard = false) {
@@ -546,9 +547,14 @@ async function pushToCloud(bypassWipeGuard = false) {
     };
     if ((st.displayName || '').trim()) profileRow.full_name = st.displayName.trim().slice(0, 80);
     if ((st.username || '').trim()) profileRow.username = st.username.trim().toLowerCase();
-    const { error: profErr } = await sbClient.from('profiles').upsert(profileRow, { onConflict: 'user_id' });
-    // A taken username must not stall everything else that just synced fine.
-    if (profErr) console.warn('[sync] profile upsert failed:', profErr.message || profErr);
+    // Sent only when it changed since the last successful send.
+    const profKey = JSON.stringify({ ...profileRow, updated_at: 0 });
+    if (profKey !== lastProfileSent) {
+      const { error: profErr } = await sbClient.from('profiles').upsert(profileRow, { onConflict: 'user_id' });
+      // A taken username must not stall everything else that just synced fine.
+      if (profErr) console.warn('[sync] profile upsert failed:', profErr.message || profErr);
+      else lastProfileSent = profKey;
+    }
 
     lastSyncTime = new Date();
     lastSyncError = null;

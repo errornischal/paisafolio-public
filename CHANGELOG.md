@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.3.2 (Dec 14, 2026)
+- Your profile (name, username, currency, fonts) is sent to the cloud only
+  when it changes. An idle sync is now 3 requests.
+
 ## v6.3.1 (Dec 14, 2026)
 - A sync with nothing changed now makes 4 requests instead of 11. Tables
   that haven't changed since the last sync are skipped entirely.
