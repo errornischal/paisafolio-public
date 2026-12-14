@@ -56,6 +56,8 @@ import java.io.OutputStream;
 public class MainActivity extends Activity {
     static final String HOME = "https://paisafolio.vercel.app/";
     static final String HOST = "paisafolio.vercel.app";
+    // The JS bridge answers only while the main frame is the app itself.
+    volatile boolean trusted = false;
     static final int PICK_FILE = 1;
     static final long MIN_SPLASH_MS = 760;
 
@@ -116,6 +118,13 @@ public class MainActivity extends Activity {
                 openExternal(u);
                 return true;
             }
+
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { trust(url); }
+
+            // Also fires on redirects and in-page navigation, with the committed URL.
+            @Override
+            public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { trust(url); }
 
             @Override
             public void onPageFinished(WebView v, String url) {
@@ -412,10 +421,10 @@ public class MainActivity extends Activity {
 
     class Bridge {
         @JavascriptInterface
-        public void ready() { runOnUiThread(MainActivity.this::markReady); }
+        public void ready() { if (!trusted) return; runOnUiThread(MainActivity.this::markReady); }
 
         @JavascriptInterface
-        public void setBars(String hex, boolean isLight) {
+        public void setBars(String hex, boolean isLight) { if (!trusted) return;
             runOnUiThread(() -> {
                 int c;
                 try { c = Color.parseColor(hex.trim()); } catch (Exception e) { return; }
@@ -427,37 +436,37 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void haptic(String type, String level) { vibrate(type, level); }
+        public void haptic(String type, String level) { if (!trusted) return; vibrate(type, level); }
 
         @JavascriptInterface
-        public int bioStatus() { return MainActivity.this.bioStatus(); }
+        public int bioStatus() { if (!trusted) return 2; return MainActivity.this.bioStatus(); }
 
         @JavascriptInterface
-        public boolean bioEnabled() { return prefs.getBoolean("bio", false); }
+        public boolean bioEnabled() { if (!trusted) return false; return prefs.getBoolean("bio", false); }
 
         @JavascriptInterface
-        public void setBioEnabled(boolean on) { prefs.edit().putBoolean("bio", on).apply(); }
+        public void setBioEnabled(boolean on) { if (!trusted) return; prefs.edit().putBoolean("bio", on).apply(); }
 
         @JavascriptInterface
-        public void bioPrompt(String title) { runOnUiThread(() -> showBio(title)); }
+        public void bioPrompt(String title) { if (!trusted) return; runOnUiThread(() -> showBio(title)); }
 
         @JavascriptInterface
-        public boolean hideRecents() { return prefs.getBoolean("secure", false); }
+        public boolean hideRecents() { if (!trusted) return false; return prefs.getBoolean("secure", false); }
 
         @JavascriptInterface
-        public void setHideRecents(boolean on) {
+        public void setHideRecents(boolean on) { if (!trusted) return;
             prefs.edit().putBoolean("secure", on).apply();
             runOnUiThread(() -> applyHideRecents(on));
         }
 
         @JavascriptInterface
-        public String version() {
+        public String version() { if (!trusted) return "";
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
             catch (Exception e) { return ""; }
         }
 
         @JavascriptInterface
-        public void save(String dataUrl, String name) {
+        public void save(String dataUrl, String name) { if (!trusted) return;
             try {
                 int comma = dataUrl.indexOf(',');
                 String head = dataUrl.substring(0, Math.max(comma, 0));
@@ -480,6 +489,11 @@ public class MainActivity extends Activity {
                 toast("Couldn't save the file");
             }
         }
+    }
+
+    void trust(String url) {
+        Uri u = Uri.parse(url == null ? "" : url);
+        trusted = "https".equals(u.getScheme()) && HOST.equals(u.getHost());
     }
 
     void toast(String msg) {

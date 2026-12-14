@@ -2,6 +2,17 @@
 
 What changed and why, newest first, for the owner to review.
 
+## Android 2.0.2 (Dec 14, 2026)
+- Security: the app's native bridge (biometric lock, hide-from-recents,
+  haptics, save to Downloads) now answers only while the screen shows
+  https://paisafolio.vercel.app itself. Before, any Supabase-hosted page
+  opened inside the app during sign-in could also call it. For example, it
+  could have switched off the fingerprint lock.
+- Deep links were checked as well and were already safe: the host is
+  verified, and values passed into the page are quoted.
+- Sheets checked for leaks (10 sheets opened and closed 160 times): flat.
+- Install over 2.0.1. It is signed with the same key, so your data stays.
+
 ## v6.1.4 (Dec 14, 2026)
 - Fixed two small leaks found by switching pages 46 times in a row:
   - Every Reports visit added another scroll listener and another size
