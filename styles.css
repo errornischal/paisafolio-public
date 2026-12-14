@@ -1045,7 +1045,7 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .lock-keypad button::before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,var(--accent-glow) 0%,transparent 70%);opacity:0;transition:opacity .25s;transform:scale(.4)}
 .lock-keypad button:active{transform:scale(.9);background:var(--bg3);box-shadow:0 0 0 4px var(--accent-glow) inset}
 .lock-keypad button:active::before{opacity:1;transform:scale(1);transition:none}
-.lock-key-blank,.lock-key-bio{visibility:hidden;pointer-events:none}
+.lock-key-bio{visibility:hidden;pointer-events:none}
 .lock-key-bio.on{visibility:visible;pointer-events:auto;color:var(--accent)}
 .lock-key-back{background:transparent!important;border:none!important;box-shadow:none!important;color:var(--text3)}
 .lock-key-back:active{background:var(--bg3)!important;color:var(--text)}
@@ -2226,7 +2226,6 @@ body.no-anim .nav-item.active svg{animation:none}
 }
 /* AI ASSISTANT
    Thread scrolls; the composer stays pinned above the keyboard. */
-.ai-hdr-btn svg{color:var(--accent)}
 .ai-sheet{display:flex;flex-direction:column;max-height:88vh;height:88vh}
 .ai-thread{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding:4px 16px 8px;display:flex;flex-direction:column;gap:10px}

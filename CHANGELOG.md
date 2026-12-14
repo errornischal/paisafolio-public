@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.1.1 (Dec 14, 2026)
+- Removed two unused CSS rules left from earlier redesigns (the old blank
+  lock-screen key and the old AI header button). A sweep found no other dead
+  functions or classes.
+
 ## v6.1.0 (Dec 14, 2026)
 - The cloud-sync scripts moved from <head> to the end of the page, so they
   cannot hold up the first paint. Run order is unchanged. Measured on the
