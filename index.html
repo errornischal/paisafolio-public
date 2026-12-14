@@ -6,6 +6,8 @@
 /* Apply the saved theme before CSS parses, so there is no flash. Device prefs have
    their own key (see loadDevicePrefs() in app.js). */
 (function(){
+  /* The Android app shows its own splash; never stack a second one. */
+  if (/PaisafolioAndroid/.test(navigator.userAgent)) document.documentElement.classList.add("in-app");
   var t = "dark";
   try {
     var raw = localStorage.getItem("paisafolio_device_prefs");

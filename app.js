@@ -10039,8 +10039,8 @@ const TOUR = [
     text: 'Everything you own minus everything you owe. Tap the number itself to blur it when someone is looking over your shoulder.' },
   { sel: '#miniChartWrap', page: 'dash', title: 'How it moved',
     text: 'Drag your finger across the line. It reads out what you were worth that day, what that day changed, and how far it had moved overall.' },
-  { sel: '.insights', page: 'dash', title: 'The short version',
-    text: 'Profit and loss, what you have spent this month, your best and worst holding, what is due. Swipe along it, there is more than fits.' },
+  { sel: '#insights, #page-dash .stat-grid', page: 'dash', title: 'The short version',
+    text: 'Your totals at a glance. As you add things, a strip of quick facts appears: profit and loss, this month’s spending, best and worst holding, and what is due.' },
   { sel: '#page-assets .add-btn, #page-assets .page-hdr', page: 'assets', title: 'What you own',
     text: 'Crypto, shares, gold, property, bank balances. Anything with a live price updates on its own; anything else keeps the price you set.' },
   { sel: '#budgetCard, #budgetEmpty', page: 'spend', title: 'Where it goes',
@@ -10068,7 +10068,8 @@ function startTour(){
   pushModalHistory();
   // Follow the target on scroll and resize, once per frame.
   _tourWatch = () => {
-    if (!_tourOn || _tourRaf) return;
+    // Between steps the card is hidden and gets placed once things settle.
+    if (!_tourOn || _tourRaf || el('tourCard').classList.contains('tour-moving')) return;
     _tourRaf = requestAnimationFrame(() => { _tourRaf = 0; positionTour(true); });
   };
   window.addEventListener('resize', _tourWatch, { passive: true });
@@ -10110,6 +10111,8 @@ function tourTarget(step){
 function paintTourStep(){
   const s = TOUR[tourStep];
   if (!s) return endTour();
+  // The card fades out while the page and scroll change, then comes back in place.
+  const card = el('tourCard'); if (card) card.classList.add('tour-moving');
   // Switch page, then wait for it to render.
   if (s.page && currentPage !== s.page) {
     goPage(s.page);
@@ -10137,14 +10140,28 @@ function revealTourStep(){
   el('tourPrev').style.visibility = tourStep === 0 ? 'hidden' : '';
   el('tourNext').textContent = tourStep === TOUR.length - 1 ? 'Done' : 'Next';
 
-  // Scroll into view before measuring.
+  // Scroll into view first; place the card once, after the scroll has settled.
   const r0 = target.getBoundingClientRect();
   const needsScroll = r0.top < 80 || r0.bottom > window.innerHeight - 120;
-  if (needsScroll) {
-    target.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' });
-    setTimeout(positionTour, motionOff() ? 20 : 380);
-  }
-  positionTour();
+  if (needsScroll) target.scrollIntoView({ block: 'center', behavior: motionOff() ? 'auto' : 'smooth' });
+  const step = tourStep;
+  whenStill(target, () => {
+    if (!_tourOn || step !== tourStep) return;
+    positionTour();
+    requestAnimationFrame(() => el('tourCard').classList.remove('tour-moving'));
+  });
+}
+// Calls back once the element has stopped moving (smooth scroll done), or after 900ms.
+function whenStill(node, cb){
+  let last = null, still = 0;
+  const t0 = performance.now();
+  const tick = () => {
+    const y = node.getBoundingClientRect().top;
+    still = (last !== null && Math.abs(y - last) < 0.5) ? still + 1 : 0;
+    last = y;
+    if (still >= 3 || performance.now() - t0 > 900) cb(); else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 // `instant` skips the ease while following a scroll.
 function positionTour(instant){
@@ -10159,6 +10176,7 @@ function positionTour(instant){
   const top = r.top - pad, left = r.left - pad;
   const w = r.width + pad * 2, h = r.height + pad * 2;
   hole.classList.toggle('instant', !!instant);
+  card.classList.toggle('instant', !!instant);
   hole.style.top = top + 'px';
   hole.style.left = left + 'px';
   hole.style.width = w + 'px';

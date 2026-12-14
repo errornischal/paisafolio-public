@@ -146,8 +146,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(DOWNLOAD_HOOK, null);
-                // Older builds of the site never call ready(); don't wait on them forever.
-                root.postDelayed(MainActivity.this::markReady, 2500);
+                // The page calls ready() once it has painted; this only covers a page that never does.
+                root.postDelayed(MainActivity.this::markReady, 8000);
             }
 
             @Override
@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
         });
 
         setupSplash();
-        root.postDelayed(this::markReady, 6000);
+        root.postDelayed(this::markReady, 12000);
 
         Uri start = getIntent() != null ? getIntent().getData() : null;
         if (saved != null) web.restoreState(saved);

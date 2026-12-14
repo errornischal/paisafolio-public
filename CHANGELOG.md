@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.13.3 (Dec 14 2026): smoother tour and start-up, APK 2.4.2
+- Tour step 3 ("The short version") was skipped on a new account because the insights strip is empty; it now points at the totals tiles when there are no insights yet, so all 9 steps show.
+- The tour card no longer jumps: between steps it fades out, the page and scroll settle, then it is placed once and fades back in. Scroll updates are ignored while it is between steps. Reduced motion gets a plain fade.
+- In the Android app the website's own splash is hidden, and the app's splash waits for the page to say it has painted (up to 8-12 s) instead of closing after a fixed 2.5 s, so there are no longer two loading screens one after another.
+
 ## v6.13.2 (Dec 14 2026): no false "big move" alerts
 - The big-moves alert compared whole net worth day to day, so adding a large asset looked like a 50% market jump. It now adds up price changes only on assets held both days, and says "Your holdings are up/down X% today". Tested: a new asset alone sends nothing; +10% and -6% price moves alert; 2% does not.
 
