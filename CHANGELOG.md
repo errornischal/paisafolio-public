@@ -2,6 +2,14 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.7 (Dec 14, 2026)
+- Same protection across a restart. If you closed the app while offline with
+  unsent edits, the next start-up fetch used to replace them with the cloud
+  copy. Now the app remembers (per account) that it has unsent work, and
+  sends it before fetching.
+  - Limit: an item you deleted offline before a restart may come back once.
+    Deleting it again works.
+
 ## v6.2.6 (Dec 14, 2026)
 - Data-loss fix: edits made while offline could vanish when the connection
   came back. The "back online" refresh fetched the cloud copy, and that

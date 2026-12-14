@@ -91,6 +91,19 @@ function markAllSynced(sentSnapshot) {
   clearAllPendingSync();
   // Re-queue edits made mid-push.
   snapshotPendingSync();
+  if (pendingSyncCount() === 0) setUnsyncedFlag(false);
+}
+// Survives a restart (the fingerprint baseline does not), so a start-up pull knows
+// to send local work first.
+function setUnsyncedFlag(on) {
+  if (!supabaseUser) return;
+  try {
+    const k = 'pf_unsynced_' + supabaseUser.id;
+    if (on) localStorage.setItem(k, '1'); else localStorage.removeItem(k);
+  } catch (e) {}
+}
+function hasUnsyncedFlag() {
+  try { return !!supabaseUser && localStorage.getItem('pf_unsynced_' + supabaseUser.id) === '1'; } catch (e) { return false; }
 }
 // Fingerprint every synced list right now, for use as a send-time snapshot.
 function captureFingerprintSnapshot() {
@@ -595,9 +608,9 @@ function cloudIntraday(rows) {
 
 async function pullFromCloud(fromSignIn = false) {
   if (!supabaseUser || !sbClient) return;
-  // A pull replaces local state, so send unsynced local work first (e.g. edits made
-  // offline, pulled over by the back-online refresh). If that fails, keep local state.
-  if (!fromSignIn && syncedFingerprints && hasUnsyncedChanges()) {
+  // A pull replaces local state, so send unsynced local work first (edits made offline,
+  // even before a restart). If that fails, keep local state.
+  if (!fromSignIn && (syncedFingerprints ? hasUnsyncedChanges() : hasUnsyncedFlag())) {
     if (pushInFlight) return;
     clearTimeout(syncDebounceTimer);
     await pushToCloud();
@@ -778,6 +791,7 @@ function resumeSync() { window.syncPaused = false; }
 
 function schedulePush() {
   if (!supabaseUser) return;
+  setUnsyncedFlag(true);
   if (window.syncPaused) return;
   snapshotPendingSync(); // mark current items as "waiting to sync" right away
   clearTimeout(syncDebounceTimer);
