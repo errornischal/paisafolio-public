@@ -786,6 +786,10 @@ async function pullFromCloud(fromSignIn = false) {
     console.warn('Sync pull failed:', e);
     updateSyncDot('error');
   }
+  // Due recurring items wait for the first pull (see runDueRecurs); run them now.
+  const first = !window._firstPullDone;
+  window._firstPullDone = true;
+  if (first && typeof runDueRecurs === 'function') runDueRecurs(true);
 }
 
 // Legacy no-op; openSyncConfirm handles this now.

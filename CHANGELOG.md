@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.3.3 (Dec 14, 2026)
+- Recurring items (rent, SIPs and so on) could be recorded twice if you use
+  two devices. Each device ran the due item from its own copy before
+  fetching the other's update.
+  - Now, when signed in and online, due items wait until the app has
+    fetched from the cloud, then run once.
+  - Offline or signed out, they run straight away as before.
+  - If the cloud can't be reached at all, they run after 20 seconds.
+
 ## v6.3.2 (Dec 14, 2026)
 - Your profile (name, username, currency, fonts) is sent to the cloud only
   when it changes. An idle sync is now 3 requests.

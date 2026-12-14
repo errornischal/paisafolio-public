@@ -8292,6 +8292,9 @@ function saveRecur(){const name=el('recurName').value.trim(),amt=parseFloat(el('
 // RECURRING INVESTMENT EXECUTION
 async function runDueRecurs(silent){
   if(!state.recurs||!state.recurs.length)return;
+  // Signed in and online: wait for this session's first pull, so a device with a stale
+  // copy doesn't run an item another device already ran.
+  if(navigator.onLine&&!window._firstPullDone&&hasStoredSession())return;
   // End of today: due days parse as local noon, so today's run is included.
   const today=new Date();today.setHours(23,59,59,999);
   let ran=0,touchedAssets=false;
@@ -8310,6 +8313,10 @@ async function runDueRecurs(silent){
     }
   }
   if(ran>0){saveState();if(touchedAssets)trackPnLHistory();renderAll();if(!silent)toast(plural(ran,'recurring item')+' processed','success');}
+}
+function hasStoredSession(){
+  try{for(let i=0;i<localStorage.length;i++){if(/^sb-.+-auth-token$/.test(localStorage.key(i)||''))return true;}}catch(e){}
+  return false;
 }
 function addDays(dateStr,days){const d=parseDay(dateStr);d.setDate(d.getDate()+days);return dayKey(d);}
 async function executeRecurOnce(r,whenIso){
@@ -13700,6 +13707,8 @@ async function init(){
   registerSW();
   await Promise.all([fetchPrices(false),fetchFxRates()]);
   runDueRecurs(true);
+  // If the first pull never comes (sync script failed to load), don't hold recurring items forever.
+  setTimeout(()=>{if(!window._firstPullDone){window._firstPullDone=true;runDueRecurs(true);}},20000);
   setupSmartPolling();
   window.addEventListener('online',()=>{updateConnBanner();toast('Back online','success');refreshAll();syncSpendCatField();});
   window.addEventListener('offline',()=>{updateConnBanner();syncSpendCatField();});
