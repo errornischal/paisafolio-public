@@ -1509,7 +1509,7 @@ function openSyncConfirm(kind, resolve) {
 
   if (kind === 'import-to-empty-cloud') {
     titleEl.textContent = 'Import local data?';
-    bodyEl.innerHTML = `<div style="font-size:12.5px;color:var(--text2);line-height:1.5;margin-bottom:4px">This account is new (or empty), and this device has <b style="color:var(--text)">${esc(localSummary)}</b> saved locally. Import it into your cloud account?</div>`;
+    bodyEl.innerHTML = `<div style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:4px">This account is new (or empty), and this device has <b style="color:var(--text)">${esc(localSummary)}</b> saved locally. Import it into your cloud account?</div>`;
     actEl.innerHTML = `
       <button class="sync-choice-btn primary" onclick="syncConfirmRespond('import')">
         <span class="sync-choice-ico">${ICO_CLOUD}</span>
@@ -1521,7 +1521,7 @@ function openSyncConfirm(kind, resolve) {
       </button>`;
   } else if (kind === 'copy-to-local') {
     titleEl.textContent = 'Copy cloud data to this device?';
-    bodyEl.innerHTML = `<div style="font-size:12.5px;color:var(--text2);line-height:1.5;margin-bottom:4px">This device's local storage is empty, but your account has <b style="color:var(--text)">${esc(cloudSummary)}</b> in the cloud. Also save a copy to this device's local storage, for offline use?</div>`;
+    bodyEl.innerHTML = `<div style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:4px">This device's local storage is empty, but your account has <b style="color:var(--text)">${esc(cloudSummary)}</b> in the cloud. Also save a copy to this device's local storage, for offline use?</div>`;
     actEl.innerHTML = `
       <button class="sync-choice-btn primary" onclick="syncConfirmRespond('copy')">
         <span class="sync-choice-ico">${ICO_PHONE}</span>
@@ -3830,7 +3830,7 @@ function renderAssets(){const list=el('assetsList'),tw=el('assetsTableWrap'),sba
     let badges='';if(isNepseListed(a))badges+=' <span class="nepse-badge">NEPSE</span>';
     // NEPSE day change uses the same badge as crypto 24h.
     let chg='';const c24=hasLive?livePrices[a.coinId].change24h:(nq?nq.change:null);
-    if(c24!=null)chg=`<span style="font-size:9.5px;font-weight:700;color:${c24>=0?'var(--green)':'var(--red)'}">${c24>=0?'▲':'▼'}${Math.abs(c24).toFixed(1)}%</span>`;
+    if(c24!=null)chg=`<span style="font-size:10px;font-weight:700;color:${c24>=0?'var(--green)':'var(--red)'}">${c24>=0?'▲':'▼'}${Math.abs(c24).toFixed(1)}%</span>`;
     return `<div class="asset-item${enterCls()}${isPendingSync('assets',a.id)?' unsynced':''}" style="animation-delay:${_animateEnter?Math.min(i,12)*35:0}ms" role="button" tabindex="0" data-asset-id="${a.id}" onclick="openAssetDetail('${jsAttr(a.id)}')" aria-label="${esc(a.name)}, ${fmt(cv)}">${isPendingSync('assets',a.id)?pendingBadge():''}<div class="asset-ico" style="background:${type.bg}">${img?`<img src="${img}" onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex'" decoding="async" loading="lazy"/><div style="display:none;color:${readableInk(type.color)}">${svgIcon(a.icon||'coins',18)}</div>`:`<div style="color:${readableInk(type.color)}">${svgIcon(a.icon||'coins',18)}</div>`}</div><div class="asset-info"><div class="asset-name">${esc(a.name)}</div><div class="asset-sub">${esc(sub)}${badges} ${chg}</div></div><div class="asset-vals"><div class="asset-val">${fmt(cv)}</div><div class="asset-pnl ${pnl===null?'neu':pnl>=0?'pos':'neg'}">${a.category==='liquidity'?'':(pnl===null?fmt((a.buyPrice||0)*assetUnits(a))+' cost':(pnl>=0?'▲+':'▼')+fmt(Math.abs(pnl))+(pp!==null?' ('+Math.abs(pp).toFixed(1)+'%)':''))}</div></div></div>`;};
   // Grouped by category on All; a single-category filter stays flat.
   const groupIds=CAT_ORDER.filter(c=>assets.some(a=>a.category===c))
@@ -4468,9 +4468,9 @@ let buyAmt=0,sellAmt=0,realizedPnl=0,totalBoughtQty=0,sellQtyTotal=0,incomeAmt=0
     // Amount/Qty column: plain rate value, no "/unit" suffix
     const perDisp=per?fmt(per):'';
     const costBasisPerUnit=(isSell&&t.realized!=null&&q)?((t.amount||0)-t.realized)/q:null;
-    const realizedSub=(isSell&&t.realized!=null)?`<div style="font-size:9.5px;font-weight:600;color:${t.realized>0?'var(--green)':t.realized<0?'var(--red)':'var(--text3)'}">${t.realized>0?'+':''}${fmt(t.realized)} P&amp;L</div>`:'';
+    const realizedSub=(isSell&&t.realized!=null)?`<div style="font-size:10px;font-weight:600;color:${t.realized>0?'var(--green)':t.realized<0?'var(--red)':'var(--text3)'}">${t.realized>0?'+':''}${fmt(t.realized)} P&amp;L</div>`:'';
     const qtyCell=noQty?'':`<td>${qtyDisp?esc(qtyDisp):'<span class="muted">-</span>'}</td>`;
-    const perSub=(isSell&&costBasisPerUnit!=null)?`<div style="font-size:8.5px;font-weight:500;color:var(--text3)">Avg buy price ${fmt(costBasisPerUnit)}</div>`:'';
+    const perSub=(isSell&&costBasisPerUnit!=null)?`<div style="font-size:9px;font-weight:500;color:var(--text3)">Avg buy price ${fmt(costBasisPerUnit)}</div>`:'';
     const perCell=noQty?'':`<td>${perDisp?perDisp:'<span class="muted">-</span>'}${perSub}</td>`;
     // Cash colours by direction (in green, out red); holdings by outcome.
     const chipCol=isInc?'var(--accent)':isCash?(isSell?'var(--red)':'var(--green)'):(isSell?'var(--green)':'var(--blue)');
@@ -8482,7 +8482,7 @@ async function runExportWizard() {
       <div class="wiz-success-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
       <div style="font-size:15px;font-weight:800;color:var(--text)">Export Ready</div>
       <div class="wiz-preview-card" style="text-align:left">
-        <div style="font-size:11.5px;color:var(--text2)">${esc(filename)}</div>
+        <div style="font-size:12px;color:var(--text2)">${esc(filename)}</div>
         <div class="wiz-preview-grid">
           <div class="wiz-preview-cell"><div class="wiz-preview-cell-lbl">Categories</div><div class="wiz-preview-cell-val">${chosen.length}</div></div>
           <div class="wiz-preview-cell"><div class="wiz-preview-cell-lbl">Total Items</div><div class="wiz-preview-cell-val">${totalItems}</div></div>
@@ -8698,7 +8698,7 @@ function openAssetMdPreview(data,safeName,dateStr){
   pendingMdExport={md,safeName,dateStr};
   const body=el('assetExportBody');
   body.innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">
-    <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:10px;max-height:260px;overflow:auto"><pre style="white-space:pre-wrap;word-break:break-word;font-size:10.5px;line-height:1.5;color:var(--text2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin:0">${esc(md)}</pre></div>
+    <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:10px;max-height:260px;overflow:auto"><pre style="white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.5;color:var(--text2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin:0">${esc(md)}</pre></div>
     <div style="display:flex;gap:8px">
       <button class="wiz-btn ghost" style="flex:1" onclick="copyMdExport()">Copy to Clipboard</button>
       <button class="wiz-btn primary" style="flex:1" onclick="downloadMdExport()">Download .md</button>
@@ -9334,7 +9334,7 @@ function renderImportWizardStep1() {
     <div class="wiz-step" style="text-align:center;padding:10px 0">
       <div class="sync-choice-ico" style="width:52px;height:52px;border-radius:16px;margin:0 auto 10px">${svgIcon('box',24)}</div>
       <div style="font-size:13px;font-weight:700;color:var(--text)">Choose a backup file</div>
-      <div style="font-size:11.5px;color:var(--text2);margin-top:4px;line-height:1.5">Select a Paisafolio .json backup file exported earlier. You'll get to preview what's inside before anything is changed.</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:4px;line-height:1.5">Select a Paisafolio .json backup file exported earlier. You'll get to preview what's inside before anything is changed.</div>
       <button class="wiz-btn primary" style="margin-top:16px" onclick="el('importFileInput').click()">Choose File</button>
     </div>`;
 }
@@ -9541,7 +9541,7 @@ function renderImportPreview(data, filename) {
   body.innerHTML = `
     <div class="wiz-step">
       <div class="wiz-preview-card">
-        <div style="font-size:11.5px;color:var(--text2);display:flex;align-items:center;gap:6px">${svgIcon('box',13)} ${esc(filename)}</div>
+        <div style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px">${svgIcon('box',13)} ${esc(filename)}</div>
         <div style="font-size:11px;color:var(--text3);margin-top:3px">${data.exportedAt?'Exported '+new Date(data.exportedAt).toLocaleDateString():'Backup file'}${data.appVersion?' · '+esc(data.appVersion):''}</div>
         <div class="wiz-preview-grid">
           <div class="wiz-preview-cell"><div class="wiz-preview-cell-lbl">Assets</div><div class="wiz-preview-cell-val">${counts.assets}</div></div>
@@ -9552,7 +9552,7 @@ function renderImportPreview(data, filename) {
           <div class="wiz-preview-cell"><div class="wiz-preview-cell-lbl">Transactions</div><div class="wiz-preview-cell-val">${counts.transactions}</div></div>
         </div>
       </div>
-      <div style="font-size:11.5px;color:var(--accent);background:var(--accent-glow);border-radius:10px;padding:10px 12px;line-height:1.5">This will merge into your current data (${total} item${total!==1?'s':''} found). Items already on your device with the same ID will be updated; nothing currently on your device will be silently deleted.</div>
+      <div style="font-size:12px;color:var(--accent);background:var(--accent-glow);border-radius:10px;padding:10px 12px;line-height:1.5">This will merge into your current data (${total} item${total!==1?'s':''} found). Items already on your device with the same ID will be updated; nothing currently on your device will be silently deleted.</div>
       <div class="wiz-btn-row">
         <button class="wiz-btn ghost" onclick="closeModal('importWizardModal')">Cancel</button>
         <button class="wiz-btn primary" onclick="runImportWizard()">Import Data</button>
@@ -10454,7 +10454,7 @@ function updateTxSellPreview(){
   const color=realizedPreview>0?'var(--green)':realizedPreview<0?'var(--red)':'var(--text3)';
   const bg=realizedPreview>0?'var(--green-bg)':realizedPreview<0?'var(--red-bg)':'var(--bg3)';
   box.style.background=bg;box.style.color=color;
-  box.innerHTML=`${realizedPreview>0?'Profit':realizedPreview<0?'Loss':'Break-even'} of ${fmt(Math.abs(realizedPreviewDisp))}<div style="font-size:9.5px;font-weight:500;opacity:.75;margin-top:2px">${txNoQty?'It cost '+fmt(avgCostDisp):'Avg buy price is '+fmt(avgCostDisp)+'/unit'}</div>`;
+  box.innerHTML=`${realizedPreview>0?'Profit':realizedPreview<0?'Loss':'Break-even'} of ${fmt(Math.abs(realizedPreviewDisp))}<div style="font-size:10px;font-weight:500;opacity:.75;margin-top:2px">${txNoQty?'It cost '+fmt(avgCostDisp):'Avg buy price is '+fmt(avgCostDisp)+'/unit'}</div>`;
   box.style.display='block';
 }
 function updateTxPriceLbl(mode){
@@ -13376,7 +13376,7 @@ function renderPnLSplit(){
   const body = el('pnlSplitBody'); if (!body) return;
   const s = buildPnLSplit();
   if (!s.sellCount && !s.priced) {
-    body.innerHTML = `<div class="empty-state" style="padding:14px 4px"><p style="font-size:11.5px">Add a priced holding or record a sale to see banked gains against paper gains.</p></div>`;
+    body.innerHTML = `<div class="empty-state" style="padding:14px 4px"><p style="font-size:12px">Add a priced holding or record a sale to see banked gains against paper gains.</p></div>`;
     return;
   }
   const seg = (v, cls) => `<span class="split-seg ${cls}" style="flex:${Math.max(0.0001, Math.abs(v))}"></span>`;
@@ -13419,7 +13419,7 @@ function renderAgeing(){
   const a = buildDebtAgeing(ageingType);
   const noun = ageingType === 'owed' ? 'owed to you' : 'you owe';
   if (!a) {
-    body.innerHTML = `<div class="empty-state" style="padding:14px 4px"><p style="font-size:11.5px">Nothing outstanding ${esc(noun)} right now.</p></div>`;
+    body.innerHTML = `<div class="empty-state" style="padding:14px 4px"><p style="font-size:12px">Nothing outstanding ${esc(noun)} right now.</p></div>`;
     return;
   }
   const bars = a.buckets.filter(b => b.total > 0).map(b => {
@@ -13494,7 +13494,7 @@ function renderRebalance(){
 
   if (!plan) {
     body.innerHTML = `<div class="empty-state" style="padding:14px 4px">
-      <p style="font-size:11.5px">Set a target for each category to see how far you have drifted, and where new money should go.</p>
+      <p style="font-size:12px">Set a target for each category to see how far you have drifted, and where new money should go.</p>
       <button class="empty-cta" onclick="openAllocTargets()">${svgIcon('target',14)} Set targets</button></div>`;
     return;
   }

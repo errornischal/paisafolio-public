@@ -767,7 +767,7 @@
             <button data-fc="60" onclick="setForecastRange(60,this)">5Y</button>
           </div>
         </div>
-        <div style="font-size:10.5px;color:var(--text3);margin-bottom:8px" id="forecastNote">Based on your recent net worth trend.</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:8px" id="forecastNote">Based on your recent net worth trend.</div>
         <div style="height:190px"><canvas id="forecastChart" role="img" aria-label="Net worth forecast projection"></canvas></div>
         <div class="forecast-stats" id="forecastStats"></div>
       </div>
@@ -1352,8 +1352,8 @@
           <div class="toggle on" id="recurActiveToggle" onclick="toggleRecurActive()" role="switch" aria-checked="true" tabindex="0"></div>
         </div>
       </div>
-      <div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin:2px 2px 12px" id="recurHintInvest">Runs automatically when due, picks up next time you open the app. If a coin is set, it buys at that day's live price. Otherwise (stocks, commodities, property, etc. have no live feed here) it's logged as a cash contribution into a Liquidity entry with this name, so the money is still tracked.</div>
-      <div style="font-size:10.5px;color:var(--text3);line-height:1.5;margin:2px 2px 12px;display:none" id="recurHintBill">Rent, internet, a subscription, anything that leaves on a schedule. Each cycle it records an expense in the category you pick, so it lands in the month's spending and against your budget without you typing it again. Pick an account and the money comes out of that balance too.</div>
+      <div style="font-size:11px;color:var(--text3);line-height:1.5;margin:2px 2px 12px" id="recurHintInvest">Runs automatically when due, picks up next time you open the app. If a coin is set, it buys at that day's live price. Otherwise (stocks, commodities, property, etc. have no live feed here) it's logged as a cash contribution into a Liquidity entry with this name, so the money is still tracked.</div>
+      <div style="font-size:11px;color:var(--text3);line-height:1.5;margin:2px 2px 12px;display:none" id="recurHintBill">Rent, internet, a subscription, anything that leaves on a schedule. Each cycle it records an expense in the category you pick, so it lands in the month's spending and against your budget without you typing it again. Pick an account and the money comes out of that balance too.</div>
       <button class="submit-btn" onclick="saveRecur()" data-testid="save-recur" id="saveRecurBtn">Add Recurring</button>
       <button class="ctx-cancel" id="deleteRecurBtn" style="display:none;color:var(--red);margin-top:8px" onclick="deleteRecur()">Delete Recurring</button>
     </div>

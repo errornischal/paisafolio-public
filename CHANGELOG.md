@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.4.0 (Dec 14 2026)
+- Font sizes tidied: every half-pixel size rounded to a whole pixel (198 spots in styles.css, app.js, index.html). 29 distinct sizes became 21. Checked all 7 pages at 360/390/768/1024/1440px and all 15 sheets at 360px: no overflow, no errors.
+
 ## v6.3.6 (Dec 14, 2026)
 - Two tiny labels made readable:
   - The "Not synced" tag on table rows went from 6.5px at half opacity to
