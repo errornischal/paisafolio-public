@@ -2,6 +2,19 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.3 (Dec 14, 2026)
+- Multi-device safety fix for cloud sync. Before: suppose a phone was left
+  open in the background while you added things on a laptop. When the phone
+  woke up and synced, it deleted the laptop's new items, because the phone
+  had never seen them. (They went to the 30-day bin, not gone for good.)
+  - Now a sync deletes only items this device knew about at its last sync
+    and you have since removed.
+  - Items another device added are left alone until this device pulls them.
+  - "Clear all data" still clears everything.
+  - Checked against a mock server: another device's row is kept; a local
+    delete still syncs; with no sync baseline nothing is deleted; Clear All
+    still clears.
+
 ## v6.2.2 (Dec 14, 2026)
 - Live prices refresh every 90 seconds. Each refresh used to start a full
   cloud sync (about 11 requests), so roughly 440 requests an hour while the

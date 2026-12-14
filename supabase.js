@@ -349,7 +349,12 @@ async function syncTable(table, userId, items, toRow, bypassWipeGuard = false) {
     }
   }
 
-  const toDelete = [...existingIds].filter(id => !currentIds.has(id));
+  // Delete only rows this device saw at its last sync and has since removed: a row
+  // another device added after our last pull is not ours to delete. Clear All Data
+  // deletes everything; habits have no baseline and their table is only a mirror.
+  const known = (typeof fingerprintsFor === 'function') ? fingerprintsFor(kindForTable(table)) : null;
+  const toDelete = [...existingIds].filter(id => !currentIds.has(id)
+    && (bypassWipeGuard || (known ? known.has(id) : table === 'habits')));
 
   // Drop rows without an id and clamp columns the schema requires >= 0, so one bad
   // row cannot stall the batch.
@@ -377,7 +382,6 @@ async function syncTable(table, userId, items, toRow, bypassWipeGuard = false) {
   }
 
   // Skip rows whose fingerprint matches the last sync.
-  const known = (typeof fingerprintsFor === 'function') ? fingerprintsFor(kindForTable(table)) : null;
   // Index once instead of items.find() per row.
   const byId = new Map();
   for (const i of items) { if (i && i.id != null) byId.set(i.id, i); }
