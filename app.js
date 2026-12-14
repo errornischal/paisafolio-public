@@ -1694,6 +1694,9 @@ async function saveDevice(token, platform){
   _pushPrefs = (had && had.prefs) || _pushPrefs || {};
   const { error } = await sbClient.from('push_devices').upsert({ ...row, prefs: _pushPrefs });
   if (error) throw new Error('Could not save this device.');
+  // An app on Firebase no longer checks the inbox; drop this account's inbox-only rows
+  // (43 characters). A phone that still needs one registers again when it opens.
+  if (platform === 'android' && token.length > 43) await sbClient.from('push_devices').delete().eq('platform', 'android').like('token', '_'.repeat(43)).then(() => {}, () => {});
   try { localStorage.setItem(PUSH_TOKEN, token); } catch (e) {}
 }
 async function enablePush(){

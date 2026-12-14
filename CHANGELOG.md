@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.13.4 (Dec 14 2026): no lost notifications after updating the app
+- The first hourly run (16:15 UTC) worked, but it delivered today's daily summary to the phone's old 2.2 inbox registration, which a Firebase-enabled app never checks. When the app now registers with Firebase, it removes the account's old inbox-only registrations. The stale row was removed by hand.
+
 ## v6.13.3 (Dec 14 2026): smoother tour and start-up, APK 2.4.2
 - Tour step 3 ("The short version") was skipped on a new account because the insights strip is empty; it now points at the totals tiles when there are no insights yet, so all 9 steps show.
 - The tour card no longer jumps: between steps it fades out, the page and scroll settle, then it is placed once and fades back in. Scroll updates are ignored while it is between steps. Reduced motion gets a plain fade.
