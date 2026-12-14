@@ -60,8 +60,7 @@ function fingerprintKind(kind) {
   return m;
 }
 function captureSyncedFingerprints() {
-  syncedFingerprints = {};
-  SYNC_KINDS.forEach(k => { syncedFingerprints[k] = fingerprintKind(k); });
+  syncedFingerprints = captureFingerprintSnapshot();
 }
 function fingerprintsFor(kind) {
   return (syncedFingerprints && syncedFingerprints[kind]) || null;
@@ -97,6 +96,7 @@ function markAllSynced(sentSnapshot) {
 function captureFingerprintSnapshot() {
   const snap = {};
   SYNC_KINDS.forEach(k => { snap[k] = fingerprintKind(k); });
+  snap._settings = JSON.stringify(state.settings || {});
   return snap;
 }
 
@@ -441,17 +441,20 @@ async function pushToCloud(bypassWipeGuard = false) {
       await syncTable('habits', uid, (state.settings && state.settings.habits) || [], habitToRow, bypassWipeGuard);
     } catch (e) { console.warn('[sync] habit mirror failed (habits are safe in settings):', e); }
 
-    // settings, single row per user
-    const { error: settingsErr } = await sbClient
-      .from('settings')
-      .upsert({
-        user_id: uid,
-        currency: state.settings?.currency || 'NPR',
-        theme: state.settings?.theme || 'dark',
-        data: state.settings || {},
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id' });
-    if (settingsErr) throw settingsErr;
+    // settings, single row per user. Sent only when changed since the last sync, so a
+    // device with stale settings does not overwrite another device's changes.
+    if (bypassWipeGuard || !syncedFingerprints || syncedFingerprints._settings !== sentSnapshot._settings) {
+      const { error: settingsErr } = await sbClient
+        .from('settings')
+        .upsert({
+          user_id: uid,
+          currency: state.settings?.currency || 'NPR',
+          theme: state.settings?.theme || 'dark',
+          data: state.settings || {},
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id' });
+      if (settingsErr) throw settingsErr;
+    }
 
     // networth_history, today's snapshot (upserted, so re-syncing same day just updates it)
     const netWorth = computeNetWorthForSync();

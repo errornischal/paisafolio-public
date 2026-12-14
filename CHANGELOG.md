@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.5 (Dec 14, 2026)
+- Settings (budgets, categories, habits and so on) are now sent to the cloud
+  only when they changed on this device. Before, every sync sent them, so a
+  device with old settings could undo a change made on another device.
+
 ## v6.2.4 (Dec 14, 2026)
 - When you come back to the app after 5 minutes or more (signed in and
   online), it now sends your changes and then fetches changes made on your
