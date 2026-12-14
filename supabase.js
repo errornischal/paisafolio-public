@@ -100,6 +100,19 @@ function captureFingerprintSnapshot() {
   return snap;
 }
 
+// True when local items or settings differ from the last sync (or there is no baseline).
+function hasUnsyncedChanges() {
+  if (!syncedFingerprints) return true;
+  const now = captureFingerprintSnapshot();
+  if (now._settings !== syncedFingerprints._settings) return true;
+  return SYNC_KINDS.some(k => {
+    const a = now[k], b = syncedFingerprints[k];
+    if (!b || a.size !== b.size) return true;
+    for (const [id, json] of a) if (b.get(id) !== json) return true;
+    return false;
+  });
+}
+
 function clearAllPendingSync() {
   SYNC_KINDS.forEach(kind => pendingSyncIds[kind].clear());
 }
@@ -582,6 +595,14 @@ function cloudIntraday(rows) {
 
 async function pullFromCloud(fromSignIn = false) {
   if (!supabaseUser || !sbClient) return;
+  // A pull replaces local state, so send unsynced local work first (e.g. edits made
+  // offline, pulled over by the back-online refresh). If that fails, keep local state.
+  if (!fromSignIn && syncedFingerprints && hasUnsyncedChanges()) {
+    if (pushInFlight) return;
+    clearTimeout(syncDebounceTimer);
+    await pushToCloud();
+    if (lastSyncError) return;
+  }
   updateSyncDot('syncing');
   try {
     const uid = supabaseUser.id;

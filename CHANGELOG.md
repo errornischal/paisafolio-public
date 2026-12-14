@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.6 (Dec 14, 2026)
+- Data-loss fix: edits made while offline could vanish when the connection
+  came back. The "back online" refresh fetched the cloud copy, and that
+  copy replaced your newer local edits before they were sent.
+  - Now any fetch first sends this device's unsent changes.
+  - If sending fails, the fetch is skipped and your local data is kept.
+  - Reproduced the loss on the old code with a mock server; it is gone on
+    the new code.
+
 ## v6.2.5 (Dec 14, 2026)
 - Settings (budgets, categories, habits and so on) are now sent to the cloud
   only when they changed on this device. Before, every sync sent them, so a

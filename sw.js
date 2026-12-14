@@ -1,6 +1,6 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v6.2.5';
+const VERSION = 'paisafolio-v6.2.6';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
