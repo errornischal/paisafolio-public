@@ -348,6 +348,10 @@ function rowToTx(r) { return { ...r.data, id: r.id }; }
 
 // Diff-based sync per table. Deletes are soft (deleted_at), recoverable for 30 days.
 async function syncTable(table, userId, items, toRow, bypassWipeGuard = false) {
+  // Unchanged since the last sync: nothing to send and nothing of ours to delete.
+  const known = (typeof fingerprintsFor === 'function') ? fingerprintsFor(kindForTable(table)) : null;
+  if (!bypassWipeGuard && known && known.size === items.length
+      && items.every(i => i && i.id != null && known.get(i.id) === JSON.stringify(i))) return;
   const { data: existingRows, error: fetchErr } = await sbClient
     .from(table).select('id').eq('user_id', userId).is('deleted_at', null);
   if (fetchErr) throw fetchErr;
@@ -378,7 +382,6 @@ async function syncTable(table, userId, items, toRow, bypassWipeGuard = false) {
   // Delete only rows this device saw at its last sync and has since removed: a row
   // another device added after our last pull is not ours to delete. Clear All Data
   // deletes everything; habits have no baseline and their table is only a mirror.
-  const known = (typeof fingerprintsFor === 'function') ? fingerprintsFor(kindForTable(table)) : null;
   const toDelete = [...existingIds].filter(id => !currentIds.has(id)
     && (bypassWipeGuard || (known ? known.has(id) : table === 'habits')));
 

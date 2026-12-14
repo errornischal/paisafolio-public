@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.3.1 (Dec 14, 2026)
+- A sync with nothing changed now makes 4 requests instead of 11. Tables
+  that haven't changed since the last sync are skipped entirely.
+
 ## v6.3.0 (Dec 14, 2026)
 - Holdings with many transactions open fast. The history table shows the
   newest 100 rows, with a "Show all 1,513 transactions" button underneath.
