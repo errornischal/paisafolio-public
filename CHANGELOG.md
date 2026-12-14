@@ -2,6 +2,12 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.11.0 (Dec 14 2026): notifications in the Android app (APK 2.2.0)
+- No Firebase needed. The server queues Android messages in push_inbox; the app collects them every 30 minutes in the background (JobScheduler, survives reboots) and whenever it opens, then shows them as normal Android notifications that open the right page.
+- Each install has its own random 256-bit device key; /api/push GET with X-Device hands over that install's messages once and deletes them. Unknown keys get 410 and the app stops checking.
+- Settings > Notifications in the app asks for Android's notification permission (Android 13+), then works like the website: pick kinds, send a test, turn off. Signing out turns it off.
+- Removed the Firebase sender (api/_fcm.js); FIREBASE_SERVICE_ACCOUNT is no longer used.
+
 ## v6.10.1 (Dec 14 2026): Google sign-in works again
 - The website's direct Google sign-in hit redirect_uri_mismatch because the site's address is not yet on the Google client. It is now behind SB_GOOGLE_DIRECT (off), so sign-in uses Supabase's Google flow again. Turn it on after adding https://paisafolio.vercel.app/ as an authorized redirect URI.
 

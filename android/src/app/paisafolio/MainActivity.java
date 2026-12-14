@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     static final String HOST = "paisafolio.vercel.app";
     // The JS bridge answers only while the main frame is the app itself.
     volatile boolean trusted = false;
-    static final int PICK_FILE = 1, PICK_ACCOUNT = 2;
+    static final int PICK_FILE = 1, PICK_ACCOUNT = 2, ASK_NOTIF = 3;
     static final long MIN_SPLASH_MS = 1100;
 
     WebView web;
@@ -461,6 +461,16 @@ public class MainActivity extends Activity {
         super.onResume();
         web.onResume();
         web.evaluateJavascript("window.pfNative&&pfNative('resume')", null);
+        InboxJob.checkAsync(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == ASK_NOTIF) notifAnswer();
+    }
+
+    void notifAnswer() {
+        web.evaluateJavascript("window.__pfNotif&&window.__pfNotif(" + InboxJob.allowed(this) + ")", null);
     }
 
     void gsiDone(String tok, String err) {
@@ -479,6 +489,30 @@ public class MainActivity extends Activity {
                     startActivityForResult(AccountManager.newChooseAccountIntent(null, null,
                         new String[]{"com.google"}, null, null, null, null), PICK_ACCOUNT);
                 } catch (Exception e) { gsiDone(null, "error"); }
+            });
+        }
+
+        // Notifications: the page registers pushToken() with the server, then turns them on.
+        @JavascriptInterface
+        public String pushToken() { if (!trusted) return ""; return InboxJob.token(MainActivity.this); }
+
+        @JavascriptInterface
+        public boolean pushOn() { if (!trusted) return false; return InboxJob.on(MainActivity.this) && InboxJob.allowed(MainActivity.this); }
+
+        @JavascriptInterface
+        public void setPush(boolean on) { if (!trusted) return; InboxJob.setOn(MainActivity.this, on); if (on) InboxJob.checkAsync(MainActivity.this); }
+
+        @JavascriptInterface
+        public void checkInbox() { if (!trusted) return; InboxJob.checkAsync(MainActivity.this); }
+
+        // Answers window.__pfNotif(allowed); Android 13+ asks the user first.
+        @JavascriptInterface
+        public void askNotif() { if (!trusted) return;
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && !InboxJob.allowed(MainActivity.this)
+                    && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{ android.Manifest.permission.POST_NOTIFICATIONS }, ASK_NOTIF);
+                else notifAnswer();
             });
         }
 
