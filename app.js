@@ -1624,7 +1624,7 @@ const PUSH_KINDS = [
   ['weekly', 'Weekly summary', 'Sunday evening: your week in money'],
   ['monthly', 'Monthly report', 'On the 1st: last month at a glance'],
   ['goals', 'Goals', 'When you pass 25%, 50%, 75% and 100%'],
-  ['market', 'Big moves', 'When your net worth moves 5% or more in a day'],
+  ['market', 'Big moves', 'When prices move your holdings 5% or more in a day'],
   ['news', 'Announcements', 'News and messages from Paisafolio'],
 ];
 let _pushPrefs = {}, _pushFor = null;

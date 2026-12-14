@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.13.2 (Dec 14 2026): no false "big move" alerts
+- The big-moves alert compared whole net worth day to day, so adding a large asset looked like a 50% market jump. It now adds up price changes only on assets held both days, and says "Your holdings are up/down X% today". Tested: a new asset alone sends nothing; +10% and -6% price moves alert; 2% does not.
+
 ## v6.13.1 (Dec 14 2026): APK 2.4.1, the app asks for notifications on first start
 - 2.4.0 only asked after a fresh sign-in, so updating while signed in never asked. Now the app asks once on its first start (after the splash and any fingerprint lock).
 - When Android allows notifications and someone is signed in, they turn on by themselves (no trip to Settings). Turning them off in Settings is remembered, so they don't come back on by themselves.

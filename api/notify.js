@@ -17,7 +17,6 @@ function money(n, ccy) {
   const v = Math.round(Number(n) || 0), sign = v < 0 ? '-' : '';
   return sign + (SYM[ccy] || (ccy ? ccy + ' ' : '')) + Math.abs(v).toLocaleString('en-IN');
 }
-function pct(a, b) { return b ? ((a - b) / Math.abs(b)) * 100 : 0; }
 const dayKey = (d) => d.toISOString().slice(0, 10);
 function addDays(key, n) { const d = new Date(key + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return dayKey(d); }
 
@@ -41,7 +40,7 @@ async function forUser(userId, local, ccy, off) {
     q('recurring', 'id,name,amount,data', '&deleted_at=is.null'),
     q('debts', 'id,type,name,amount,data', '&deleted_at=is.null'),
     q('goals', 'id,name,target,saved', '&deleted_at=is.null'),
-    q('networth_history', 'snapshot_date,net_worth', '&snapshot_date=gte.' + addDays(today, -40) + '&order=snapshot_date.desc'),
+    q('networth_history', 'snapshot_date,net_worth,data', '&snapshot_date=gte.' + addDays(today, -40) + '&order=snapshot_date.desc'),
   ]);
   const nwOn = (k) => { const r = (hist || []).find((h) => h.snapshot_date <= k); return r ? Number(r.net_worth) : null; };
   const nwToday = (hist || []).find((h) => h.snapshot_date === today);
@@ -89,11 +88,17 @@ async function forUser(userId, local, ccy, off) {
       out.push({ kind: 'goals', key: 'goal:' + g.id, milestone: m,
         msg: { title: m >= 100 ? 'Goal reached: ' + g.name : g.name + ' is ' + m + '% there', body: money(s, ccy) + ' of ' + money(t, ccy) + (m >= 100 ? '. Well done.' : ' saved.'), url: '/', tag: 'goal-' + g.id } });
     }
-    const y = nwOn(addDays(today, -1));
-    if (nwToday && y && (hist || []).some((h) => h.snapshot_date === addDays(today, -1))) {
-      const p = pct(Number(nwToday.net_worth), y);
-      if (Math.abs(p) >= 5) out.push({ kind: 'market', key: 'market:' + today,
-        msg: { title: 'Net worth ' + (p > 0 ? 'up ' : 'down ') + Math.abs(p).toFixed(1) + '% today', body: 'Now ' + money(nwToday.net_worth, ccy) + ', ' + (p > 0 ? '+' : '-') + money(Math.abs(Number(nwToday.net_worth) - y), ccy) + ' since yesterday.', url: '/', tag: 'market' } });
+    // Only price moves count: compare the assets held on both days, so adding or
+    // selling something does not look like a market swing.
+    const yRow = (hist || []).find((h) => h.snapshot_date === addDays(today, -1));
+    const ta = nwToday && nwToday.data && nwToday.data.assets, ya = yRow && yRow.data && yRow.data.assets;
+    const y = yRow && Number(yRow.net_worth);
+    if (ta && ya && y > 0) {
+      let move = 0;
+      for (const id of Object.keys(ta)) if (id in ya) move += Number(ta[id]) - Number(ya[id]);
+      const p = move / y * 100;
+      if (Number.isFinite(p) && Math.abs(p) >= 5) out.push({ kind: 'market', key: 'market:' + today,
+        msg: { title: 'Your holdings are ' + (p > 0 ? 'up ' : 'down ') + Math.abs(p).toFixed(1) + '% today', body: (p > 0 ? '+' : '-') + money(Math.abs(move), ccy) + ' from price moves since yesterday. Net worth now ' + money(nwToday.net_worth, ccy) + '.', url: '/', tag: 'market' } });
     }
   }
 
