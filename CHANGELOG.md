@@ -3,9 +3,10 @@
 What changed and why, newest first, for the owner to review.
 
 ## v6.1.0 (Dec 14, 2026)
-- Faster first paint: the cloud-sync scripts load at the end of the page
-  instead of in <head>, so the screen draws before they arrive. Run order is
-  unchanged.
+- The cloud-sync scripts moved from <head> to the end of the page, so they
+  cannot hold up the first paint. Run order is unchanged. Measured on the
+  live site (slow 4G, slow phone): first paint about 2.0 to 2.3s, both
+  before and after, so no visible speed change; kept as a safe default.
 
 ## v6.0.0 (Dec 14, 2026)
 - Light theme: orange text (amounts owed to you, "See all", "Categories",
