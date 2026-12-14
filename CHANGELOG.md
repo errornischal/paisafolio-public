@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## Schema (Dec 14 2026)
+- schema.sql now grants table access explicitly (section 19), so it works on a new Supabase project created with "Grant API access to new tables automatically" turned off. Signed-in users get row access (still limited to their own rows); anon gets none; the service role gets everything.
+
 ## v6.7.0 (Dec 14 2026)
 - Admin page removed entirely: admin.html, admin.js, api/admin.js, the server-side key store (api/_aiconfig.js, api/_adminAuth.js) and their styles.
 - Folio now runs on each user's own AI key. Settings > Folio > Your AI Key: pick a provider, paste a key, Check key (lists the models that key can run), pick a model, Save.

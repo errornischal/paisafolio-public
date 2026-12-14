@@ -1007,6 +1007,26 @@ create index if not exists valuation_recipes_captured_idx
 
 
 -- ═══════════════════════════════════════════════════════════════════════
+-- 19. TABLE ACCESS. Projects created with "Grant API access to new tables
+-- automatically" off start with no table grants, so grant them here. Signed-in
+-- users get row access (RLS still limits them to their own rows); the anon role
+-- gets none; the service role (server jobs) gets everything.
+-- ═══════════════════════════════════════════════════════════════════════
+do $$
+declare t text;
+begin
+  foreach t in array array['profiles','assets','debts','goals','recurring','transactions',
+    'settings','networth_history','spends','habits','friendships','portfolio_shares','valuation_recipes']
+  loop
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('grant all on public.%I to service_role', t);
+  end loop;
+end $$;
+grant usage on all sequences in schema public to authenticated, service_role;
+
+
+-- ═══════════════════════════════════════════════════════════════════════
 -- DONE (part two). Every table is RLS-locked to auth.uid(). Other users can only
 -- SELECT through an accepted friendship plus a share. The snapshot job uses the
 -- service role, reads no names or notes, and needs CRON_SECRET.
