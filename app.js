@@ -13220,9 +13220,9 @@ function mountAiCharts(host){
 
 // Minimal markdown: escape everything, then restore known shapes (bold, code, lists, tables).
 function mdLite(src){
-  // Pull code spans before escaping; the placeholder is a control character.
-  const code=[];
-  const marked=String(src||'').replace(/`([^`\n]+)`/g,(m,c)=>{code.push(c);return '\u0001'+(code.length-1)+'\u0001';});
+  // Pull code blocks and spans before escaping; placeholders are control characters.
+  const code=[],pre=[];
+  const marked=String(src||'').replace(/[\u0001\u0002]/g,'').replace(/```[^\n]*\n([\s\S]*?)(?:```|$)/g,(m,c)=>{pre.push(c.replace(/\n$/,''));return '\n\u0002'+(pre.length-1)+'\u0002\n';}).replace(/`([^`\n]+)`/g,(m,c)=>{code.push(c);return '\u0001'+(code.length-1)+'\u0001';});
   const lines=esc(marked).split('\n');
   const inline=s=>s
     .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
@@ -13247,6 +13247,8 @@ function mdLite(src){
       closeTbl();
     }
     if(!line){closeList();continue;}
+    const f=line.match(/^\u0002(\d+)\u0002$/);
+    if(f){closeList();out+='<pre class="ai-pre"><code>'+esc(pre[+f[1]])+'</code></pre>';continue;}
     const b=line.match(/^[-*•]\s+(.*)$/);
     if(b){if(list!=='ul'){closeList();out+='<ul>';list='ul';}out+=`<li>${inline(b[1])}</li>`;continue;}
     const n=line.match(/^\d+[.)]\s+(.*)$/);

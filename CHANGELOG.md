@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.1.3 (Dec 14, 2026)
+- Ask Folio: when a reply contains a fenced code block (```), it now shows
+  as a grey box that scrolls sideways, instead of raw ``` marks with the
+  code wrapped as plain text. Checked at 320, 390, 768 and 1280 px.
+
 ## v6.1.2 (Dec 14, 2026)
 - Admin page, Users tab: on a phone, a long email no longer pushes the
   "joined" date out of view. The email now shortens with "…" and the date
