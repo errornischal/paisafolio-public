@@ -2,6 +2,16 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.1 (Dec 14, 2026)
+- Sync bug fixed: every cloud sync re-uploaded all your transactions, even
+  unchanged ones. A sync is meant to send only what changed. Each
+  transaction was copied with an extra marker before the check, so the
+  copy never matched the last-synced fingerprint.
+  - Now only new or edited transactions go up. With 3,000 transactions, an
+    idle sync sends 0 instead of 3,000.
+  - Edits, additions and deletions still sync. Checked against a mock
+    server: 1 edit + 1 new → 2 rows sent; 1 deleted → 1 delete.
+
 ## v6.2.0 (Dec 14, 2026)
 - Switching tabs no longer saves your whole data, and no longer starts a
   cloud sync 1.5 s later when you're signed in. Before, every tab tap

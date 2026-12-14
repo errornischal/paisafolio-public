@@ -282,8 +282,10 @@ function rowToRecur(r) { return { ...r.data, id: r.id }; }
 
 // Spending has its own table; old builds wrote it to transactions, still read for migration.
 const SPEND_MARK = 'spend';
+// The items themselves, so they match their sync fingerprints (a copied row never did,
+// which re-sent every transaction on every push).
 function combinedLedger() {
-  return (state.transactions || []).map(t => ({ ...t, _k: 'tx' }));
+  return state.transactions || [];
 }
 function spendToRow(x, userId) {
   return {
