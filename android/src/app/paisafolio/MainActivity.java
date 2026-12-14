@@ -49,6 +49,18 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
 import org.json.JSONObject;
 
 import java.io.File;
@@ -473,6 +485,39 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.__pfNotif&&window.__pfNotif(" + InboxJob.allowed(this) + ")", null);
     }
 
+    // Google's own sign-in sheet (Credential Manager); the older account picker is the fallback.
+    void googleSheet(String clientId) {
+        GetCredentialRequest req = new GetCredentialRequest.Builder()
+            .addCredentialOption(new GetSignInWithGoogleOption.Builder(clientId).build()).build();
+        CredentialManager.create(this).getCredentialAsync(this, req, new CancellationSignal(), getMainExecutor(),
+            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override
+                public void onResult(GetCredentialResponse r) {
+                    Credential c = r.getCredential();
+                    try {
+                        if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                            gsiDone(GoogleIdTokenCredential.createFrom(((CustomCredential) c).getData()).getIdToken(), null);
+                            return;
+                        }
+                    } catch (Exception ignored) {}
+                    gsiDone(null, "error");
+                }
+
+                @Override
+                public void onError(GetCredentialException e) {
+                    if (e instanceof GetCredentialCancellationException) gsiDone(null, "cancel");
+                    else accountPicker();
+                }
+            });
+    }
+
+    void accountPicker() {
+        try {
+            startActivityForResult(AccountManager.newChooseAccountIntent(null, null,
+                new String[]{"com.google"}, null, null, null, null), PICK_ACCOUNT);
+        } catch (Exception e) { gsiDone(null, "error"); }
+    }
+
     void gsiDone(String tok, String err) {
         runOnUiThread(() -> web.evaluateJavascript("window.__pfGsi&&window.__pfGsi(" +
             (tok == null ? "null" : JSONObject.quote(tok)) + "," + (err == null ? "null" : JSONObject.quote(err)) + ")", null));
@@ -483,13 +528,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void googleSignIn(String clientId) {
             if (!trusted || clientId == null || !clientId.endsWith(".apps.googleusercontent.com")) return;
-            runOnUiThread(() -> {
-                gsiClient = clientId;
-                try {
-                    startActivityForResult(AccountManager.newChooseAccountIntent(null, null,
-                        new String[]{"com.google"}, null, null, null, null), PICK_ACCOUNT);
-                } catch (Exception e) { gsiDone(null, "error"); }
-            });
+            runOnUiThread(() -> { gsiClient = clientId; googleSheet(clientId); });
         }
 
         // Notifications: the page registers pushToken() with the server, then turns them on.

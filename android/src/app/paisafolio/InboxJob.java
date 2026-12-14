@@ -27,16 +27,27 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.SecureRandom;
 
-// Notifications without Firebase: every 30 minutes (and when the app opens) the app
-// collects the messages the server queued for this install and shows them.
+// Notifications. With Firebase (PushService) they arrive instantly; without it (no
+// Play services, or a build without Firebase settings) the app collects the messages
+// the server queued for this install every 30 minutes and whenever it opens.
 public class InboxJob extends JobService {
     static final int JOB = 7;
     static final String CHANNEL = "paisafolio";
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("pf", Context.MODE_PRIVATE); }
 
-    // A 256-bit secret that identifies this install to the server.
+    static String fcmToken(Context c) { return prefs(c).getString("fcmToken", null); }
+
+    static void setFcmToken(Context c, String t) {
+        if (t == null || t.equals(fcmToken(c))) return;
+        prefs(c).edit().putString("fcmToken", t).apply();
+        if (on(c)) setOn(c, true);
+    }
+
+    // The Firebase token, or else a 256-bit secret that identifies this install to the server.
     static String token(Context c) {
+        String f = fcmToken(c);
+        if (f != null) return f;
         String t = prefs(c).getString("pushToken", null);
         if (t == null) {
             byte[] b = new byte[32];
@@ -52,7 +63,7 @@ public class InboxJob extends JobService {
     static void setOn(Context c, boolean on) {
         prefs(c).edit().putBoolean("push", on).apply();
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (!on) { js.cancel(JOB); return; }
+        if (!on || fcmToken(c) != null) { js.cancel(JOB); return; }
         js.schedule(new JobInfo.Builder(JOB, new ComponentName(c, InboxJob.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPeriodic(30 * 60 * 1000L)
@@ -72,7 +83,7 @@ public class InboxJob extends JobService {
     }
 
     static synchronized void check(Context c) {
-        if (!on(c)) return;
+        if (!on(c) || fcmToken(c) != null) return;
         HttpURLConnection h = null;
         try {
             h = (HttpURLConnection) new URL(MainActivity.HOME + "api/push").openConnection();

@@ -1734,9 +1734,19 @@ function syncNotifSub(){
 async function refreshPushDevice(){
   syncNotifSub();
   const uid = supabaseUser && supabaseUser.id;
+  if (uid && nativePush() && !pushToken()) return firstAskNative();
   if (!uid || _pushFor === uid || !pushReady()) return;
   _pushFor = uid;
   try { await subscribePush(); } catch (e) { _pushFor = null; }
+}
+// In the Android app, ask once after the first sign-in instead of waiting for Settings.
+async function firstAskNative(){
+  try { if (localStorage.getItem('pf_notif_asked')) return; localStorage.setItem('pf_notif_asked', '1'); } catch (e) { return; }
+  try {
+    if (!(await askNativeNotif())) return;
+    await subscribePush(); PaisafolioAndroid.setPush(true); syncNotifSub();
+    toast('Notifications are on. Change them in Settings.', 'success');
+  } catch (e) {}
 }
 async function forgetPushDevice(){
   const token = pushToken();

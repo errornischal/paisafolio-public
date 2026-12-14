@@ -1,0 +1,16 @@
+// Maven Central via its mirrors (the main host rate-limits shared build machines).
+pluginManagement {
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        maven { url 'https://repo1.maven.org/maven2/' }
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        maven { url 'https://repo1.maven.org/maven2/' }
+    }
+}
+rootProject.name = 'paisafolio'

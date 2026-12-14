@@ -2,6 +2,12 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.12.0 (Dec 14 2026): APK 2.3.0, Google's sign-in sheet and Firebase push
+- The Android app now builds with Gradle (android/build.gradle), so it can use Google's libraries.
+- "Continue with Google" in the app opens Google's own account sheet (Credential Manager) with names and photos. If that fails on a phone, the old account list is the fallback.
+- Firebase push is back for instant notifications: the server sends data messages (api/_fcm.js, FIREBASE_SERVICE_ACCOUNT) and the app shows them even when closed. Until the app's Firebase settings and the server key are in place, the 30-minute inbox check keeps working.
+- After the first sign-in, the app asks for notification permission by itself (once) and turns notifications on if allowed.
+
 ## v6.11.1 (Dec 14 2026): Google sign-in shows Paisafolio
 - The redirect URIs are now on the Google client, so SB_GOOGLE_DIRECT is on again: the Google screen says "continue to Paisafolio" instead of the Supabase address. Checked live.
 

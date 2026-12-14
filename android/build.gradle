@@ -1,0 +1,57 @@
+// Build: KEYSTORE=path KS_PASS=password ./build.sh  (writes paisafolio.apk)
+// Firebase settings come from firebase.properties next to this file (not committed);
+// without it the app falls back to the background inbox check.
+plugins { id 'com.android.application' version '8.7.3' }
+
+def fb = new Properties()
+def fbFile = file('firebase.properties')
+if (fbFile.exists()) fbFile.withInputStream { fb.load(it) }
+def q = { String k -> '"' + (fb.getProperty(k) ?: '') + '"' }
+
+android {
+    namespace 'app.paisafolio'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'app.paisafolio'
+        minSdk 26
+        targetSdk 35
+        versionCode 7
+        versionName '2.3.0'
+        buildConfigField 'String', 'FB_APP_ID', q('appId')
+        buildConfigField 'String', 'FB_API_KEY', q('apiKey')
+        buildConfigField 'String', 'FB_PROJECT_ID', q('projectId')
+        buildConfigField 'String', 'FB_SENDER_ID', q('senderId')
+    }
+    buildFeatures { buildConfig true }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        java.srcDirs = ['src']
+        res.srcDirs = ['res']
+    }
+    signingConfigs {
+        release {
+            storeFile System.getenv('KEYSTORE') ? file(System.getenv('KEYSTORE')) : null
+            storePassword System.getenv('KS_PASS')
+            keyAlias 'paisafolio'
+            keyPassword System.getenv('KS_PASS')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    lint { checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+}

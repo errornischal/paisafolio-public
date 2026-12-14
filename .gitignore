@@ -18,3 +18,6 @@ android/*.apk
 *.keystore
 *.jks
 android/*.idsig
+android/firebase.properties
+android/.gradle/
+android/local.properties
