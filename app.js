@@ -10006,9 +10006,19 @@ function registerSW(){
     if(e.data&&e.data.type==='SW_UPDATED'){loadAppVersion();offerAppUpdate();}
   });
 }
+// Android phones get the real app (APK); other devices get the browser's install prompt.
+const APK_PHONE = /android/i.test(navigator.userAgent) && !window.PaisafolioAndroid;
+if (APK_PHONE) (document.readyState === 'loading' ? (f => document.addEventListener('DOMContentLoaded', f)) : (f => f()))(() => {
+  const it = el('installItem'); if (!it) return;
+  it.style.display = 'flex';
+  it.querySelector('.s-item-name').textContent = 'Download the Android app';
+  it.querySelector('.s-item-sub').textContent = 'Paisafolio for Android, 0.6 MB';
+});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;const it=el('installItem');if(it)it.style.display='flex';});
-window.addEventListener('appinstalled',()=>{deferredPrompt=null;const it=el('installItem');if(it)it.style.display='none';toast('App installed!','success');});
-async function installApp(){if(!deferredPrompt){toast('Use your browser menu → "Add to Home Screen"');return;}deferredPrompt.prompt();const r=await deferredPrompt.userChoice;deferredPrompt=null;if(r&&r.outcome==='accepted')toast('Installing…','success');}
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;const it=el('installItem');if(it&&!APK_PHONE)it.style.display='none';toast('App installed!','success');});
+async function installApp(){
+  if(APK_PHONE){location.href='/Paisafolio.apk';toast('Downloading. Open the file to install it.','success');return;}
+  if(!deferredPrompt){toast('Use your browser menu → "Add to Home Screen"');return;}deferredPrompt.prompt();const r=await deferredPrompt.userChoice;deferredPrompt=null;if(r&&r.outcome==='accepted')toast('Installing…','success');}
 // ONBOARDING
 // GUIDED TOUR: spotlights real elements. The hole is one box-shadow with a huge spread.
 const TOUR = [

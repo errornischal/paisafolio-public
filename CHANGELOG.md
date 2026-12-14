@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.12.1 (Dec 14 2026): "Install" downloads the real Android app
+- On Android phones, Settings > "Download the Android app" downloads Paisafolio.apk (served from the site, always the latest build; android/build.sh copies it) instead of making a Chrome shortcut. Other devices keep the browser's install option; inside the app the row is hidden.
+
 ## v6.12.0 (Dec 14 2026): APK 2.3.0, Google's sign-in sheet and Firebase push
 - The Android app now builds with Gradle (android/build.gradle), so it can use Google's libraries.
 - "Continue with Google" in the app opens Google's own account sheet (Credential Manager) with names and photos. If that fails on a phone, the old account list is the fallback.
