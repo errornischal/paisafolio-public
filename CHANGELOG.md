@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.5.0 (Dec 14 2026)
+- Navigation put back the way it was, as the owner asked: header with AI, search, hide balance, theme and account buttons; 7 tabs in the phone bottom bar; the plain 7-item sidebar on desktop. The Menu drawer is gone.
+- Kept the later fixes: no cloud push per tab tap, Android bar colours follow the theme, charts redraw when balances are hidden.
+
 ## v6.4.0 (Dec 14 2026)
 - Font sizes tidied: every half-pixel size rounded to a whole pixel (198 spots in styles.css, app.js, index.html). 29 distinct sizes became 21. Checked all 7 pages at 360/390/768/1024/1440px and all 15 sheets at 360px: no overflow, no errors.
 
