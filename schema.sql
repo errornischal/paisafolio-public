@@ -901,10 +901,10 @@ comment on column public.habits.log             is 'Daily ticks: {"YYYY-MM-DD": 
 comment on column public.portfolio_shares.scopes is 'Any of networth, assets, goals, habits, spends, debts. Empty array shares nothing.';
 
 -- ═══════════════════════════════════════════════════════════════════════
--- 16. ROLES AND AI PROVIDERS
--- profiles.role: no client policy may UPDATE it (it grants admin).
--- ai_providers: holds API keys and has NO client policy, so the public anon key
--- can never read it. Only api/_aiconfig.js reads it, with the service role.
+-- 16. ROLES
+-- profiles.role is left from the removed admin page; no client policy may UPDATE it.
+-- Folio now uses each user's own AI key, kept on their device, so the old
+-- ai_providers table (which held server-side keys) is dropped.
 -- ═══════════════════════════════════════════════════════════════════════
 
 alter table public.profiles
@@ -916,8 +916,7 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 -- profiles_update_own lets a user write any column of their own row, so the role is
--- guarded here: requests made with a user's token cannot set or change it. The
--- admin API (service role) and the SQL editor (postgres) still can.
+-- guarded here: requests made with a user's token cannot set or change it.
 create or replace function public.guard_profile_role()
 returns trigger
 language plpgsql
@@ -949,33 +948,7 @@ do $$ begin
     check (avatar_url is null or (char_length(avatar_url) <= 2048 and avatar_url ~ '^https://')) not valid;
 exception when duplicate_object then null; end $$;
 
--- Make yourself the administrator. Run this once, with your own sign-in address
--- (matched against auth.users, which a user cannot edit, not profiles.email):
---   update public.profiles set role = 'admin'
---    where user_id = (select id from auth.users where email = 'you@example.com');
--- Check it took:
---   select user_id, email, role from public.profiles where role = 'admin';
-
-create table if not exists public.ai_providers (
-  provider    text primary key,
-  api_key     text,
-  enabled     boolean not null default true,
-  models      jsonb not null default '[]',
-  priority    int not null default 0,
-  jobs        jsonb,
-  referer     text,
-  updated_at  timestamptz not null default now()
-);
-
-alter table public.ai_providers enable row level security;
-
--- No policies on purpose: the anon key is refused, the service role bypasses RLS.
-
-revoke all on public.ai_providers from anon, authenticated;
-
-drop trigger if exists trg_touch_ai_providers on public.ai_providers;
-create trigger trg_touch_ai_providers before update on public.ai_providers
-  for each row execute function public.touch_updated_at();
+drop table if exists public.ai_providers cascade;
 
 
 -- ═══════════════════════════════════════════════════════════════════════

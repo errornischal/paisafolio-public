@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.7.0 (Dec 14 2026)
+- Admin page removed entirely: admin.html, admin.js, api/admin.js, the server-side key store (api/_aiconfig.js, api/_adminAuth.js) and their styles.
+- Folio now runs on each user's own AI key. Settings > Folio > Your AI Key: pick a provider, paste a key, Check key (lists the models that key can run), pick a model, Save.
+  - Providers: OpenAI, Anthropic (Claude), DeepSeek, xAI (Grok), Google Gemini, Groq, Cerebras, Mistral, OpenRouter (hundreds of models), Together, Cohere. Free or paid.
+  - The key is kept only on that device (not synced, not in exports or backups). Each request passes it through /api/ai to the provider; the server never stores or logs it.
+  - If the chosen model is busy, Folio tries the provider's other recommended models.
+  - Without a key, Folio says so and offers an "Add your AI key" button; auto-categorising simply stays off.
+- schema.sql now drops the old ai_providers table, which held the keys entered in the admin page.
+
 ## v6.6.0 and Android 2.1.0 (Dec 14 2026)
 - Launcher icon smaller: the logo inside the Android icon went from 90% to 74% of its canvas, the themed (monochrome) icon from 80% to 66%, and the installed web app now has its own padded maskable icon.
 - New splash on Android: a soft amber glow fades in behind the logo, the logo eases up into place, and the "Paisafolio" wordmark rises in under it. The glow breathes slowly while the page loads, then the logo lifts slightly and the whole screen fades into the app. It plays the same on every Android version and honours the system animation setting.

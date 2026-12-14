@@ -6002,7 +6002,7 @@ async function copyBuildInfo(){
   catch(e){toast(BUILD_ID,'success');}
   haptic('tap');
 }
-function renderSettings(){renderCurrGrid();updateAuthUI();syncAdminVisibility();['hideBalance','haptics','reduceMotion'].forEach(k=>{const t=el('tog-'+k);if(t){t.className='toggle'+(state.settings[k]?' on':'');t.setAttribute('aria-checked',state.settings[k]?'true':'false');}});const lu=el('lastUpdated');if(lu)lu.textContent=state.lastUpdated?'Synced: '+new Date(state.lastUpdated).toLocaleTimeString():'Never';el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',state.settings.theme==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',state.settings.theme==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',state.settings.theme==='light');syncAppLockUI();renderHapticSeg();renderAiSettings();syncAiEntryPoints();syncBuildStamp();}
+function renderSettings(){renderCurrGrid();updateAuthUI();['hideBalance','haptics','reduceMotion'].forEach(k=>{const t=el('tog-'+k);if(t){t.className='toggle'+(state.settings[k]?' on':'');t.setAttribute('aria-checked',state.settings[k]?'true':'false');}});const lu=el('lastUpdated');if(lu)lu.textContent=state.lastUpdated?'Synced: '+new Date(state.lastUpdated).toLocaleTimeString():'Never';el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',state.settings.theme==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',state.settings.theme==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',state.settings.theme==='light');syncAppLockUI();renderHapticSeg();renderAiSettings();syncAiEntryPoints();syncBuildStamp();}
 let rateEditCode=null;
 function renderCurrGrid(){
   const sub=el('currencySub');
@@ -6108,6 +6108,73 @@ function toggleAiPref(k){
   if(!now.bubble&&!now.header)toast('Folio is still in Settings and the command palette','success');
 }
 function setAiSpeed(v){setAiPref('speed',v);haptic('tap');renderAiSettings();}
+// YOUR AI KEY: kept on this device only (not in state, so never synced, exported or backed up).
+const AI_KEY_STORE='pf_ai_byok';
+function aiByok(){try{const v=JSON.parse(localStorage.getItem(AI_KEY_STORE)||'null');return v&&v.provider&&v.key&&v.model?v:null;}catch(e){return null;}}
+let _aiProviders=null,_aiKeyModels=null;
+async function loadAiProviders(){
+  if(_aiProviders)return _aiProviders;
+  const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'providers'})});
+  const d=await res.json();if(!res.ok||!d||!Array.isArray(d.providers))throw new Error('providers');
+  return(_aiProviders=d.providers);
+}
+function aiKeyMsg(t,bad){const m=el('aiKeyMsg');if(m){m.textContent=t||'';m.classList.toggle('bad',!!bad);}}
+async function openAiKey(){
+  openModal('aiKeyModal');
+  const cur=aiByok(),sel=el('aiKeyProvider');
+  el('aiKeyInput').value=cur?cur.key:'';
+  el('aiKeyRemove').style.display=cur?'':'none';
+  _aiKeyModels=null;el('aiKeyModelRow').style.display='none';el('aiKeySave').style.display='none';aiKeyMsg('');
+  try{
+    const list=await loadAiProviders();
+    sel.innerHTML=list.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
+    sel.value=cur?cur.provider:'gemini';
+    aiKeyProviderChanged(true);
+    if(cur)checkAiKey(cur.model);
+  }catch(e){aiKeyMsg('Could not load the provider list. Check your connection.',true);}
+}
+function aiKeyProviderChanged(keep){
+  const p=(_aiProviders||[]).find(x=>x.id===el('aiKeyProvider').value);
+  const a=el('aiKeyGet');if(a){a.href=p&&p.console||'#';a.style.display=p&&p.console?'':'none';}
+  const n=el('aiKeyNote');if(n)n.textContent=p&&p.note||'';
+  if(!keep)aiKeyEdited();
+}
+function aiKeyEdited(){_aiKeyModels=null;el('aiKeyModelRow').style.display='none';el('aiKeySave').style.display='none';aiKeyMsg('');}
+async function checkAiKey(want){
+  const provider=el('aiKeyProvider').value,key=(el('aiKeyInput').value||'').trim();
+  if(key.length<8){aiKeyMsg('Paste your API key first.',true);return;}
+  const btn=el('aiKeyCheck');btn.disabled=true;aiKeyMsg('Checking…');
+  try{
+    const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'models',byok:{provider,key}})});
+    let d=null;try{d=await res.json();}catch(e){}
+    if(!res.ok||!d||!Array.isArray(d.models)){aiKeyMsg((d&&d.error)||'Could not check that key.',true);return;}
+    if(!d.models.length){aiKeyMsg('That key works, but it has no chat models.',true);return;}
+    _aiKeyModels=d.models;
+    const p=(_aiProviders||[]).find(x=>x.id===provider)||{};
+    const ids=d.models.map(m=>m.id);
+    const pick=(want&&ids.includes(want)&&want)||(p.suggest||[]).find(x=>ids.includes(x))||(d.models.find(m=>m.free)||d.models[0]).id;
+    el('aiKeyModel').innerHTML=d.models.map(m=>`<option value="${esc(m.id)}">${esc(m.label&&m.label!==m.id?m.label+' ('+m.id+')':m.id)}${m.free?' · free':''}</option>`).join('');
+    el('aiKeyModel').value=pick;
+    el('aiKeyModelRow').style.display='';el('aiKeySave').style.display='';
+    aiKeyMsg('Key works. '+d.models.length+' model'+(d.models.length===1?'':'s')+' available.');
+  }catch(e){aiKeyMsg('Could not reach the server. Check your connection.',true);}
+  finally{btn.disabled=false;}
+}
+function saveAiKey(){
+  const provider=el('aiKeyProvider').value,key=(el('aiKeyInput').value||'').trim(),model=el('aiKeyModel').value;
+  if(!_aiKeyModels||!model){aiKeyMsg('Check the key first.',true);return;}
+  try{localStorage.setItem(AI_KEY_STORE,JSON.stringify({provider,key,model}));}catch(e){toast('Could not save on this device','error');return;}
+  haptic('success');closeModal('aiKeyModal');renderAiSettings();toast('AI key saved on this device','success');
+}
+function removeAiKey(){
+  try{localStorage.removeItem(AI_KEY_STORE);}catch(e){}
+  haptic('tap');closeModal('aiKeyModal');renderAiSettings();toast('AI key removed','success');
+}
+function aiKeyLabel(){
+  const b=aiByok();if(!b)return'';
+  const p=(_aiProviders||[]).find(x=>x.id===b.provider);
+  return (p?p.label:b.provider)+' · '+b.model;
+}
 function renderAiSettings(){
   const p=aiPrefs();
   const tb=el('tog-aiBubble');
@@ -6119,6 +6186,7 @@ function renderAiSettings(){
     seg.innerHTML=[['instant','Instant'],['fast','Fast'],['normal','Normal'],['slow','Slow']]
       .map(([v,l])=>`<button class="seg-3-btn${p.speed===v?' on':''}" onclick="event.stopPropagation();setAiSpeed('${jsAttr(v)}')">${l}</button>`).join('');
   }
+  const ks=el('aiKeySub');if(ks)ks.textContent=aiByok()?aiKeyLabel():'Not set. Folio needs a key from any AI provider';
   const sub=el('aiStatusSub');
   if(sub)sub.textContent=aiThread.length?(aiThread.filter(t=>t.role==='user').length+' question'+(aiThread.filter(t=>t.role==='user').length!==1?'s':'')+' this session'):'Ask about anything in the app';
 }
@@ -11700,10 +11768,11 @@ function catFromReply(reply,kind){
 }
 // With `spendId`, the answer goes to the saved row.
 async function askCatAi(note,kind,key,seq,spendId){
+  const byok=aiByok();if(!byok)return null;
   const cats=(kind==='income'?INCOME_CATS:SPEND_CATS).map(c=>({id:c.id,label:c.label}));
   try{
     const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({task:'categorise',note,kind,categories:cats})});
+      body:JSON.stringify({task:'categorise',note,kind,categories:cats,byok})});
     const data=await res.json();
     const reply=res.ok?((data&&data.category)||(data&&data.propose?{propose:data.propose}:null)):null;
     if(res.ok){
@@ -12925,6 +12994,8 @@ async function sendAI(){
   if(!q)return;
   inp.value='';autoGrowAI();
   aiThread.push({role:'user',text:q});
+  const byok=aiByok();
+  if(!byok){aiThread.push({role:'model',text:'Folio needs your AI key.',error:true,setup:true,detail:'Add a key from any AI provider (Google Gemini, OpenAI, Claude, Groq and more). Free keys work.'});renderAIThread();return;}
   aiBusy=true;
   renderAIThread(true);
   try{
@@ -12935,6 +13006,7 @@ async function sendAI(){
         snapshot:fitSnapshot(aiSnapshot()),
         // Everything before this turn, so follow-ups have something to attach to.
         history:aiThread.slice(0,-1).slice(-12).map(t=>({role:t.role,text:aiHistoryText(t)})),
+        byok,
       }),
     });
     let data=null;try{data=await res.json();}catch(e){}
@@ -13012,7 +13084,7 @@ function renderAIThread(thinking){
   }
   let html=aiThread.map((t,mi)=>{
     if(t.role==='user')return `<div class="ai-msg user">${esc(t.text)}</div>`;
-    if(t.error)return `<div class="ai-msg err">${esc(t.text)}${t.detail?`<span class="ai-err-detail">${esc(t.detail)}</span>`:''}</div>`;
+    if(t.error)return `<div class="ai-msg err">${esc(t.text)}${t.detail?`<span class="ai-err-detail">${esc(t.detail)}</span>`:''}${t.setup?`<button class="ai-open" onclick="closeModal('aiModal');openAiKey()">Add your AI key${svgIcon('chevron',14)}</button>`:''}</div>`;
     const revealing=t.shown!==undefined&&t.shown<t.text.length;
     const body=revealing?t.text.slice(0,t.shown):t.text;
     const extra=!revealing&&t.blocks&&t.blocks.length?aiBlocksHtml(mi,t):'';
@@ -13649,7 +13721,6 @@ async function init(){
   try{pruneCustomCats();}catch(e){}
   // Measure after layout.
   requestAnimationFrame(()=>positionNavIndicator());
-  syncAdminVisibility();
   restorePage();
   updateCurrLabels();renderAll();renderTicker();renderCurrGrid();renderSettings();updateSyncLabel();
   bindPnlPills();bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();setupPullRefresh();watchSwitchRows();setupModalDrag();setupRipple();setupAiBubble();syncAiEntryPoints();setupAuthKeyListeners();
@@ -13968,26 +14039,6 @@ function exportHindsightCSV(){
 }
 
 
-// ADMIN
-// The panel is admin.html; this only decides whether to show the link. admin.html and
-// api/admin.js check again.
-let _isAdmin=false;
-async function refreshAdminRole(){
-  _isAdmin=false;
-  try{
-    if(typeof sbClient!=='undefined'&&sbClient&&typeof supabaseUser!=='undefined'&&supabaseUser){
-      const {data}=await sbClient.from('profiles').select('role').eq('user_id',supabaseUser.id).maybeSingle();
-      _isAdmin=!!(data&&data.role==='admin');
-    }
-  }catch(e){ _isAdmin=false; }
-  syncAdminVisibility();
-  return _isAdmin;
-}
-function syncAdminVisibility(){
-  const row=el('adminSettingsRow');
-  if(row)row.style.display=_isAdmin?'':'none';
-}
-function openAdminPage(){window.location.href='admin.html';}
 
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.addEventListener('load',()=>{try{syncChartFallbacks();bindScrollHints();}catch(e){}});

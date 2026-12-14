@@ -203,7 +203,6 @@ function initSupabase() {
       const prevUser = supabaseUser;
       supabaseUser = session?.user || null;
       updateAuthUI();
-      try { if (typeof refreshAdminRole === 'function') refreshAdminRole(); } catch (e) {}
       if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && supabaseUser && !prevUser) {
         authListenerHandledInitialSession = true;
         // Only a user-initiated sign-in may prompt.
@@ -240,7 +239,6 @@ function initSupabase() {
         supabaseUser = session?.user || supabaseUser || null;
       }
       updateAuthUI();
-      try { if (typeof refreshAdminRole === 'function') refreshAdminRole(); } catch (e) {}
       // Yield once so an in-flight auth callback can claim this sign-in; pulling twice
       // would skip the merge prompt.
       await Promise.resolve();

@@ -950,7 +950,7 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 /* Scroll chaining
    Inner lists hand the gesture on at their ends; sheets and pages contain it.
      inner list → page or sheet;  sheet → nothing;  page → no rubber-band */
-.spend-list,.tm-list,.goal-link-list,.sync-pending-list,.admin-modellist,.curr-list,.ai-thread,.cmdk-results,.alloc-body,.assets-table-wrap,.habit-scroll,.custom-select-dropdown,.ccy-sel-dropdown,.coin-suggestions{overscroll-behavior-y:auto}
+.spend-list,.tm-list,.goal-link-list,.sync-pending-list,.curr-list,.ai-thread,.cmdk-results,.alloc-body,.assets-table-wrap,.habit-scroll,.custom-select-dropdown,.ccy-sel-dropdown,.coin-suggestions{overscroll-behavior-y:auto}
 /* Set inline by relaxScrollChaining() on scrollers not named above. */
 
 /* Candlestick skeleton. */
@@ -2238,6 +2238,12 @@ body.no-anim .nav-item.active svg{animation:none}
   color:var(--text);border-bottom-left-radius:5px}
 .ai-msg.err{align-self:flex-start;background:var(--red-bg);color:var(--red);font-weight:600;
   display:flex;flex-direction:column;gap:5px}
+.aik-link{display:inline-block;margin-top:7px;font-size:12px;font-weight:700;color:var(--accent);text-decoration:none}
+.aik-note{display:block;margin-top:3px;font-size:11px;color:var(--text3)}
+.aik-check{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
+.aik-msg{min-height:18px;margin:10px 2px;font-size:12px;color:var(--green);line-height:1.5}
+.aik-msg.bad{color:var(--red)}
+.aik-remove{display:block;width:100%;margin-top:10px;padding:12px;background:none;border:none;color:var(--red);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .ai-err-detail{font-weight:500;color:var(--text2);font-size:11px;line-height:1.5}
 .ai-msg p{margin:0 0 7px}
 .ai-msg p:last-child{margin-bottom:0}
@@ -2872,107 +2878,12 @@ body.no-anim .needs-dot{animation:none}
   letter-spacing:.4px;padding:3px 9px;cursor:pointer}
 .etx-live-btn:active{opacity:.6}
 
-/* Admin */
-#page-admin .card{margin:0 12px 8px;padding:14px}
-.admin-card{position:relative}
-.admin-p{font-size:11px;color:var(--text2);line-height:1.6;margin:6px 0 10px}
-.admin-note{font-size:10px;color:var(--text3);margin-top:10px;padding-top:9px;border-top:1px solid var(--border)}
-.admin-hint{font-size:10px;color:var(--text3);line-height:1.5;margin-top:5px}
-.admin-dim{color:var(--text3);font-weight:600}
-.admin-loading,.admin-err{font-size:12px;color:var(--text3);padding:26px 12px;text-align:center}
-.admin-err{color:var(--red)}
-.admin-chain{display:flex;align-items:flex-start;gap:9px;padding:7px 0;border-bottom:1px solid var(--border)}
-.admin-chain:last-of-type{border-bottom:none}
-.admin-chain-l{flex:none;width:96px;font-size:10px;font-weight:700;color:var(--text3);padding-top:3px}
-.admin-chain>div{display:flex;flex-wrap:wrap;gap:4px}
-.admin-chip{font-size:10px;font-weight:700;background:var(--bg3);color:var(--text2);
-  border-radius:999px;padding:3px 8px}
-.admin-chip.cool{opacity:.5}
-.admin-chip.pick{display:inline-flex;align-items:center;gap:5px;background:var(--accent-glow);color:var(--accent)}
-.admin-chip.pick button{background:none;border:none;color:inherit;font-size:12px;line-height:1;cursor:pointer;padding:0}
-.admin-prov.off{opacity:.72}
-.admin-prov-hdr{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:11px}
-.admin-prov-name{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--text)}
-.admin-prov-note{font-size:10px;color:var(--text3);margin-top:3px;line-height:1.5}
-.admin-prov-links{flex:none;display:flex;flex-direction:column;gap:3px;text-align:right}
-.admin-prov-links a{font-size:10px;font-weight:700;color:var(--accent);text-decoration:none}
-.admin-pill{font-size:8px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;
-  padding:2px 6px;border-radius:999px}
-.admin-pill.on{background:rgba(0,200,150,.15);color:var(--green)}
-.admin-pill.off{background:var(--bg3);color:var(--text3)}
-.admin-pill.none{background:rgba(255,77,106,.12);color:var(--red)}
-.admin-mask{font-size:9px;font-weight:600;color:var(--text3);text-transform:none;letter-spacing:0}
-.admin-grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.admin-models{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
-.admin-models-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
-.admin-chosen{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}
-.admin-modellist{max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;
-  background:var(--bg3);border-radius:9px;padding:6px;margin-top:6px}
-.admin-model{display:flex;align-items:center;gap:6px;width:100%;background:none;border:none;
-  border-radius:7px;padding:6px 8px;font-family:var(--font);font-size:11px;font-weight:600;
-  color:var(--text2);text-align:left;cursor:pointer}
-.admin-model:active{opacity:.6}
-.admin-model.picked{background:var(--accent-glow);color:var(--accent);font-weight:800}
-.admin-model span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.admin-model i{flex:none;font-style:normal;font-size:8px;font-weight:800;padding:2px 5px;border-radius:4px}
-.admin-model i.free{background:rgba(0,200,150,.16);color:var(--green)}
-.admin-model i.paid{background:var(--bg2);color:var(--text3)}
-.admin-model i.ctx{background:var(--bg2);color:var(--text3)}
-.admin-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:12px}
-.admin-btn{background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:7px 12px;
-  font-family:var(--font);font-size:11px;font-weight:700;color:var(--text2);cursor:pointer;
-  text-decoration:none;display:inline-block}
-.admin-btn:active{opacity:.6}
-.admin-btn[disabled]{opacity:.4;cursor:default}
-.admin-btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
-.admin-btn.danger{border-color:var(--red);color:var(--red)}
-.admin-toggle{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--text2);margin-left:auto}
-.admin-result{font-size:10px;color:var(--text3);margin-top:8px;line-height:1.5;word-break:break-word}
-.admin-ok{color:var(--green);font-weight:700}
-.admin-bad{color:var(--red);font-weight:700}
-.admin-users{display:flex;flex-direction:column}
-.admin-user{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
-.admin-user:last-child{border-bottom:none}
-.admin-user-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.admin-user-name{font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.admin-user-sub{font-size:10px;color:var(--text3);white-space:nowrap;display:flex;min-width:0}
-.admin-user-email{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.admin-user-joined{flex-shrink:0}
-.admin-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:8px}
-.admin-stat{background:var(--bg3);border-radius:10px;padding:10px}
-.admin-stat-n{font-size:17px;font-weight:800;color:var(--text)}
-.admin-stat-l{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.8px;text-transform:uppercase;margin-top:2px}
-.admin-msg{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:60;
-  background:var(--card);border:1px solid var(--border);border-radius:10px;padding:9px 14px;
-  font-size:11px;font-weight:700;color:var(--text);opacity:0;pointer-events:none;transition:.18s}
-.admin-msg.show{opacity:1}
-.admin-msg.err{border-color:var(--red);color:var(--red)}
-
 /* The category field. Folio chooses it, so it reports rather than asks. */
 .cat-readonly{display:flex;align-items:center;gap:9px;background:var(--bg3);
   border:1px solid var(--border);border-radius:11px;padding:11px 12px;min-height:44px}
 .cat-readonly-dot{width:9px;height:9px;border-radius:50%;flex:none}
 .cat-readonly-lbl{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
-/* admin.html has no app shell; its own header and gate. */
-.adm-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
-  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--glass);
-  backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
-.adm-back,.adm-top-btn{flex:none;width:34px;height:34px;border-radius:10px;display:flex;
-  align-items:center;justify-content:center;background:var(--bg3);border:1px solid var(--border);
-  color:var(--text2);cursor:pointer;text-decoration:none}
-.adm-back:active,.adm-top-btn:active{opacity:.6}
-.adm-top-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
-.adm-top-t b{font-size:13px;font-weight:800;color:var(--text)}
-.adm-top-t span{font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
-.adm-main{max-width:480px;margin:0 auto;padding:12px 0 calc(24px + env(safe-area-inset-bottom))}
-.adm-main .card{margin:0 12px 8px;padding:14px}
-.adm-gate{text-align:center;padding:56px 26px}
-.adm-gate-ico{width:54px;height:54px;border-radius:16px;margin:0 auto 14px;display:flex;
-  align-items:center;justify-content:center;background:var(--accent-glow);color:var(--accent)}
-.adm-gate h1{font-size:17px;font-weight:800;color:var(--text);margin:0 0 7px}
-.adm-gate p{font-size:12px;color:var(--text2);line-height:1.6;margin:0 0 16px}
 
 /* DESKTOP EDGES: placed last so the phone spacing rules above don't re-add gutters. */
 @media(min-width:880px){

@@ -1,13 +1,48 @@
-// AI providers: seven free tiers behind one interface. Model ids come from each
-// provider's models endpoint via the admin page, since hard-coded ids keep being
-// retired. Keys live in the ai_providers table, read server-side only.
+// AI providers behind one interface. Each user brings their own key; it arrives with the
+// request and is never stored. Model ids come from each provider's models endpoint.
 
 const OPENAI_SHAPE = 'openai';
 const GOOGLE_SHAPE = 'google';
 const COHERE_SHAPE = 'cohere';
+const ANTHROPIC_SHAPE = 'anthropic';
 
 // `jobs`: chat = long context and reasoning; quick = lowest latency.
 const PROVIDERS = {
+  openai: {
+    label: 'OpenAI',
+    shape: OPENAI_SHAPE,
+    base: 'https://api.openai.com/v1',
+    console: 'https://platform.openai.com/api-keys',
+    note: 'Paid. GPT models.',
+    suggest: ['gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'],
+    // The list also holds audio, image and embedding models.
+    chatOnly: (id) => /^(gpt|o\d|chatgpt)/.test(id) && !/audio|realtime|tts|transcribe|image|search|embed/.test(id),
+  },
+  anthropic: {
+    label: 'Anthropic (Claude)',
+    shape: ANTHROPIC_SHAPE,
+    base: 'https://api.anthropic.com/v1',
+    console: 'https://console.anthropic.com/settings/keys',
+    note: 'Paid. Claude models.',
+    suggest: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-haiku-4-5'],
+  },
+  deepseek: {
+    label: 'DeepSeek',
+    shape: OPENAI_SHAPE,
+    base: 'https://api.deepseek.com',
+    console: 'https://platform.deepseek.com/api_keys',
+    note: 'Paid, very cheap.',
+    suggest: ['deepseek-chat'],
+  },
+  xai: {
+    label: 'xAI (Grok)',
+    shape: OPENAI_SHAPE,
+    base: 'https://api.x.ai/v1',
+    console: 'https://console.x.ai/',
+    note: 'Paid. Grok models.',
+    suggest: [],
+    chatOnly: (id) => !/image|vision-only|embed/.test(id),
+  },
   gemini: {
     label: 'Google Gemini',
     shape: GOOGLE_SHAPE,
@@ -15,7 +50,6 @@ const PROVIDERS = {
     console: 'https://aistudio.google.com/app/apikey',
     docs: 'https://ai.google.dev/gemini-api/docs',
     note: 'Largest free context. Best for the assistant reading a whole snapshot.',
-    jobs: { chat: 100, quick: 40 },
     suggest: ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-3-flash-preview'],
   },
   groq: {
@@ -25,7 +59,6 @@ const PROVIDERS = {
     console: 'https://console.groq.com/keys',
     docs: 'https://console.groq.com/docs/models',
     note: 'Fastest responses by a wide margin. Best for tagging as you type.',
-    jobs: { chat: 70, quick: 100 },
     suggest: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
   },
   cerebras: {
@@ -35,7 +68,6 @@ const PROVIDERS = {
     console: 'https://cloud.cerebras.ai/platform/',
     docs: 'https://inference-docs.cerebras.ai/',
     note: 'Also very fast. A good second pair of hands for quick jobs.',
-    jobs: { chat: 60, quick: 90 },
     suggest: [],
   },
   mistral: {
@@ -45,7 +77,6 @@ const PROVIDERS = {
     console: 'https://console.mistral.ai/api-keys/',
     docs: 'https://docs.mistral.ai/getting-started/models/models_overview/',
     note: 'Strong general text, good at languages other than English.',
-    jobs: { chat: 80, quick: 70 },
     suggest: ['mistral-small-latest'],
   },
   openrouter: {
@@ -55,7 +86,6 @@ const PROVIDERS = {
     console: 'https://openrouter.ai/keys',
     docs: 'https://openrouter.ai/models?max_price=0',
     note: 'One key, many models. Free ones end in :free. Useful as a catch-all.',
-    jobs: { chat: 50, quick: 50 },
     suggest: [],
     // OpenRouter asks callers to identify themselves.
     extraHeaders: (cfg) => ({
@@ -74,7 +104,6 @@ const PROVIDERS = {
     console: 'https://api.together.ai/settings/api-keys',
     docs: 'https://docs.together.ai/docs/serverless-models',
     note: 'Signup credits rather than a standing free tier. Keep it last.',
-    jobs: { chat: 40, quick: 40 },
     suggest: [],
   },
   cohere: {
@@ -84,7 +113,6 @@ const PROVIDERS = {
     console: 'https://dashboard.cohere.com/api-keys',
     docs: 'https://docs.cohere.com/v2/docs/models',
     note: 'Trial keys are rate limited but steady. Structured replies are its strength.',
-    jobs: { chat: 45, quick: 60 },
     suggest: ['command-a-03-2025', 'command-r7b-12-2024'],
   },
 };
@@ -200,7 +228,34 @@ async function callCohereShape(pv, cfg, model, req, signal) {
   return { text };
 }
 
+async function callAnthropicShape(pv, cfg, model, req, signal) {
+  const messages = (req.turns || []).map((t) => ({
+    role: t.role === 'model' ? 'assistant' : 'user', content: t.text,
+  }));
+  const body = {
+    model, messages,
+    max_tokens: req.maxTokens || 1200,
+    temperature: req.temperature == null ? 0.7 : req.temperature,
+  };
+  if (req.system) body.system = req.system;
+  const res = await fetch(pv.base + '/messages', {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let detail = '';
+    try { detail = (await res.text()).slice(0, 300); } catch { /* body already gone */ }
+    throw httpError(res.status, detail);
+  }
+  const data = await res.json();
+  const text = ((data && data.content) || []).map((b) => b && b.type === 'text' && b.text).filter(Boolean).join('').trim();
+  if (!text) throw httpError(502, 'Empty reply');
+  return { text };
+}
+
 const SHAPES = {
+  [ANTHROPIC_SHAPE]: callAnthropicShape,
   [OPENAI_SHAPE]: callOpenAIShape,
   [GOOGLE_SHAPE]: callGoogleShape,
   [COHERE_SHAPE]: callCohereShape,
@@ -234,6 +289,9 @@ async function listModels(providerId, cfg) {
     if (pv.shape === GOOGLE_SHAPE) {
       url = pv.base + '/models';
       headers = { 'x-goog-api-key': cfg.apiKey };
+    } else if (pv.shape === ANTHROPIC_SHAPE) {
+      url = pv.base + '/models?limit=100';
+      headers = { 'x-api-key': cfg.apiKey, 'anthropic-version': '2023-06-01' };
     } else if (pv.shape === COHERE_SHAPE) {
       url = pv.base + '/v1/models?page_size=200';
       headers = { Authorization: 'bearer ' + cfg.apiKey };
@@ -284,6 +342,9 @@ function normaliseModels(providerId, pv, data) {
       const eps = m.endpoints || [];
       if (eps.length && !eps.includes('chat')) return;
     }
+    // Embedding, speech, OCR and safety models cannot chat.
+    if (/embed|moderation|whisper|tts|ocr|rerank|guard|transcri/i.test(id)) return;
+    if (pv.chatOnly && !pv.chatOnly(id)) return;
     out.push(entry);
   });
   out.sort((a, b) => a.id.localeCompare(b.id));

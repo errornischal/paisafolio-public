@@ -1,16 +1,14 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v6.6.0';
+const VERSION = 'paisafolio-v6.7.0';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
 // Network-first so a deploy always wins over the cache.
 const SHELL_PATHS = new Set([
   '/', '/index.html', '/styles.css', '/app.js', '/supabase.js', '/sb-config.js',
-  '/admin.html', '/admin.js',
   '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
 ]);
-// Network-first like the shell, but not precached: almost nobody opens it.
 const SHELL_URLS = ['./', './index.html', './styles.css', './app.js', './supabase.js', './sb-config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 // Self-hosted, precached and served cache-first: the bytes never change for a given filename.

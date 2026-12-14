@@ -1,43 +1,48 @@
-// Chat proxy. Keys live in server env/db and never reach app.js, which anyone can read.
-const { callProvider, PROVIDERS } = require('./_providers.js');
+// Chat proxy. Each user sends their own provider key with the request; it is used for that
+// one call and never stored or logged.
+const { callProvider, listModels, PROVIDERS } = require('./_providers.js');
 const { limited } = require('./_limit.js');
 
 // Provider errors sometimes echo part of the key; never let that reach the logs.
 function redact(msg) {
   return String(msg || '').replace(/\b(sk|gsk|csk|pk|rk)[-_][A-Za-z0-9_-]{6,}|\bAIza[0-9A-Za-z_-]{10,}|\bBearer\s+\S+/g, '[redacted]').slice(0, 200);
 }
-const { loadConfig, planFor, markFailed, markOk } = require('./_aiconfig.js');
 
-// First real answer across the job's providers and models; `via` says which key served it.
-async function runAI(job, request, timeoutMs) {
-  const config = await loadConfig();
-  const plan = planFor(job, config);
-  if (!plan.length) {
-    const e = new Error('no-providers');
+// The user's own provider, key and model, checked before use.
+function readByok(body) {
+  const b = body && body.byok;
+  if (!b || typeof b !== 'object') return null;
+  const provider = String(b.provider || '');
+  const key = String(b.key || '').trim();
+  const model = String(b.model || '').trim();
+  if (!Object.prototype.hasOwnProperty.call(PROVIDERS, provider)) return null;
+  if (key.length < 8 || key.length > 400 || /\s/.test(key)) return null;
+  if (model && (model.length > 160 || !/^[\w.:/@+-]+$/.test(model))) return null;
+  return { provider, key, model };
+}
+
+async function runAI(byok, request, timeoutMs) {
+  if (!byok || !byok.model) {
+    const e = new Error('no-key');
     e.noProviders = true;
     throw e;
   }
-  let lastStatus = 502, lastMsg = '';
-  for (const row of plan) {
-    for (const model of row.models) {
-      try {
-        const out = await callProvider(row.id, row.cfg, model, request, timeoutMs);
-        markOk(row.id);
-        return { text: out.text, via: row.id, model };
-      } catch (err) {
-        lastStatus = err.status || 502;
-        lastMsg = err.message || '';
-        console.error('[ai]', job, row.id, model, lastStatus, redact(lastMsg));
-        markFailed(row.id, lastStatus);
-        // A malformed request fails the same on every model; move to the next provider.
-        if (!err.retriable) break;
-      }
+  // The chosen model first; if it is busy or gone, the provider's other recommended ones.
+  const pv = PROVIDERS[byok.provider];
+  const models = [byok.model, ...((pv && pv.suggest) || []).filter((m) => m !== byok.model)].slice(0, 3);
+  let last;
+  for (const model of models) {
+    try {
+      const out = await callProvider(byok.provider, { apiKey: byok.key }, model, request, timeoutMs);
+      return { text: out.text, via: byok.provider, model };
+    } catch (err) {
+      last = err;
+      console.error('[ai]', byok.provider, model, err.status || 502, redact(err.message));
+      // A refused key or malformed request fails the same on every model.
+      if (!err.retriable || err.status === 401 || err.status === 403) break;
     }
   }
-  const e = new Error(lastMsg || 'All providers failed');
-  e.status = lastStatus;
-  e.allFailed = true;
-  throw e;
+  throw last;
 }
 
 const DEFAULT_ORIGINS = [
@@ -111,7 +116,7 @@ const SYSTEM = [
   '  inside Paisafolio. Never introduce yourself as Gemini, Google, Bard, or any other',
   '  product name, and never sign off as one.',
   '- If someone directly asks which company\'s model runs you, say Folio runs on a',
-  '  third-party language model through Paisafolio\'s own server, and leave it there. Do not',
+  '  language model from the AI provider the user connected, and leave it there. Do not',
   '  name the vendor, and do not deny that one exists or claim to be something you are not.',
   '- You are not a person. Do not claim feelings, memories between sessions, or a life',
   '  outside this app.',
@@ -289,6 +294,31 @@ module.exports = async function handler(req, res) {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
   if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Bad request body.' });
+  const byok = readByok(body);
+
+  // Provider list for the settings screen.
+  if (String(body.task || '') === 'providers') {
+    return res.status(200).json({
+      providers: Object.entries(PROVIDERS).map(([id, p]) => ({
+        id, label: p.label, console: p.console, note: p.note, suggest: p.suggest || [],
+      })),
+    });
+  }
+
+  // Models the user's key can run; doubles as a key check.
+  if (String(body.task || '') === 'models') {
+    if (!byok) return res.status(400).json({ error: 'Enter a valid key.' });
+    try {
+      const models = await listModels(byok.provider, { apiKey: byok.key });
+      return res.status(200).json({ models: models.slice(0, 400) });
+    } catch (err) {
+      const st = (err && err.status) || 502;
+      console.error('[ai:models]', byok.provider, st, redact(err && err.message));
+      return res.status(st === 401 || st === 403 ? 401 : 502).json({
+        error: st === 401 || st === 403 ? 'That key was refused. Check it and try again.' : 'Could not reach that provider. Try again.',
+      });
+    }
+  }
 
   // Categorise one note
   if (String(body.task || '') === 'categorise') {
@@ -302,7 +332,7 @@ module.exports = async function handler(req, res) {
 
     const listed = clean.map((c) => `${c.id}: ${c.label}`).join('\n');
     try {
-      const out = await runAI('quick', {
+      const out = await runAI(byok, {
         system: CATEGORISE_SYSTEM,
         turns: [{ role: 'user', text: `Categories:\n${listed}\n\nNote: ${note}` }],
         maxTokens: 800,
@@ -325,7 +355,7 @@ module.exports = async function handler(req, res) {
       }
       return res.status(200).json({ category: null, via: out.via });
     } catch (err) {
-      if (err && err.noProviders) return res.status(503).json({ error: 'No AI provider is configured.' });
+      if (err && err.noProviders) return res.status(503).json({ error: 'No AI key set.', setup: true });
       console.error('[ai:cat]', redact(err && err.message));
       return res.status(502).json({ error: 'Could not categorise that.' });
     }
@@ -355,7 +385,7 @@ module.exports = async function handler(req, res) {
   });
 
   try {
-    const out = await runAI('chat', {
+    const out = await runAI(byok, {
       system: SYSTEM,
       turns,
       // Covers reasoning tokens on thinking models too.
@@ -366,19 +396,20 @@ module.exports = async function handler(req, res) {
   } catch (err) {
     if (err && err.noProviders) {
       return res.status(503).json({
-        error: 'Folio is not set up yet.',
-        detail: 'Add at least one AI provider key in the admin page, or set one as an environment variable.',
+        error: 'Folio needs your AI key.',
+        detail: 'Add a key from any AI provider in Settings, under Folio. Free keys work.',
         setup: true,
       });
     }
     const status = (err && err.status) || 502;
     // Upstream errors can name the key; log the detail, return a short reason.
     const reason =
-      status === 429 ? 'Every AI provider is rate limiting right now. Try again shortly.'
+      status === 429 ? 'Your AI provider is rate limiting this key. Try again shortly.'
       : status === 408 ? 'The AI service took too long. Try again.'
       : status === 400 ? 'The AI service rejected that request.'
-      : (status === 401 || status === 403) ? 'The AI keys were refused. Check them in the admin page.'
-      : status === 404 ? 'No usable AI model is available on these keys.'
+      : (status === 401 || status === 403) ? 'Your AI key was refused. Check it in Settings, under Folio.'
+      : status === 404 ? 'That model is not available on your key. Pick another in Settings.'
+      : status === 402 ? 'Your AI account is out of credit.'
       : 'The AI service is busy right now. Try again in a moment.';
     console.error('[ai]', status, redact(err && err.message));
     return res.status(status === 429 ? 429 : 502).json({ error: reason });
