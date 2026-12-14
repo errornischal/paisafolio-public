@@ -88,6 +88,11 @@ What changed and why, newest first, for the owner to review.
 - Interest maths (simple, compound, flat, part-paid, from due date).
 - Average cost and realized P&L.
 - Server security: price APIs, cron secret, admin role guard, AI limits.
+- Reports page at 360px; Ask Folio chat at 320 to 1280px.
+- Hide balance: no amount shows on any page, sheet, tooltip or chart axis.
+- CSV exports: names starting with = + - @ are neutralised for Excel.
+- App updates: an open app offers "New version ready", and Reload moves to
+  the new version and deletes the old cache.
 
 ## Open question for the owner
 - Debt repayments reduce principal before interest. Many lenders take
