@@ -2,6 +2,18 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.0 (Dec 14, 2026)
+- Switching tabs no longer saves your whole data, and no longer starts a
+  cloud sync 1.5 s later when you're signed in. Before, every tab tap
+  re-sent all 7 tables to the server. The last page you were on is still
+  remembered.
+- Faster pages with lots of data. Tested with 6,000 spends, 3,000
+  transactions and 3 years of history, at phone-level CPU speed:
+  - Spending page: 228 ms → 153 ms.
+  - How: month lookups and date labels are cached, and the card arrival
+    animation and the tab indicator no longer force extra layout passes.
+- A broken date now shows blank instead of the words "Invalid Date".
+
 ## Android 2.0.2 (Dec 14, 2026)
 - Security: the app's native bridge (biometric lock, hide-from-recents,
   haptics, save to Downloads) now answers only while the screen shows

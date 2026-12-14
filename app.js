@@ -2849,8 +2849,9 @@ function goPage(p,dir){if(p===currentPage){window.scrollTo({top:0,behavior:'smoo
   np.style.setProperty('--page-dx',(goingRight?14:-14)+'px');
   window.scrollTo(0,0);np.classList.add('active');
   currentPage=p;markNav(p);
-  positionNavIndicator(p);
-  state.settings.lastPage=p;saveState();try{localStorage.setItem('paisafolio_lastpage',p);}catch(e){}
+  requestAnimationFrame(()=>positionNavIndicator(p));  // after render, so layout runs once
+  // Device-only and kept under its own key; a full save here meant a cloud push per tab tap.
+  state.settings.lastPage=p;try{localStorage.setItem('paisafolio_lastpage',p);}catch(e){}
   renderAnimated(()=>{if(p==='dash')renderDashboard();if(p==='assets')renderAssets();if(p==='spend')renderSpend();if(p==='debts')renderDebts();if(p==='plan')renderPlan();if(p==='analytics')renderAnalytics();if(p==='settings')renderSettings();});playPageArrival('page-'+p);}
 function restorePage(){let p;try{p=localStorage.getItem('paisafolio_lastpage');}catch(e){}if(!p)p=state.settings.lastPage;if(!p||p==='dash'||!el('page-'+p))return;
   document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));
@@ -2906,9 +2907,10 @@ function playPageArrival(pageId){
   if(motionOff())return;
   const page=el(pageId);if(!page)return;
   const targets=page.querySelectorAll('[data-arrive]');
+  // Remove all, reflow once, then re-add: one layout instead of one per card.
+  targets.forEach(n=>n.classList.remove('arrive'));
+  if(targets.length)void page.offsetWidth;  // restart the animations
   targets.forEach((n,i)=>{
-    n.classList.remove('arrive');
-    void n.offsetWidth;                      // restart the animation
     n.style.setProperty('--arrive-delay',(i*55)+'ms');
     n.classList.add('arrive');
     if(!n._arriveBound){n._arriveBound=true;n.addEventListener('animationend',e=>{if(e.target===n)n.classList.remove('arrive');});}
@@ -10067,7 +10069,8 @@ function catLabel(c){return{crypto:'Crypto',stock:'Stock',commodity:'Commodity',
 function clip(t,n){t=String(t||'').trim();return t.length>n?t.slice(0,n-1).trim()+'\u2026':t;}
 function stripParens(s){return(s||'').replace(/\s*\([^)]*\)\s*$/,'').trim();}
 function svgIcon(name,size=16){return(ICONS[name]||ICONS.box).replace('<svg ',`<svg width="${size}" height="${size}" `);}
-function formatDate(d){if(!d)return'';try{return new Date(d).toLocaleDateString('en',{month:'short',day:'numeric',year:'numeric'});}catch(e){return d;}}
+const _fmtDateIntl=new Intl.DateTimeFormat('en',{month:'short',day:'numeric',year:'numeric'});
+function formatDate(d){if(!d)return'';try{return _fmtDateIntl.format(new Date(d));}catch(e){return'';}}
 function toast(msg,type=''){const t=el('toast');if(t){t.classList.remove('with-undo');clearTimeout(t._hideTimer);}const ic=type==='success'?'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>':type==='error'?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.25"/><line x1="12" y1="7.25" x2="12" y2="13"/><circle cx="12" cy="16.9" r="1.15" fill="currentColor" stroke="none"/></svg>':'';t.innerHTML=ic+'<span>'+esc(msg)+'</span>';t.className='toast '+(type||'');t.classList.add('show');announce(msg);clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2600);}
 function announce(msg){const s=el('srAnnounce');if(s)s.textContent=msg;}
 
@@ -11462,7 +11465,11 @@ function learnCategory(note,cat,kind){
 }
 
 // Month keys
-function monthKey(d){const x=d instanceof Date?d:new Date(d);return isNaN(x)?null:x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');}
+const _mkCache=new Map();
+function monthKey(d){
+  // Stored dates are strings and lists re-ask for the same ones; parse each once.
+  if(typeof d==='string'){let k=_mkCache.get(d);if(k===undefined){if(_mkCache.size>50000)_mkCache.clear();k=monthKey(new Date(d));_mkCache.set(d,k);}return k;}
+  const x=d instanceof Date?d:new Date(d);return isNaN(x)?null:x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');}
 function monthLabel(k){
   const [y,m]=String(k||'').split('-').map(Number);
   if(!y||!m)return '';
