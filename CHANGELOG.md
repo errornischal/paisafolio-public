@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.3.0 (Dec 14, 2026)
+- Holdings with many transactions open fast. The history table shows the
+  newest 100 rows, with a "Show all 1,513 transactions" button underneath.
+  - Totals at the bottom still count every transaction.
+  - Tested with 1,500 transactions at phone speed: opening went from 2.0 s
+    to 0.23 s.
+- The history is now sorted by date, newest first. Before, it was in the
+  order entries were typed, so a back-dated entry jumped to the top.
+
 ## v6.2.8 (Dec 14, 2026)
 - Goals, on the 29th to 31st of a month:
   - The projection chart showed months like "Jan, Mar, Mar, May, May".

@@ -1259,6 +1259,8 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 @media(max-width:879px){.assets-table-wrap{scrollbar-width:thin}}
 table.atable{width:100%;border-collapse:collapse;font-size:12px}
 table.tx-history-table{min-width:640px}
+.tx-more-row td{padding:10px 8px;text-align:left;cursor:default}
+.tx-more-btn{position:sticky;left:8px;background:none;border:1px solid var(--border);color:var(--accent);font:inherit;font-size:11px;font-weight:700;padding:7px 12px;border-radius:9px;cursor:pointer}
 /* Auto column widths; notes capped. */
 table.tx-history-table.tx-narrow{min-width:0}
 table.tx-narrow .atype-chip{letter-spacing:.2px;padding:2px 5px;font-size:8.5px}

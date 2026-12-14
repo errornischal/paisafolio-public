@@ -4444,12 +4444,20 @@ async function deleteAllPickerTx(){const a=state.assets.find(x=>x.id===ctxAssetI
     trackPnLHistory();saveState();
   });
   closeModal('assetEditPickerModal');renderAll();haptic('tap');}
+const TX_ROWS_CAP=100;let _txShowAllFor=null;
+function showAllTxRows(id){
+  _txShowAllFor=id;const sc=document.querySelector('#assetDetailModal .modal-sheet'),y=sc?sc.scrollTop:0;
+  openAssetDetail(id);if(sc)requestAnimationFrame(()=>{sc.scrollTop=y;});
+}
 function buildTxTable(txs,a){const baseUnit=a.unit||'unit';
   // A bank account has no quantity or rate columns.
   const noQty=assetNoQty(a),isCash=assetIsCash(a);
 let buyAmt=0,sellAmt=0,realizedPnl=0,totalBoughtQty=0,sellQtyTotal=0,incomeAmt=0;
   const isCommodity=!!a.commodityId;
-  const rows=txs.map(t=>{const isSell=t.txType==='sell',isInc=t.txType==='income';const q=t.qty||0;const per=t.perUnit||(q?t.amount/q:0);if(isInc){incomeAmt+=t.amount||0;}else if(isSell){sellAmt+=t.amount;sellQtyTotal+=q;if(t.realized!=null)realizedPnl+=t.realized;}else{buyAmt+=t.amount;totalBoughtQty+=q;}
+  // Totals use every row; only the newest TX_ROWS_CAP are drawn until asked.
+  const cap=_txShowAllFor===a.id?Infinity:TX_ROWS_CAP;
+  const rows=txs.map((t,i)=>{const isSell=t.txType==='sell',isInc=t.txType==='income';const q=t.qty||0;const per=t.perUnit||(q?t.amount/q:0);if(isInc){incomeAmt+=t.amount||0;}else if(isSell){sellAmt+=t.amount;sellQtyTotal+=q;if(t.realized!=null)realizedPnl+=t.realized;}else{buyAmt+=t.amount;totalBoughtQty+=q;}
+    if(i>=cap)return'';
     const sellColor=t.realized==null?'var(--text)':(t.realized>0?'var(--green)':t.realized<0?'var(--red)':'var(--text)');
     const dispUnit=t.enteredUnit||baseUnit;
     const dispQty=t.enteredQty!=null?t.enteredQty:(q?q:null);
@@ -4498,7 +4506,7 @@ let buyAmt=0,sellAmt=0,realizedPnl=0,totalBoughtQty=0,sellQtyTotal=0,incomeAmt=0
   const curPriceEach=getAssetCurrentPrice(a);
   const heldValue=curPriceEach!==null?curPriceEach*netQty:null;
   const unitHeaderCell=isCommodity?'<th>Unit</th>':'';
-  const table=`<table class="atable tx-history-table${noQty?' tx-narrow':''}"><thead><tr><th>Date</th><th>Type</th>${noQty?'':'<th>Qty</th>'}${unitHeaderCell}${noQty?'':'<th>Amount/Qty</th>'}<th>${noQty?'Amount':'Total Amount'}</th><th>Notes</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  const table=`<table class="atable tx-history-table${noQty?' tx-narrow':''}"><thead><tr><th>Date</th><th>Type</th>${noQty?'':'<th>Qty</th>'}${unitHeaderCell}${noQty?'':'<th>Amount/Qty</th>'}<th>${noQty?'Amount':'Total Amount'}</th><th>Notes</th><th></th></tr></thead><tbody>${rows}${txs.length>cap?`<tr class="tx-more-row"><td colspan="${5+(noQty?0:2)+(isCommodity?1:0)}"><button class="tx-more-btn" onclick="showAllTxRows('${jsAttr(a.id)}')">Show all ${txs.length.toLocaleString('en')} transactions</button></td></tr>`:''}</tbody></table>`;
   // Summary sits outside the table so it wraps to the sheet width. Three shapes: cash,
   // property, unit holdings.
   const cells=isCash?[
@@ -7367,7 +7375,7 @@ function saveLiqTransfer(from,amtNPR){
   toast(fmt(amtNPR)+' moved to '+stripParens(to.name),'success');
   openAssetDetail(from.id);
 }
-function openAssetDetail(id){const a=state.assets.find(x=>x.id===id);if(!a)return;parkPnlCal();detailAssetId=id;txMode=null;txUnit=null;txCashChoice=null;liqMode=null;const cv=getAssetCurrentValue(a),pnl=getAssetPnL(a),pp=getAssetPnLPct(a),cp=getAssetCurrentPrice(a),pos=pnl===null||pnl>=0,txs=txsForAsset(a).slice().reverse(),type=ASSET_TYPES.find(t=>t.id===a.category)||ASSET_TYPES[5],img=a.coinImage||'';
+function openAssetDetail(id){const a=state.assets.find(x=>x.id===id);if(!a)return;parkPnlCal();detailAssetId=id;txMode=null;txUnit=null;txCashChoice=null;liqMode=null;const cv=getAssetCurrentValue(a),pnl=getAssetPnL(a),pp=getAssetPnLPct(a),cp=getAssetCurrentPrice(a),pos=pnl===null||pnl>=0,txs=txsForAsset(a).slice().reverse().sort((x,y)=>(Date.parse(y.date)||0)-(Date.parse(x.date)||0)),type=ASSET_TYPES.find(t=>t.id===a.category)||ASSET_TYPES[5],img=a.coinImage||'';
   // P&L beside the value it is a gain on.
   const adPnl=(a.category!=='liquidity'&&pnl!==null)
     ? `<span class="ad-pl ${pos?'up':'dn'}">${pos?'+':''}${fmt(pnl)}${pp!==null?` (${pos?'+':''}${pp.toFixed(2)}%)`:''}</span>`
