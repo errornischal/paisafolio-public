@@ -195,6 +195,7 @@ function initSupabase() {
   }
   try {
     sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    finishGoogleRedirect();
 
     // Tells the getSession() fallback that the listener already took this session.
     let authListenerHandledInitialSession = false;
@@ -841,7 +842,47 @@ async function nativeGoogleSignIn() {
   return false;
 }
 
-// Redirect OAuth; onAuthStateChange picks up the session on return.
+// Web: go to Google directly (not via Supabase) so Google names this site, then
+// trade the returned ID token for a session. The nonce is hashed for Google, raw for Supabase.
+const GSI_KEY = 'pf_gsi';
+function gsiRedirectUri() { return window.location.origin + '/'; }
+async function sha256Hex(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+}
+async function googleDirectSignIn() {
+  const cid = window.SB_GOOGLE_CLIENT;
+  if (!cid || !window.crypto || !crypto.subtle || !crypto.getRandomValues) return false;
+  const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+  const nonce = rnd(), st = rnd();
+  try { sessionStorage.setItem(GSI_KEY, JSON.stringify({ n: nonce, s: st, at: Date.now() })); } catch (e) { return false; }
+  const q = new URLSearchParams({
+    client_id: cid, redirect_uri: gsiRedirectUri(), response_type: 'id_token',
+    scope: 'openid email profile', nonce: await sha256Hex(nonce), state: st, prompt: 'select_account',
+  });
+  window.location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q.toString());
+  return true;
+}
+// Runs once at boot: finishes a direct Google sign-in if Google just sent us back.
+async function finishGoogleRedirect() {
+  const h = window.location.hash || '';
+  if (!/[#&](id_token|error)=/.test(h) || !/[#&]state=/.test(h)) return;
+  const p = new URLSearchParams(h.slice(1));
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(GSI_KEY) || 'null'); sessionStorage.removeItem(GSI_KEY); } catch (e) {}
+  try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+  if (!saved || saved.s !== p.get('state') || Date.now() - saved.at > 15 * 60 * 1000) return;
+  if (!p.get('id_token')) {
+    if (p.get('error') !== 'access_denied') toast('Google sign-in failed: ' + p.get('error'), 'error');
+    return;
+  }
+  try {
+    const { error } = await sbClient.auth.signInWithIdToken({ provider: 'google', token: p.get('id_token'), nonce: saved.n });
+    if (error) toast('Google sign-in failed: ' + error.message, 'error');
+  } catch (e) { toast('Google sign-in failed', 'error'); }
+}
+
+// Fallback: Supabase's redirect OAuth; onAuthStateChange picks up the session on return.
 async function signInWithGoogle() {
   if (!sbClient) {
     toast(sbClientMissingMsg ? sbClientMissingMsg() : 'Cloud sign-in unavailable in this preview', 'error');
@@ -851,6 +892,7 @@ async function signInWithGoogle() {
   if (btn) { btn.disabled = true; }
   markInteractiveSignIn();
   if (await nativeGoogleSignIn()) { if (btn) btn.disabled = false; return; }
+  if (await googleDirectSignIn()) return;
   try {
     const { error } = await sbClient.auth.signInWithOAuth({
       provider: 'google',

@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.8.0 (Dec 14 2026)
+- Google sign-in on the website now goes straight to Google and comes back to paisafolio.vercel.app, then trades Google's ID token for a session (with a nonce). Google's screen now names paisafolio.vercel.app instead of the Supabase address, and shows "Paisafolio" once Google verifies the app's branding. The Android app keeps its native account picker.
+- New Privacy Policy (privacy.html) and Terms of Service (terms.html) pages, needed for Google's brand verification. Linked under the sign-in sheet and at the bottom of Settings.
+- New email templates for Supabase (sign-up, invite, magic link, email change, password reset, code): plain content, no box, no outer spacing.
+
 ## v6.7.1 (Dec 14 2026): new accounts
 - The app now uses the new Supabase project (Mumbai) and the new Google sign-in client, both under paisafolio@gmail.com. Unique's and Tika's data was copied over with the same user IDs; everyone else was removed.
 - supabase.js no longer carries a built-in copy of the old project's address and key; it reads only sb-config.js.

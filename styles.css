@@ -1150,6 +1150,9 @@ tr.unsynced td:first-child{background-image:var(--sync-cloud)}
 .auth-logo{width:58px;height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;overflow:hidden;background:#f5a623;}
 .auth-title{font-size:19px;font-weight:800;color:var(--text);text-align:center;margin-bottom:4px}
 .auth-sub{font-size:12px;color:var(--text3);text-align:center;margin-bottom:18px}
+.auth-legal{font-size:11px;line-height:1.5;color:var(--text3);text-align:center;margin-top:10px}
+.auth-legal a,.settings-legal a{color:var(--text2);text-decoration:underline;text-underline-offset:2px}
+.settings-legal{display:flex;justify-content:center;gap:8px;font-size:12px;color:var(--text3);margin-top:12px}
 .auth-tabs{display:flex;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:3px;gap:3px;margin-bottom:16px}
 .auth-tab{flex:1;border:none;background:none;font-family:var(--font);font-size:12px;font-weight:600;color:var(--text3);padding:8px;border-radius:8px;cursor:pointer;transition:.18s}
 .auth-tab.active{background:var(--accent-fill);color:var(--accent-ink)}
