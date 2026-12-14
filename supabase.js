@@ -852,7 +852,8 @@ async function sha256Hex(t) {
 }
 async function googleDirectSignIn() {
   const cid = window.SB_GOOGLE_CLIENT;
-  if (!cid || !window.crypto || !crypto.subtle || !crypto.getRandomValues) return false;
+  // Off until the site's address is an authorized redirect URI on the Google client.
+  if (!window.SB_GOOGLE_DIRECT || !cid || !window.crypto || !crypto.subtle || !crypto.getRandomValues) return false;
   const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
   const nonce = rnd(), st = rnd();
   try { sessionStorage.setItem(GSI_KEY, JSON.stringify({ n: nonce, s: st, at: Date.now() })); } catch (e) { return false; }

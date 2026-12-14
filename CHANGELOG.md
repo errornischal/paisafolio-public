@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.10.1 (Dec 14 2026): Google sign-in works again
+- The website's direct Google sign-in hit redirect_uri_mismatch because the site's address is not yet on the Google client. It is now behind SB_GOOGLE_DIRECT (off), so sign-in uses Supabase's Google flow again. Turn it on after adding https://paisafolio.vercel.app/ as an authorized redirect URI.
+
 ## v6.10.0 (Dec 14 2026): notifications
 - Settings > Notifications turns on push for this browser (Chrome, Edge, Firefox, Android Chrome, installed iPhone app). Each device picks its own kinds: bills, debts, daily summary, weekly summary, monthly report, goal milestones, big market moves, news.
 - Web Push is sent by the server itself (api/_webpush.js, RFC 8291 encryption with a VAPID key derived from CRON_SECRET), so no Firebase setup is needed for the website.
