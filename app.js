@@ -8170,8 +8170,8 @@ function freqDays(freq){return{daily:1,weekly:7,monthly:30,quarterly:91,yearly:3
 // Imported rules may have no frequency.
 const FREQ_LABELS={daily:'Daily',weekly:'Weekly',monthly:'Monthly',quarterly:'Quarterly',yearly:'Yearly'};
 function freqLabel(f){return FREQ_LABELS[f]||'Monthly';}
-// Months and years advance on the calendar, clamped to month end.
-function nextDueAfter(dateStr,freq){
+// Months and years advance on the calendar, clamped to month end; `anchor` (the start date) keeps a 31st on the 31st.
+function nextDueAfter(dateStr,freq,anchor){
   const src=String(dateStr||'').slice(0,10);
   const d=new Date(src+'T12:00:00');
   if(isNaN(d))return addDays(todayStr(),freqDays(freq));
@@ -8179,7 +8179,8 @@ function nextDueAfter(dateStr,freq){
   else if(freq==='weekly')d.setDate(d.getDate()+7);
   else{
     const months={monthly:1,quarterly:3,yearly:12}[freq]||1;
-    const day=d.getDate();
+    const aDay=+String(anchor||'').slice(8,10);
+    const day=aDay>=1&&aDay<=31?Math.max(aDay,d.getDate()):d.getDate();
     d.setDate(1);
     d.setMonth(d.getMonth()+months);
     const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
@@ -8286,7 +8287,7 @@ async function runDueRecurs(silent){
       if(recurKind(r)==='bill')executeRecurBill(r,dueIso);
       else{await executeRecurOnce(r,dueIso);touchedAssets=true;}
       r.runCount=(r.runCount||0)+1;
-      r.nextDue=nextDueAfter(r.nextDue,r.freq);
+      r.nextDue=nextDueAfter(r.nextDue,r.freq,r.start);
       ran++;guard++;
     }
   }
@@ -8340,7 +8341,7 @@ function logRecurAsCash(r,when){
   else{targetAsset={id:uid(),category:'liquidity',name:r.name,ticker:null,coinId:null,coinImage:null,commodityId:null,unit:null,isNepse:false,propertyType:null,liquidityType:'Recurring Contribution',icon:'banknote',qty:null,buyPrice:null,currentPrice:null,value:amountNPR,interest:null,maturity:null,date:null,notes:'Auto-created by recurring investment "'+r.name+'"'};state.assets.push(targetAsset);}
   state.transactions.push({id:uid(),assetId:targetAsset.id,name:r.name,category:'liquidity',icon:'banknote',coinImage:null,amount:amountNPR,qty:null,txType:'buy',recurId:r.id,date:when});
 }
-function runRecurNow(id){const r=state.recurs.find(x=>x.id===id);if(!r)return;executeRecurOnce(r).then(()=>{r.runCount=(r.runCount||0)+1;r.nextDue=nextDueAfter(r.nextDue||todayStr(),r.freq);saveState();trackPnLHistory();renderAll();haptic('success');toast('Recorded this cycle for '+r.name,'success');});}
+function runRecurNow(id){const r=state.recurs.find(x=>x.id===id);if(!r)return;executeRecurOnce(r).then(()=>{r.runCount=(r.runCount||0)+1;r.nextDue=nextDueAfter(r.nextDue||todayStr(),r.freq,r.start);saveState();trackPnLHistory();renderAll();haptic('success');toast('Recorded this cycle for '+r.name,'success');});}
 // Local calendar day, not UTC.
 function todayStr(){return dayKey(new Date());}
 // Date inputs are local days; noon avoids timezone edges.
