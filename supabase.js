@@ -760,6 +760,22 @@ function schedulePush() {
   syncDebounceTimer = setTimeout(pushToCloud, 1500); // 1.5s debounce
 }
 
+// Back after 5+ minutes away: push ours, then pull what other devices changed.
+// Skipped while a sheet is open, since a pull replaces local state.
+let hiddenSince = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenSince = Date.now(); return; }
+  const away = hiddenSince ? Date.now() - hiddenSince : 0;
+  hiddenSince = 0;
+  if (away < 5 * 60 * 1000 || !supabaseUser || !sbClient || !navigator.onLine) return;
+  const busy = () => window.syncPaused || pushInFlight || document.body.classList.contains('modal-open');
+  if (busy()) return;
+  clearTimeout(syncDebounceTimer);
+  pushToCloud()
+    .then(() => { if (!busy() && !lastSyncError) return pullFromCloud().then(() => { try { renderAll(); } catch (e) {} }); })
+    .catch(() => {});
+});
+
 // Redirect OAuth; onAuthStateChange picks up the session on return.
 async function signInWithGoogle() {
   if (!sbClient) {

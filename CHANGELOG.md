@@ -2,6 +2,14 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.4 (Dec 14, 2026)
+- When you come back to the app after 5 minutes or more (signed in and
+  online), it now sends your changes and then fetches changes made on your
+  other devices. Before, it only fetched at start-up or when you pressed
+  refresh.
+  - It waits if a form is open, so nothing you're typing is replaced.
+  - If sending fails, it does not fetch, so your unsent changes are kept.
+
 ## v6.2.3 (Dec 14, 2026)
 - Multi-device safety fix for cloud sync. Before: suppose a phone was left
   open in the background while you added things on a laptop. When the phone
