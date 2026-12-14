@@ -11,7 +11,7 @@ module.exports = async function handler(req, res) {
   if (foreignOrigin(req)) return res.status(403).json({ error: 'Origin not allowed.' });
   if (req.method === 'GET') {
     const dev = String(req.headers['x-device'] || '');
-    if (!dev) return res.status(200).json({ web: web.publicKey() });
+    if (!dev) return res.status(200).json({ web: web.publicKey(), android: require('./_fcm.js').configured() });
     return inbox(req, res, dev);
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST.' });

@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.13.0 (Dec 14 2026): APK 2.4.0, instant notifications
+- The app now has its Firebase settings (from the owner's google-services.json, kept in android/firebase.properties, not committed) and the server has FIREBASE_SERVICE_ACCOUNT, so Android notifications arrive the moment they are sent.
+- GET /api/push also says whether Android push is set up (android: true/false).
+- The site's Android download (Paisafolio.apk) is 2.4.0.
+
 ## v6.12.1 (Dec 14 2026): "Install" downloads the real Android app
 - On Android phones, Settings > "Download the Android app" downloads Paisafolio.apk (served from the site, always the latest build; android/build.sh copies it) instead of making a Chrome shortcut. Other devices keep the browser's install option; inside the app the row is hidden.
 
