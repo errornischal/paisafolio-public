@@ -1981,6 +1981,14 @@ function saveState(){
   _saveTimer=setTimeout(()=>{_saveTimer=null;flushSave();},SAVE_DEBOUNCE_MS);
   schedulePush();
 }
+// Price refreshes save locally every time but push at most every 10 minutes;
+// they only move today's net worth, which the server job also records.
+let _pricePushAt=0;
+function savePriceState(){
+  if(Date.now()-_pricePushAt>=600000){_pricePushAt=Date.now();saveState();return;}
+  _savePending=true;
+  if(!_saveTimer)_saveTimer=setTimeout(()=>{_saveTimer=null;flushSave();},SAVE_DEBOUNCE_MS);
+}
 // Write now, whatever is pending. Safe to call when nothing is.
 function flushSave(){
   if(!_savePending)return;
@@ -2365,7 +2373,7 @@ async function fetchPrices(manual){const ids=new Set(['bitcoin','ethereum','bina
   // Always overlay accurate metal spot prices (works even if CoinGecko is down)
   await fetchMetals();
   await fetchNepse();
-  if(cgOk||Object.keys(livePrices).length){state.lastUpdated=new Date().toISOString();lastPriceTs=Date.now();priceFailCount=0;persistPrices();trackPnLHistory();saveState();renderAll();renderTicker();updateSyncLabel();if(manual)toast('Prices updated','success');}
+  if(cgOk||Object.keys(livePrices).length){state.lastUpdated=new Date().toISOString();lastPriceTs=Date.now();priceFailCount=0;persistPrices();trackPnLHistory();savePriceState();renderAll();renderTicker();updateSyncLabel();if(manual)toast('Prices updated','success');}
   else{priceFailCount++;updateSyncLabel();renderTicker();if(manual){toast('Price service busy, will retry shortly','error');}else if(priceFailCount<=4){clearTimeout(window._priceRetry);window._priceRetry=setTimeout(()=>fetchPrices(false),Math.min(30000,4000*priceFailCount));}}}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 // Fall back only when the function is missing (404/405, HTML, network), not on upstream errors.

@@ -2,6 +2,16 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.2.2 (Dec 14, 2026)
+- Live prices refresh every 90 seconds. Each refresh used to start a full
+  cloud sync (about 11 requests), so roughly 440 requests an hour while the
+  app was open and signed in.
+  - Now a price refresh still saves on the phone every time, but syncs to
+    the cloud at most once every 10 minutes.
+  - Your own edits still sync right away.
+  - Price-only changes just move today's net worth, which the server job
+    also records.
+
 ## v6.2.1 (Dec 14, 2026)
 - Sync bug fixed: every cloud sync re-uploaded all your transactions, even
   unchanged ones. A sync is meant to send only what changed. Each
