@@ -652,8 +652,8 @@ tr.unsynced{box-shadow:inset 3px 0 0 var(--sync-mark)}
 tr.unsynced td:first-child{position:relative;
   background-repeat:no-repeat;background-position:right 6px center;background-size:20px 20px}
 tr.unsynced td:first-child::after{content:'Not synced';position:absolute;right:4px;bottom:1px;
-  font-size:6.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;
-  color:var(--sync-mark);opacity:.5;pointer-events:none}
+  font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
+  color:var(--sync-mark);opacity:.75;pointer-events:none}
 tr.unsynced td{background:transparent}
 :root{
   --sync-cloud:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23f5a623" stroke-opacity="0.3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.6A4.5 4.5 0 0 0 17.5 8h-1.3A7 7 0 1 0 4 14.9"/><polyline points="9 15 12 12 15 15"/><line x1="12" y1="12" x2="12" y2="21"/></svg>');
@@ -1554,7 +1554,7 @@ table.atable.atable-fixed{table-layout:fixed;min-width:600px}
 .hb-days{display:flex;align-items:center}
 .hb-dh{width:26px;min-width:26px;height:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
 .hb-dnum{font-size:9.5px;font-weight:800;color:var(--text2);line-height:1.1}
-.hb-dow{font-size:7.5px;font-weight:700;color:var(--text3);text-transform:uppercase;line-height:1.2}
+.hb-dow{font-size:8px;font-weight:700;color:var(--text3);text-transform:uppercase;line-height:1.2}
 .hb-dh.wknd{background:var(--card2)}
 .hb-dh.today .hb-dnum,.hb-dh.today .hb-dow{color:var(--accent)}
 .hb-cell{width:26px;min-width:26px;height:34px;background:transparent;border:0;padding:3px;cursor:pointer;

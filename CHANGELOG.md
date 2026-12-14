@@ -2,6 +2,13 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.3.6 (Dec 14, 2026)
+- Two tiny labels made readable:
+  - The "Not synced" tag on table rows went from 6.5px at half opacity to
+    8px.
+  - The weekday letters in the habit tracker went from 7.5px to 8px.
+  - Checked at 360px and desktop: no overlap.
+
 ## v6.3.5 (Dec 14, 2026)
 - The 3M and 6M chart ranges are exact at month-end. On May 31, 3M started
   on Mar 3; it now starts on Feb 28.
