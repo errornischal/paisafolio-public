@@ -84,6 +84,7 @@ end $$;
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -746,6 +747,7 @@ as $$
       and scope = any (s.scopes)
   );
 $$;
+revoke all on function public.shared_with_me(uuid, text) from public, anon;
 grant execute on function public.shared_with_me(uuid, text) to authenticated;
 
 -- The owner's base currency, only for someone allowed to see their figure.
@@ -761,6 +763,7 @@ as $$
   where p.user_id = owner
     and public.shared_with_me(owner, 'networth');
 $$;
+revoke all on function public.shared_currency(uuid) from public, anon;
 grant execute on function public.shared_currency(uuid) to authenticated;
 
 -- Extra SELECT policies for viewers. No write policy mentions a viewer.
@@ -1024,6 +1027,13 @@ begin
   end loop;
 end $$;
 grant usage on all sequences in schema public to authenticated, service_role;
+-- Supabase's "enable RLS automatically" option adds this helper; nobody needs to call it.
+do $$ begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname = 'rls_auto_enable') then
+    revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
 
 
 -- ═══════════════════════════════════════════════════════════════════════
