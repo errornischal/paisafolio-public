@@ -17,11 +17,26 @@ async function allUsers() {
   return out;
 }
 
+// Notification devices by platform, and Android ones by app version (unknown = before 2.5.0).
+async function appVersions() {
+  const rows = await sbJson('/rest/v1/push_devices?select=platform,app_version');
+  const out = { web: 0, android: 0, versions: {}, latest: '' };
+  for (const r of rows || []) {
+    if (r.platform !== 'android') { out.web++; continue; }
+    out.android++;
+    const v = r.app_version || 'older';
+    out.versions[v] = (out.versions[v] || 0) + 1;
+  }
+  try { out.latest = require('../apk.json').versionName || ''; } catch { /* file missing */ }
+  return out;
+}
+
 async function overview() {
   const [users, counts, ann] = await Promise.all([
     allUsers(), sbJson('/rest/v1/rpc/admin_user_counts', { method: 'POST', body: '{}' }),
     sbJson('/rest/v1/announcements?select=id&active=is.true'),
   ]);
+  const apps = await appVersions().catch(() => null);
   const now = Date.now(), day = 86400000;
   const recent = (t, d) => t && now - Date.parse(t) < d * day;
   const byId = new Map((counts || []).map((c) => [c.user_id, c]));
@@ -35,7 +50,7 @@ async function overview() {
     google: users.filter((u) => (u.app_metadata && (u.app_metadata.providers || []).includes('google'))).length,
     unconfirmed: users.filter((u) => !u.email_confirmed_at).length,
     devices: sum('devices'), assets: sum('assets'), tx: sum('tx'), spends: sum('spends'), debts: sum('debts'),
-    announcements: (ann || []).length, push: require('./_webpush.js').configured() || require('./_fcm.js').configured(),
+    apps, announcements: (ann || []).length, push: require('./_webpush.js').configured() || require('./_fcm.js').configured(),
   };
 }
 

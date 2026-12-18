@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.19.2 (Dec 18 2026): admins see which app versions are in use
+- Owner request ("for admin also everything"): Admin > Overview now lists devices with notifications by platform, and Android ones by app version (for example "2.5.0: 3, older: 1"), next to the latest version the site offers. "older" means 2.4.2 or earlier, which don't report a version yet.
+- Each device sends its app version when it registers for notifications (refreshed on every sign-in). New column `push_devices.app_version` (max 20 characters); mirrored in schema.sql.
+
 ## v6.19.1 (Dec 18 2026): security review (owner asked "is everything safe?")
 Checked, no change needed:
 - Secrets: no API key, cron secret or Supabase key in any client file or the public repo. AI keys are each user's own, sent per request and never stored on the server.

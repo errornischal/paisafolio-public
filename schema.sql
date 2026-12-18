@@ -1069,6 +1069,7 @@ create table if not exists public.push_devices (
   tz_offset   int not null default 345 check (tz_offset between -720 and 840),
   updated_at  timestamptz not null default now()
 );
+alter table public.push_devices add column if not exists app_version text check (app_version is null or char_length(app_version) <= 20);
 create index if not exists push_devices_user on public.push_devices(user_id);
 alter table public.push_devices enable row level security;
 drop policy if exists push_devices_own on public.push_devices;

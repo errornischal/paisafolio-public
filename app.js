@@ -1578,7 +1578,10 @@ async function loadAdminOverview(){
     const tile = (v, l) => `<div class="adm-stat"><b>${esc(fmtCount(v))}</b><span>${esc(l)}</span></div>`;
     box.innerHTML = `<div class="adm-grid">${tile(o.users,'Users')}${tile(o.active7,'Active this week')}${tile(o.new7,'New this week')}${tile(o.new30,'New this month')}${tile(o.google,'Signed up with Google')}${tile(o.unconfirmed,'Email not confirmed')}${tile(o.devices,'Devices with notifications')}${tile(o.announcements,'Live announcements')}</div>`
       + `<p class="adm-sub">Records across all users: ${esc(fmtCount(o.assets))} assets, ${esc(fmtCount(o.tx))} transactions, ${esc(fmtCount(o.spends))} spends, ${esc(fmtCount(o.debts))} debts.`
-      + (o.push ? '' : ' Push notifications are not set up on the server yet.') + '</p>';
+      + (o.push ? '' : ' Push notifications are not set up on the server yet.') + '</p>'
+      + (o.apps ? `<p class="adm-sub">Devices with notifications: ${esc(fmtCount(o.apps.web))} web, ${esc(fmtCount(o.apps.android))} Android app`
+        + (o.apps.android ? ` (${Object.entries(o.apps.versions).sort((a, b) => verNewer(a[0], b[0]) ? -1 : 1).map(([v, n]) => esc(v) + ': ' + esc(fmtCount(n))).join(', ')})` : '')
+        + (o.apps.latest ? `. Latest app: ${esc(o.apps.latest)}.` : '.') + '</p>' : '');
   } catch (e) { box.innerHTML = ''; adminMsg(e.message, true); }
 }
 function fmtCount(n){ return Number(n || 0).toLocaleString('en-IN'); }
@@ -1746,10 +1749,13 @@ async function subscribePush(){
 async function saveDevice(token, platform){
   const old = pushToken();
   if (old && old !== token) await sbClient.from('push_devices').delete().eq('token', old).then(() => {}, () => {});
-  const row = { token, user_id: supabaseUser.id, platform, tz_offset: -new Date().getTimezoneOffset(), updated_at: new Date().toISOString() };
+  const row = { token, user_id: supabaseUser.id, platform, tz_offset: -new Date().getTimezoneOffset(), updated_at: new Date().toISOString(),
+    app_version: platform === 'android' ? String(nativeCall('version') || '').slice(0, 20) || null : null };
   const { data: had } = await sbClient.from('push_devices').select('prefs').eq('token', token).maybeSingle();
   _pushPrefs = (had && had.prefs) || _pushPrefs || {};
-  const { error } = await sbClient.from('push_devices').upsert({ ...row, prefs: _pushPrefs });
+  let { error } = await sbClient.from('push_devices').upsert({ ...row, prefs: _pushPrefs });
+  // Older databases without app_version: store the rest.
+  if (error && /app_version/.test(error.message || '')) { delete row.app_version; ({ error } = await sbClient.from('push_devices').upsert({ ...row, prefs: _pushPrefs })); }
   if (error) throw new Error('Could not save this device.');
   // An app on Firebase no longer checks the inbox; drop this account's inbox-only rows
   // (43 characters). A phone that still needs one registers again when it opens.
