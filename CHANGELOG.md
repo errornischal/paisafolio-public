@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.13.5 (Dec 18 2026): net-worth snapshots after local midnight
+- The 2-hourly snapshot (and the app's own sync) failed every night between local midnight and 05:45 in Nepal: the day there is already "tomorrow" while the database's date check used UTC today, so 8 snapshots were rejected Dec 14-17. The check now allows one day ahead (any time zone), so those readings save under the correct local date. Applied to the database and mirrored in schema.sql.
+
 ## v6.13.4 (Dec 14 2026): no lost notifications after updating the app
 - The first hourly run (16:15 UTC) worked, but it delivered today's daily summary to the phone's old 2.2 inbox registration, which a Firebase-enabled app never checks. When the app now registers with Firebase, it removes the account's old inbox-only registrations. The stale row was removed by hand.
 

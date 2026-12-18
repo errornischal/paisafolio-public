@@ -401,7 +401,7 @@ create trigger trg_touch_settings before update on public.settings
 create table if not exists public.networth_history (
   id            bigint generated always as identity primary key,
   user_id       uuid not null references auth.users(id) on delete cascade,
-  snapshot_date date not null default current_date check (snapshot_date <= current_date),
+  snapshot_date date not null default current_date check (snapshot_date <= current_date + 1),
   net_worth     numeric not null,
   total_assets  numeric,
   total_debts   numeric,
