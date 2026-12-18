@@ -1,6 +1,6 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v6.17.0';
+const VERSION = 'paisafolio-v6.18.0';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
@@ -115,8 +115,8 @@ self.addEventListener('fetch', (e) => {
 
   // Live data APIs and our own /api/* proxies, always network, never cached.
   if (API_HOSTS.has(url.hostname) || (sameOrigin && url.pathname.startsWith('/api/'))) return;
-  // The Android app download goes straight to the network.
-  if (sameOrigin && url.pathname.endsWith('.apk')) return;
+  // The Android app download and its version file go straight to the network.
+  if (sameOrigin && (url.pathname.endsWith('.apk') || url.pathname === '/apk.json')) return;
 
   // Supabase traffic must never be intercepted (auth tokens, realtime sockets).
   if (url.hostname.endsWith('.supabase.co')) return;
@@ -148,8 +148,10 @@ self.addEventListener('fetch', (e) => {
           if (res && res.ok) {
             const copy = res.clone();
             caches.open(SHELL).then((c) => c.put(url.origin + url.pathname, copy)).catch(() => {});
+            return res;
           }
-          return res;
+          // A bot check or server error: keep the app running from the last good copy.
+          return caches.match(req, { ignoreSearch: true }).then((r) => r || res);
         })
         .catch(() =>
           caches.match(req, { ignoreSearch: true })

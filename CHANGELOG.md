@@ -2,6 +2,23 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.18.0 (Dec 18 2026): Android 2.5.0, pull to refresh fixed, security-check recovery
+- Owner's screenshots: the app showed "Vercel Security Checkpoint, Failed to verify your browser (705)", then an unstyled page. Vercel's built-in bot check sometimes challenged the app.
+  - Service worker: when the site answers with an error or a bot check instead of the app, the last good cached copy is used. Before, the check page replaced the stylesheet.
+  - Page: if the stylesheet still didn't load, the page reloads once by itself.
+  - App: while a check page is showing, the splash stays up. It retries twice, then shows "Couldn't reach Paisafolio" with Try again and Open in browser.
+  - Not done (no permission from here): a Vercel firewall rule for the app. See the owner action in the summary.
+- Pull to refresh was broken in two ways:
+  - Its indicator styles were lost when the navigation was restored in v6.5.0.
+  - Pulls starting on the chart or on any sideways-scrolling row were ignored, which is most of the top of Home.
+  - Now a mostly vertical pull from anywhere at the top refreshes. Sideways swipes still go to the rows and carousels.
+- Android 2.5.0 (versionCode 11):
+  - New splash: the orange P lands, the white chart swoosh draws on left to right, "Paisafolio" rises letter by letter in the typeface picked in Settings (Poppins by default), and a thin line moves while the page loads. The pulsing glow is gone. With animations turned off in Android, everything shows at once.
+  - On the light theme the swoosh is drawn dark so it is visible.
+  - In-app updates: the site publishes `/apk.json`. The app offers a newer version once, and Settings > Android app shows the version with a manual check. "Update now" downloads in the app and opens Android's installer, which only accepts an APK signed with the same key. Version 2.4.2 opens the download in the browser instead.
+  - The app's user agent now carries its exact version (PaisafolioAndroid/2.5.0).
+  - The offline and problem screens use the same logo and typeface.
+
 ## v6.17.0 (Dec 18 2026): update history for admins, Android handover guide
 - Owner request: Settings > Update history (admins only) lists every version from this changelog with its date, notes and screenshots. It has search, the newest entry open, and tap-to-enlarge screenshots. Android and schema entries are included too.
 - Screenshots live in `updates/<version>/` with captions in `updates/index.json` (WebP, test data only). Backfilled for v6.13.6 to v6.17.0.

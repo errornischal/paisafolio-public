@@ -5,6 +5,10 @@ import android.accounts.AccountManager;
 import android.accounts.OperationCanceledException;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -12,6 +16,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.biometrics.BiometricManager;
@@ -85,7 +90,12 @@ public class MainActivity extends Activity {
     boolean ready, light;
     long started;
     String gsiClient;
-    ValueAnimator glowPulse;
+    ValueAnimator loader;
+    View splashCol;
+    boolean checkpoint;
+    int cpTries;
+    long updateId = -1;
+    BroadcastReceiver updateRx;
 
     // Exports build a blob link and click it; WebView can't download blobs, so hand them to Java.
     static final String DOWNLOAD_HOOK =
@@ -122,7 +132,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setUserAgentString(s.getUserAgentString() + " PaisafolioAndroid/2");
+        s.setUserAgentString(s.getUserAgentString() + " PaisafolioAndroid/" + BuildConfig.VERSION_NAME);
         web.addJavascriptInterface(new Bridge(), "PaisafolioAndroid");
 
         web.setWebViewClient(new WebViewClient() {
@@ -146,6 +156,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(DOWNLOAD_HOOK, null);
+                checkForCheckpoint(v);
                 // The page calls ready() once it has painted; this only covers a page that never does.
                 root.postDelayed(MainActivity.this::markReady, 8000);
             }
@@ -179,74 +190,132 @@ public class MainActivity extends Activity {
         else web.loadUrl(start != null && HOST.equals(start.getHost()) ? start.toString() : HOME);
     }
 
-    // The system splash (Android 12+) shows only the background; this overlay plays the animated logo
-    // and wordmark on every version, then fades away once the page is ready.
+    // The system splash (Android 12+) shows only the background; this overlay plays the intro:
+    // the P lands, the chart swoosh draws on, the wordmark rises letter by letter, then a thin
+    // line under it keeps moving until the page is ready.
     void setupSplash() {
         if (Build.VERSION.SDK_INT >= 31) getSplashScreen().setOnExitAnimationListener(sv -> sv.remove());
+        final boolean motion = ValueAnimator.areAnimatorsEnabled();
         final PathInterpolator out = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
-        int bg = light ? 0xFFEEF1F6 : 0xFF0E0E0E;
+        int bg = light ? 0xFFEEF1F6 : 0xFF0E0E0E, ink = light ? 0xFF10131A : 0xFFF5F5F5;
         FrameLayout ov = new FrameLayout(this);
         ov.setBackgroundColor(bg);
         ov.setClickable(true);
 
-        View glow = new View(this);
-        GradientDrawable g = new GradientDrawable();
-        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        g.setGradientRadius(dp(150));
-        g.setColors(new int[]{light ? 0x40F8A81B : 0x38F8A81B, 0x00F8A81B});
-        glow.setBackground(g);
-        ov.addView(glow, new FrameLayout.LayoutParams(dp(300), dp(300), Gravity.CENTER));
-
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER_HORIZONTAL);
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(R.drawable.logo);
-        col.addView(iv, new LinearLayout.LayoutParams(dp(92), dp(92)));
-        TextView word = new TextView(this);
-        word.setText("Paisafolio");
-        word.setTextSize(26);
-        word.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        word.setLetterSpacing(0.01f);
-        word.setTextColor(light ? 0xFF10131A : 0xFFF5F5F5);
+
+        FrameLayout mark = new FrameLayout(this);
+        ImageView p = new ImageView(this);
+        p.setImageResource(R.drawable.logo_p);
+        mark.addView(p, new FrameLayout.LayoutParams(-1, -1));
+        ImageView w = new ImageView(this);
+        Drawable wd = getDrawable(R.drawable.logo_w).mutate();
+        if (light) wd.setTint(ink);
+        final ClipDrawable wipe = new ClipDrawable(wd, Gravity.START, ClipDrawable.HORIZONTAL);
+        w.setImageDrawable(wipe);
+        mark.addView(w, new FrameLayout.LayoutParams(-1, -1));
+        col.addView(mark, new LinearLayout.LayoutParams(dp(96), dp(96)));
+
+        LinearLayout word = new LinearLayout(this);
+        word.setOrientation(LinearLayout.HORIZONTAL);
+        Typeface tf = brandFont();
+        String name = "Paisafolio";
+        TextView[] letters = new TextView[name.length()];
+        for (int k = 0; k < name.length(); k++) {
+            TextView t = new TextView(this);
+            t.setText(String.valueOf(name.charAt(k)));
+            t.setTextSize(27);
+            t.setTypeface(tf);
+            t.setIncludeFontPadding(false);
+            t.setTextColor(ink);
+            word.addView(t);
+            letters[k] = t;
+        }
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-2, -2);
         wl.topMargin = dp(18);
         col.addView(word, wl);
+
+        // Loading line: a faint track with a short accent segment gliding across it.
+        FrameLayout track = new FrameLayout(this);
+        GradientDrawable tr = new GradientDrawable();
+        tr.setColor(light ? 0x1A10131A : 0x1FFFFFFF);
+        tr.setCornerRadius(dp(2));
+        track.setBackground(tr);
+        track.setClipToOutline(true);
+        View seg = new View(this);
+        GradientDrawable sg = new GradientDrawable();
+        sg.setColor(0xFFF8A81B);
+        sg.setCornerRadius(dp(2));
+        seg.setBackground(sg);
+        track.addView(seg, new FrameLayout.LayoutParams(dp(22), -1));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(dp(64), dp(3));
+        tl.topMargin = dp(22);
+        col.addView(track, tl);
+
         ov.addView(col, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         root.addView(ov, new FrameLayout.LayoutParams(-1, -1));
         splash = ov;
+        splashCol = col;
 
-        glow.setAlpha(0f); glow.setScaleX(.5f); glow.setScaleY(.5f);
-        glow.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(out)
-            .withEndAction(() -> {
-                // Slow breathing while the page loads.
-                glowPulse = ValueAnimator.ofFloat(1f, .72f);
-                glowPulse.setDuration(1400);
-                glowPulse.setRepeatMode(ValueAnimator.REVERSE);
-                glowPulse.setRepeatCount(ValueAnimator.INFINITE);
-                glowPulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-                glowPulse.addUpdateListener(v -> glow.setAlpha((float) v.getAnimatedValue()));
-                glowPulse.start();
-            }).start();
-        iv.setAlpha(0f); iv.setScaleX(.86f); iv.setScaleY(.86f); iv.setTranslationY(dp(10));
-        iv.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setStartDelay(60).setDuration(700).setInterpolator(out).start();
-        word.setAlpha(0f); word.setTranslationY(dp(14));
-        word.animate().alpha(1f).translationY(0).setStartDelay(260).setDuration(640).setInterpolator(out).start();
+        if (!motion) { wipe.setLevel(10000); track.setAlpha(.6f); seg.setTranslationX(dp(21)); return; }
+
+        p.setAlpha(0f); p.setScaleX(.72f); p.setScaleY(.72f); p.setRotation(-10f);
+        p.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0f).setDuration(560).setInterpolator(out).start();
+
+        ValueAnimator draw = ValueAnimator.ofInt(0, 10000);
+        draw.setStartDelay(240);
+        draw.setDuration(640);
+        draw.setInterpolator(new PathInterpolator(0.65f, 0f, 0.35f, 1f));
+        draw.addUpdateListener(a -> wipe.setLevel((int) a.getAnimatedValue()));
+        draw.start();
+
+        for (int k = 0; k < letters.length; k++) {
+            TextView t = letters[k];
+            t.setAlpha(0f); t.setTranslationY(dp(12));
+            t.animate().alpha(1f).translationY(0).setStartDelay(380 + k * 34L).setDuration(460).setInterpolator(out).start();
+        }
+
+        track.setAlpha(0f);
+        track.animate().alpha(1f).setStartDelay(900).setDuration(260).start();
+        loader = ValueAnimator.ofFloat(-dp(22), dp(64));
+        loader.setStartDelay(900);
+        loader.setDuration(1150);
+        loader.setRepeatCount(ValueAnimator.INFINITE);
+        loader.setInterpolator(new PathInterpolator(0.65f, 0f, 0.35f, 1f));
+        loader.addUpdateListener(a -> seg.setTranslationX((float) a.getAnimatedValue()));
+        loader.start();
+    }
+
+    // The wordmark follows the typeface picked in Settings (sent by the page); Poppins by default.
+    Typeface brandFont() {
+        String id = prefs.getString("font", "poppins");
+        int res;
+        switch (id) {
+            case "inter": res = R.font.pf_inter; break;
+            case "plex": res = R.font.pf_plex; break;
+            case "grotesk": res = R.font.pf_grotesk; break;
+            case "mono": res = R.font.pf_mono; break;
+            case "system": return Typeface.create("sans-serif", Typeface.BOLD);
+            default: res = R.font.pf_poppins;
+        }
+        try { return getResources().getFont(res); }
+        catch (Exception e) { return Typeface.create("sans-serif", Typeface.BOLD); }
     }
 
     void markReady() {
-        if (ready) return;
+        if (ready || checkpoint) return;
         long wait = started + MIN_SPLASH_MS - SystemClock.uptimeMillis();
         if (wait > 0) { root.postDelayed(this::markReady, wait); return; }
         ready = true;
         if (splash != null) {
             final View s = splash;
             splash = null;
-            if (glowPulse != null) glowPulse.cancel();
-            View col = ((FrameLayout) s).getChildAt(1);
-            col.animate().scaleX(1.06f).scaleY(1.06f).alpha(0f).setDuration(320)
+            if (loader != null) loader.cancel();
+            splashCol.animate().translationY(-dp(14)).alpha(0f).setDuration(300)
                 .setInterpolator(new AccelerateInterpolator(1.5f)).start();
-            s.animate().alpha(0f).setStartDelay(120).setDuration(380)
+            s.animate().alpha(0f).setStartDelay(110).setDuration(360)
                 .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> root.removeView(s)).start();
         }
         root.postDelayed(this::maybeAskNotif, 900);
@@ -261,49 +330,138 @@ public class MainActivity extends Activity {
         requestPermissions(new String[]{ android.Manifest.permission.POST_NOTIFICATIONS }, ASK_NOTIF);
     }
 
-    // Shown when the first load fails (offline before the app was ever cached).
+    // Vercel's bot check sometimes stops the WebView. Keep the splash up while it solves itself,
+    // reload twice if it doesn't, then explain and offer the browser.
+    void checkForCheckpoint(WebView v) {
+        v.evaluateJavascript("(document.title||'')+'|'+(document.querySelector('link[href*=\"styles.css\"]')?1:0)", r -> {
+            String t = r == null ? "" : r;
+            boolean cp = t.contains("Security Checkpoint") || t.contains("Vercel Security") || t.contains("Failed to verify");
+            if (!cp) { checkpoint = false; return; }
+            checkpoint = true;
+            final int attempt = ++cpTries;
+            root.postDelayed(() -> {
+                if (!checkpoint || attempt != cpTries) return;
+                if (cpTries < 3) web.loadUrl(HOME);
+                else {
+                    checkpoint = false;
+                    showProblem("Couldn't reach Paisafolio", "A security check didn't finish. This is usually brief. Try again, or open Paisafolio in your browser.", true);
+                    markReady();
+                }
+            }, attempt == 1 ? 7000 : 4000);
+        });
+    }
+
     void showOffline() {
+        showProblem("You're offline", "Paisafolio needs the internet the first time it opens. After that it works offline too.", false);
+    }
+
+    // A full-screen message with Try again (and optionally Open in browser).
+    void showProblem(String title, String msg, boolean browser) {
         if (offline != null) return;
         int ink = light ? 0xFF14171F : 0xFFF2F2F2, sub = light ? 0xFF5B6270 : 0xFF9A9A9A;
+        Typeface tf = brandFont();
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setPadding(dp(32), 0, dp(32), 0);
         box.setBackgroundColor(light ? 0xFFEEF1F6 : 0xFF0E0E0E);
         box.setClickable(true);
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.logo);
-        box.addView(logo, new LinearLayout.LayoutParams(dp(88), dp(88)));
+        FrameLayout mark = new FrameLayout(this);
+        ImageView lp1 = new ImageView(this);
+        lp1.setImageResource(R.drawable.logo_p);
+        mark.addView(lp1, new FrameLayout.LayoutParams(-1, -1));
+        ImageView lw = new ImageView(this);
+        Drawable wd = getDrawable(R.drawable.logo_w).mutate();
+        if (light) wd.setTint(ink);
+        lw.setImageDrawable(wd);
+        mark.addView(lw, new FrameLayout.LayoutParams(-1, -1));
+        box.addView(mark, new LinearLayout.LayoutParams(dp(80), dp(80)));
         TextView t = new TextView(this);
-        t.setText("You're offline");
+        t.setText(title);
         t.setTextColor(ink);
         t.setTextSize(20);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(12), 0, dp(6));
+        t.setTypeface(tf);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(14), 0, dp(6));
         box.addView(t);
         TextView m = new TextView(this);
-        m.setText("Paisafolio needs the internet the first time it opens. After that it works offline too.");
+        m.setText(msg);
         m.setTextColor(sub);
         m.setTextSize(14);
         m.setGravity(Gravity.CENTER);
         m.setLineSpacing(0, 1.25f);
         box.addView(m);
-        TextView retry = new TextView(this);
-        retry.setText("Try again");
-        retry.setTextColor(0xFF1A1205);
-        retry.setTextSize(15);
-        retry.setTypeface(Typeface.DEFAULT_BOLD);
-        retry.setGravity(Gravity.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFFF5A623);
-        bg.setCornerRadius(dp(14));
-        retry.setBackground(bg);
-        retry.setOnClickListener(v -> { root.removeView(offline); offline = null; web.reload(); });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(180), dp(48));
+        TextView retry = pill("Try again", 0xFFF5A623, 0xFF1A1205, tf);
+        retry.setOnClickListener(v -> { root.removeView(offline); offline = null; cpTries = 0; web.loadUrl(HOME); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(200), dp(48));
         lp.topMargin = dp(24);
         box.addView(retry, lp);
+        if (browser) {
+            TextView ob = pill("Open in browser", 0, ink, tf);
+            ob.setOnClickListener(v -> openExternal(Uri.parse(HOME)));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(200), dp(44));
+            bp.topMargin = dp(8);
+            box.addView(ob, bp);
+        }
         offline = box;
         root.addView(box, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    TextView pill(String label, int fill, int color, Typeface tf) {
+        TextView b = new TextView(this);
+        b.setText(label);
+        b.setTextColor(color);
+        b.setTextSize(15);
+        b.setTypeface(tf);
+        b.setGravity(Gravity.CENTER);
+        if (fill != 0) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(fill);
+            bg.setCornerRadius(dp(14));
+            b.setBackground(bg);
+        }
+        return b;
+    }
+
+    // Downloads the latest APK from the site, then hands it to Android's installer.
+    // Android itself refuses an APK that isn't signed with the same key as this app.
+    void downloadUpdate() {
+        if (updateId != -1) { toast("The update is already downloading"); return; }
+        DownloadManager dm = getSystemService(DownloadManager.class);
+        File f = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Paisafolio-update.apk");
+        if (f.exists()) f.delete();
+        DownloadManager.Request r = new DownloadManager.Request(Uri.parse(HOME + "Paisafolio.apk?u=" + System.currentTimeMillis()))
+            .setTitle("Paisafolio update")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+            .setDestinationUri(Uri.fromFile(f));
+        updateId = dm.enqueue(r);
+        toast("Downloading the update…");
+        if (updateRx == null) {
+            updateRx = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context c, Intent i) {
+                    long id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                    if (id != updateId) return;
+                    updateId = -1;
+                    Uri apk = dm.getUriForDownloadedFile(id);
+                    if (apk == null) { toast("The update didn't download. Try again."); return; }
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(apk, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (Exception e) { toast("Couldn't open the installer"); }
+                }
+            };
+            IntentFilter flt = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateRx, flt, Context.RECEIVER_EXPORTED);
+            else registerReceiver(updateRx, flt);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (updateRx != null) { try { unregisterReceiver(updateRx); } catch (Exception ignored) {} updateRx = null; }
+        super.onDestroy();
     }
 
     // Keep the page clear of the status bar, navigation bar and keyboard.
@@ -611,6 +769,22 @@ public class MainActivity extends Activity {
         public String version() { if (!trusted) return "";
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
             catch (Exception e) { return ""; }
+        }
+
+        @SuppressWarnings("deprecation")
+        @JavascriptInterface
+        public int versionCode() { if (!trusted) return 0;
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; }
+            catch (Exception e) { return 0; }
+        }
+
+        @JavascriptInterface
+        public void installUpdate() { if (!trusted) return; runOnUiThread(MainActivity.this::downloadUpdate); }
+
+        // The wordmark on the next splash uses the typeface picked in Settings.
+        @JavascriptInterface
+        public void setFont(String id) { if (!trusted || id == null || !id.matches("[a-z]{2,12}")) return;
+            prefs.edit().putString("font", id).apply();
         }
 
         @JavascriptInterface

@@ -1,4 +1,18 @@
 {
+ "6.18.0": [
+  {
+   "src": "6.18.0/1.webp",
+   "caption": "Android 2.5.0 splash, frame by frame: the P lands, the chart swoosh draws on, the wordmark rises in your chosen font, then a thin line shows loading."
+  },
+  {
+   "src": "6.18.0/2.webp",
+   "caption": "The app offers a new version once, with what changed."
+  },
+  {
+   "src": "6.18.0/3.webp",
+   "caption": "Settings > Android app: your version and a manual check."
+  }
+ ],
  "6.17.0": [
   {
    "src": "6.17.0/1.webp",
@@ -40,7 +54,7 @@
  "6.13.6": [
   {
    "src": "6.13.6/1.webp",
-   "caption": "Record Buy shows \"→ total\" like Add Asset."
+   "caption": "Record Buy shows \"\u2192 total\" like Add Asset."
   }
  ]
 }

@@ -2258,6 +2258,7 @@ function applyFonts(){
   const numId  = (state.settings && state.settings.fontNum)  || '';
   _cssVarCache={};
   root.style.setProperty('--font', fontStack(textId));
+  nativeCall('setFont', textId);
   // Empty means "same as text", which is the default and needs no override.
   if (numId) root.style.setProperty('--font-num', fontStack(numId));
   else root.style.removeProperty('--font-num');
@@ -10347,11 +10348,11 @@ function setupPullRefresh(){
   ind.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>';
   document.body.appendChild(ind);const ico=ind.firstChild;
   const MAX=100,TRIG=66;let sx=0,sy=0,pull=0,on=false,armed=false;
-  const blocked=t=>modalStack.length||document.documentElement.classList.contains('modal-open')||el('lockScreen').classList.contains('open')||innerWidth>=880||(t.closest&&t.closest('canvas,input,textarea'))||hasScrollableParent(t)||scrolledParent(t);
+  const blocked=t=>modalStack.length||document.documentElement.classList.contains('modal-open')||el('lockScreen').classList.contains('open')||innerWidth>=880||(t.closest&&t.closest('input,textarea,select,.modal-overlay'))||scrolledParent(t);
   const set=(d,anim)=>{ind.style.transition=anim?'':'none';ind.style.transform=`translate(-50%,${d}px)`;ind.style.opacity=Math.min(1,d/TRIG);ico.style.transform=`rotate(${d*3.2}deg)`;ind.classList.toggle('armed',d>=TRIG);};
   addEventListener('touchstart',e=>{on=false;if(e.touches.length!==1||scrollY>0||_refreshInFlight||blocked(e.target))return;const t=e.touches[0];sx=t.clientX;sy=t.clientY;pull=0;armed=false;on=true;},{passive:true});
   addEventListener('touchmove',e=>{if(!on)return;const t=e.touches[0],dy=t.clientY-sy,dx=t.clientX-sx;
-    if(scrollY>0||dy<=0||Math.abs(dx)>dy){if(pull){pull=0;set(0,true);}if(Math.abs(dx)>12)on=false;return;}
+    if(scrollY>0||dy<=0||Math.abs(dx)*1.4>dy){if(pull){pull=0;set(0,true);}if(Math.abs(dx)>12)on=false;return;}
     pull=Math.min(MAX,dy*.5);set(pull,false);
     if(pull>=TRIG&&!armed){armed=true;haptic('tap');}else if(pull<TRIG)armed=false;},{passive:true});
   const end=()=>{if(!on)return;on=false;
@@ -14213,7 +14214,7 @@ async function init(){
   bindPnlPills();bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();setupPullRefresh();watchSwitchRows();setupModalDrag();setupRipple();setupAiBubble();syncAiEntryPoints();setupAuthKeyListeners();
   document.addEventListener('click',()=>{document.querySelectorAll('.custom-select-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.custom-select-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.ccy-sel-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.ccy-sel-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.coin-suggestions').forEach(s=>s.style.display='none');},{passive:true});
   // In the Android app the native splash covers boot; tell it we're painted.
-  if(NATIVE){const sp=el('splash');if(sp)sp.remove();requestAnimationFrame(()=>nativeCall('ready'));}
+  if(NATIVE){const sp=el('splash');if(sp)sp.remove();requestAnimationFrame(()=>nativeCall('ready'));syncAppUpdRow();setTimeout(()=>checkAppUpdate(false),5000);}
   else setTimeout(()=>{const sp=el('splash');if(sp)sp.classList.add('hide');},650);
   // Auto-backup after first paint.
   setTimeout(()=>{syncBackupsSub();maybeAutoBackup().then(syncBackupsSub);},2500);
@@ -14663,3 +14664,29 @@ function dfInit(){
   new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)dfScan(n);}).observe(document.body,{childList:true,subtree:true});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dfInit);else dfInit();
+// ANDROID APP UPDATES
+// /apk.json describes the APK the site serves; the app compares it with its own version.
+// Apps from 2.5.0 download and install in place; older ones open the download in the browser.
+const APK_FALLBACK='https://github.com/errornischal/paisafolio-public/raw/main/Paisafolio.apk';
+function verNewer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
+  for(let i=0;i<3;i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q;}return false;}
+function syncAppUpdRow(info){const row=el('appUpdRow');if(!row)return;row.style.display=NATIVE?'':'none';if(!NATIVE)return;
+  const have=nativeCall('version')||'';const sub=el('appUpdSub');if(!sub)return;
+  sub.textContent=info&&info.versionName&&verNewer(info.versionName,have)?'Version '+have+' \u00b7 '+info.versionName+' is ready':'Version '+(have||'unknown')+' \u00b7 Tap to check for updates';}
+let _apkChecking=false;
+async function checkAppUpdate(manual){
+  if(!NATIVE||_apkChecking)return;_apkChecking=true;
+  try{
+    const have=nativeCall('version')||'';let info=null;
+    try{const r=await fetch('/apk.json',{cache:'no-store'});if(r.ok)info=await r.json();}catch(e){}
+    syncAppUpdRow(info);
+    if(!info||!info.versionName){if(manual)toast("Couldn't check for updates. Try again later.",'error');return;}
+    if(!verNewer(info.versionName,have)){if(manual)toast('You have the latest version ('+have+')','success');return;}
+    let skip=null;try{skip=localStorage.getItem('pf_apk_skip');}catch(e){}
+    if(!manual&&skip===info.versionName)return;
+    const ok=await askConfirm({title:'Update available',message:'Paisafolio '+info.versionName+' is ready (you have '+have+'). '+(info.notes||''),confirmText:'Update now',cancelText:'Later',danger:false});
+    if(!ok){try{localStorage.setItem('pf_apk_skip',info.versionName);}catch(e){}return;}
+    if(typeof NATIVE.installUpdate==='function')nativeCall('installUpdate');
+    else location.href=APK_FALLBACK;
+  }finally{_apkChecking=false;}
+}

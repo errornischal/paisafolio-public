@@ -8,6 +8,11 @@
 (function(){
   /* The Android app shows its own splash; never stack a second one. */
   if (/PaisafolioAndroid/.test(navigator.userAgent)) document.documentElement.classList.add("in-app");
+  /* If a bot check swallowed the stylesheet, reload once. */
+  addEventListener("load", function(){ try {
+    if (getComputedStyle(document.documentElement).getPropertyValue("--bg2").trim()) { sessionStorage.removeItem("pfCss"); return; }
+    if (!sessionStorage.getItem("pfCss")) { sessionStorage.setItem("pfCss", "1"); setTimeout(function(){ location.reload(); }, 600); }
+  } catch (e) {} });
   var t = "dark";
   try {
     var raw = localStorage.getItem("paisafolio_device_prefs");
@@ -616,6 +621,11 @@
             <span class="s-item-ico"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.25"/><line x1="12" y1="11.2" x2="12" y2="16.75"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"/></svg></span>
             <span class="s-item-info"><span class="s-item-name">App Version</span><span class="s-item-sub" id="buildStamp">-</span></span>
             <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+          </button>
+          <button class="s-item" id="appUpdRow" style="display:none" onclick="checkAppUpdate(true)">
+            <span class="s-item-ico" style="color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7"/><polyline points="9 11 12 14 15 11"/></svg></span>
+            <span class="s-item-info"><span class="s-item-name">Android app</span><span class="s-item-sub" id="appUpdSub">Tap to check for updates</span></span>
+            <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>
           </button>
           <button class="s-item" onclick="clearAllData()">
             <span class="s-item-ico" style="color:var(--red)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
