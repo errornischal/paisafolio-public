@@ -14409,3 +14409,105 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.addEventListener('load',()=>{try{syncChartFallbacks();bindScrollHints();}catch(e){}});
 // Never leave the splash up: force-hide after 4s.
 setTimeout(()=>{const sp=document.getElementById('splash');if(sp&&!sp.classList.contains('hide'))sp.classList.add('hide');},4000);
+// Typed dates: mm/dd/yyyy that formats itself as you type, plus the calendar button.
+// The original <input type=date> stays (hidden) and keeps holding the yyyy-mm-dd value.
+const DF_VAL=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+function dfDays(m,y){return m===2?(y&&!(y%4===0&&(y%100!==0||y%400===0))?28:29):[4,6,9,11].includes(m)?30:31;}
+function dfShow(iso){const p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return p?p[2]+'/'+p[3]+'/'+p[1]:'';}
+function dfYear(y){
+  if(y.length===4)return +y;
+  if(y.length!==2)return 0;
+  const cy=new Date().getFullYear(),full=2000+ +y;
+  return full>cy+25?full-100:full;
+}
+// Reads loose typing ("7", "079", "7/9/26", "07092026") into parts and tidy text.
+function dfParse(raw){
+  let m='',d='',y='',seg=0;
+  for(const ch of String(raw)){
+    if(ch>='0'&&ch<='9'){
+      if(seg===0){
+        m+=ch;
+        if(m.length===1&&+m>1){m='0'+m;seg=1;}
+        else if(m.length===2){m=String(Math.min(Math.max(+m,1),12)).padStart(2,'0');seg=1;}
+      }else if(seg===1){
+        d+=ch;const max=dfDays(+m,0);
+        if(d.length===1&&+d>Math.floor(max/10)){d='0'+d;seg=2;}
+        else if(d.length===2){d=String(Math.min(Math.max(+d,1),max)).padStart(2,'0');seg=2;}
+      }else if(y.length<4)y+=ch;
+    }else if('/-. ,'.includes(ch)){
+      if(seg===0&&m){m=String(Math.max(+m,1)).padStart(2,'0');seg=1;}
+      else if(seg===1&&d){d=String(Math.min(Math.max(+d,1),dfDays(+m,0))).padStart(2,'0');seg=2;}
+    }
+  }
+  // Two digits that cannot start 19xx/20xx are a short year: 26 means 2026.
+  if(y.length===2&&y!=='19'&&y!=='20')y=String(dfYear(y));
+  const text=m+(seg>0?'/'+d:'')+(seg>1?'/'+y:'');
+  return {m,d,y,seg,text};
+}
+// Full date from the parts, or '' when it is not a date yet. No year means this year.
+function dfIso(p){
+  if(p.seg<2||p.m.length!==2||p.d.length!==2)return '';
+  const yr=p.y===''?new Date().getFullYear():dfYear(p.y);
+  if(!yr)return '';
+  const d=Math.min(+p.d,dfDays(+p.m,yr));
+  return yr+'-'+p.m+'-'+String(d).padStart(2,'0');
+}
+function dfEnhance(nat){
+  if(nat._df||!nat.parentNode)return;nat._df=1;
+  const wrap=document.createElement('div');wrap.className='date-field';
+  if(nat.style.flex){wrap.style.flex=nat.style.flex;nat.style.flex='';}
+  const txt=document.createElement('input');
+  txt.type='text';txt.className=nat.className;txt.inputMode='numeric';txt.placeholder='mm/dd/yyyy';
+  txt.autocomplete='off';txt.spellcheck=false;txt.maxLength=10;
+  if(nat.id){txt.id=nat.id+'Txt';document.querySelectorAll('label[for="'+nat.id+'"]').forEach(l=>l.htmlFor=txt.id);}
+  txt.setAttribute('aria-label',(nat.getAttribute('aria-label')||'Date')+', month/day/year');
+  const btn=document.createElement('button');
+  btn.type='button';btn.className='date-pick';btn.setAttribute('aria-label','Pick from calendar');
+  btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+  nat.parentNode.insertBefore(wrap,nat);wrap.append(txt,btn,nat);
+  nat.className='date-native';nat.tabIndex=-1;nat.setAttribute('aria-hidden','true');
+  // Code that sets .value keeps working and the text follows.
+  Object.defineProperty(nat,'value',{configurable:true,get(){return DF_VAL.get.call(nat);},set(v){DF_VAL.set.call(nat,v);txt.value=dfShow(DF_VAL.get.call(nat));}});
+  txt.value=dfShow(nat.value);
+  const put=(iso,fire)=>{
+    if(nat.min&&iso&&iso<nat.min)iso=nat.min;
+    if(nat.max&&iso&&iso>nat.max)iso=nat.max;
+    if(DF_VAL.get.call(nat)===iso)return;
+    DF_VAL.set.call(nat,iso);
+    nat.dispatchEvent(new Event('input',{bubbles:true}));
+    if(fire)nat.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  txt.addEventListener('input',e=>{
+    const atEnd=txt.selectionStart===txt.value.length;
+    const p=dfParse(txt.value);
+    if(atEnd){
+      let t=p.text;
+      if(/^delete/.test(e.inputType||''))t=t.replace(/\/$/,'');
+      if(t!==txt.value)txt.value=t;
+    }
+    if(!txt.value)put('',false);
+    else{const iso=dfIso(p);if(iso&&(p.y===''||p.y.length===4||p.y.length===2))put(iso,false);}
+  });
+  const commit=()=>{
+    if(!txt.value.trim()){put('',true);return;}
+    const iso=dfIso(dfParse(txt.value));
+    if(iso)put(iso,true);
+    else{put(txt._was||'',true);txt.classList.add('date-bad');setTimeout(()=>txt.classList.remove('date-bad'),1200);}
+    txt.value=dfShow(DF_VAL.get.call(nat));
+    nat.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  txt.addEventListener('focus',()=>{txt._was=DF_VAL.get.call(nat);});
+  txt.addEventListener('blur',commit);
+  txt.addEventListener('keydown',e=>{if(e.key==='Enter')commit();});
+  btn.addEventListener('click',()=>{try{nat.showPicker();}catch(e){nat.focus();nat.click();}});
+  nat.addEventListener('change',()=>{txt.value=dfShow(DF_VAL.get.call(nat));});
+}
+function dfScan(root){
+  if(root.matches&&root.matches('input[type=date]'))dfEnhance(root);
+  if(root.querySelectorAll)root.querySelectorAll('input[type=date]').forEach(dfEnhance);
+}
+function dfInit(){
+  dfScan(document.body);
+  new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)dfScan(n);}).observe(document.body,{childList:true,subtree:true});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dfInit);else dfInit();

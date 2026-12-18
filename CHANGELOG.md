@@ -2,6 +2,16 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.14.0 (Dec 18 2026): type dates quickly
+- Owner request: every date field (all 15: spending, assets, buy/sell, debts, goals, recurring, edit, home custom range) can now be typed as mm/dd/yyyy and formats itself as you type. The calendar button on the right still opens the normal date picker.
+- How typing is read:
+  - Month: `7` becomes `07/` at once; `1` waits for a second digit; `13` and above become `12`.
+  - Day: `0709` and `079` become `07/09/`. Days are capped for the month: `0431` becomes `04/30`, and a `3` after February becomes `02/03`.
+  - Year: `07092026` becomes `07/09/2026`, and `070926` also becomes `07/09/2026` straight away. Only `19` and `20` wait, because they could be the start of a four-digit year; leaving the field turns them into 2019/2020. Two-digit years more than 25 years ahead mean the 1900s.
+  - No year (`0709`, then leave the field) means this year. Feb 29 in a non-leap year becomes Feb 28.
+  - Anything that is not a date flashes red and goes back to what the field had before you started typing. Backspace works through the slashes normally.
+- Built once in app.js (dfEnhance), so it applies to every date field, including ones drawn later. The real date input stays underneath, so the saving code did not change.
+
 ## v6.13.6 (Dec 18 2026): total shown in Record Buy / Sell
 - Owner's screenshots: Add Asset shows "→ total: 4.97 USD" under the price, but Record Buy and Record Sell did not. They now show the same line: the total when entering price per unit, or the per-unit price when entering a total. It hides when quantity or price is empty, for Income, and for assets without a quantity.
 
