@@ -2,6 +2,18 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.19.1 (Dec 18 2026): security review (owner asked "is everything safe?")
+Checked, no change needed:
+- Secrets: no API key, cron secret or Supabase key in any client file or the public repo. AI keys are each user's own, sent per request and never stored on the server.
+- Database: every table has row-level security. A user can never make themselves admin (a trigger reverts role changes). The friend view and the three sharing functions only return your own or accepted friends' data, and never email or role.
+- Server: every endpoint is rate limited per IP and refuses other websites. The cron endpoints need the secret. Admin actions check the signed-in user's admin role on every call and validate ids. AI images are limited to JPG, PNG or WebP under 3 MB.
+- Site headers: strict Content-Security-Policy (no outside scripts, no framing), HSTS, nosniff and a locked-down Permissions-Policy.
+- Android app: the JS bridge answers only while the HTTPS app page itself is loaded. Other links open in the browser. File access and cleartext traffic are off, as is debugging in release builds. Updates install only if signed with the same key.
+Owner actions still open:
+- Supabase > Authentication > Passwords: turn on leaked password protection.
+- Vercel > Firewall: optionally add a rule so the app's own traffic is never challenged. Rate-limit "User-Agent contains PaisafolioAndroid/" to 300 requests a minute per IP, then add a bypass for the same user agent below it. The app now recovers on its own, so this is optional.
+- Revoke the AI keys that were pasted in chat earlier and make new ones.
+
 ## v6.19.0 (Dec 18 2026): Folio reads photos, records buys and sells, asks before guessing
 - Owner request: a smarter Folio that understands images, records entries from what you say, asks when it is unsure, and always shows a confirmation first.
 - Photos:
