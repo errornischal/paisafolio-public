@@ -2,6 +2,9 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.13.6 (Dec 18 2026): total shown in Record Buy / Sell
+- Owner's screenshots: Add Asset shows "→ total: 4.97 USD" under the price, but Record Buy and Record Sell did not. They now show the same line: the total when entering price per unit, or the per-unit price when entering a total. It hides when quantity or price is empty, for Income, and for assets without a quantity.
+
 ## v6.13.5 (Dec 18 2026): net-worth snapshots after local midnight
 - The 2-hourly snapshot (and the app's own sync) failed every night between local midnight and 05:45 in Nepal: the day there is already "tomorrow" while the database's date check used UTC today, so 8 snapshots were rejected Dec 14-17. The check now allows one day ahead (any time zone), so those readings save under the correct local date. Applied to the database and mirrored in schema.sql.
 
