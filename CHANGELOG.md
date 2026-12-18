@@ -2,6 +2,21 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.19.0 (Dec 18 2026): Folio reads photos, records buys and sells, asks before guessing
+- Owner request: a smarter Folio that understands images, records entries from what you say, asks when it is unsure, and always shows a confirmation first.
+- Photos:
+  - A new photo button next to the message box (pasting an image works too). The photo is shrunk on the device to about 1600px JPEG before it is sent.
+  - Folio reads receipts, bills, bank or wallet screenshots and trade confirmations, says in one line what it read, and fills in the entries.
+  - Works with every provider that supports images (Gemini, OpenAI, Claude, Cohere vision, OpenRouter). If the chosen model can't read images, the error says to pick one that can.
+  - The server only accepts JPG, PNG or WebP base64 under about 3 MB.
+- Investment buys and sells: "bought btc for 500 dollars when it was 60000" or "sold 20 kitta NABIL at 540".
+  - Folio works out the missing number from any two of quantity, price and total, and shows the arithmetic.
+  - The card shows the holding, quantity, price per unit, total and date.
+  - Save records the trade through the normal Record Buy/Sell form, so all its checks still apply (enough cash, enough units to sell, units).
+  - A coin or stock you don't hold yet opens Add Asset with the type, search, quantity, price, currency and date filled in. You pick the exact coin so live prices work.
+- Asks instead of guessing: it lists everything it still needs in one message (amount, person, which holding, two of quantity/price/total, the exact day for a vague past date), and never invents a price or date. The current price is never used as a past purchase price.
+- Fixed: Folio's entry cards and charts had lost their styling in v6.5.0 (the same accident as pull to refresh), so they showed as plain text. Restored.
+
 ## v6.18.0 (Dec 18 2026): Android 2.5.0, pull to refresh fixed, security-check recovery
 - Owner's screenshots: the app showed "Vercel Security Checkpoint, Failed to verify your browser (705)", then an unstyled page. Vercel's built-in bot check sometimes challenged the app.
   - Service worker: when the site answers with an error or a bot check instead of the app, the last good cached copy is used. Before, the check page replaced the stylesheet.

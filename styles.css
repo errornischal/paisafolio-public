@@ -2334,6 +2334,19 @@ body.no-anim .ai-msg.thinking span{animation:none;opacity:.55}
   background:var(--accent-fill);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;transition:.16s}
 .ai-send:active{transform:scale(.92)}
 .ai-send:disabled{opacity:.45;cursor:default;pointer-events:none}
+.ai-attach{width:40px;height:40px;flex-shrink:0;border-radius:12px;border:1px solid var(--border2);cursor:pointer;
+  background:var(--bg3);color:var(--text2);display:flex;align-items:center;justify-content:center;transition:.16s}
+.ai-attach:active{transform:scale(.92)}
+@media(hover:hover){.ai-attach:hover{color:var(--accent);border-color:var(--accent)}}
+.ai-img-row{display:flex;align-items:center;gap:10px;padding:10px 16px 0;border-top:1px solid var(--border);flex-shrink:0}
+.ai-img-row[hidden]{display:none}
+.ai-img-row+.ai-composer{border-top:none}
+.ai-img-chip{position:relative;width:52px;height:52px;flex-shrink:0}
+.ai-img-chip img{width:100%;height:100%;object-fit:cover;border-radius:10px;border:1px solid var(--border2)}
+.ai-img-chip button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:none;
+  background:var(--text);color:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ai-img-hint{font-size:11.5px;color:var(--text3)}
+.ai-msg-img{align-self:flex-end;max-width:160px;max-height:200px;border-radius:14px;border:1px solid var(--border2);object-fit:cover}
 @media(min-width:560px){
   .ai-sheet{max-width:520px;margin:0 auto;height:82vh}
   .ai-msg{max-width:78%}
@@ -2977,3 +2990,29 @@ body.no-anim .needs-dot{animation:none}
 .ptr svg{transition:color .15s}
 .ptr.armed{color:var(--accent)}
 .ptr.spin svg{animation:spin .8s linear infinite}
+/* Folio entry cards and charts */
+.ai-act,.ai-chart{align-self:flex-start;width:min(100%,360px);background:var(--card);border:1px solid var(--border);border-radius:14px}
+.ai-act{padding:11px 12px;display:flex;flex-direction:column;gap:9px;transition:border-color var(--dur-2),opacity var(--dur-2)}
+.ai-act.saved{border-color:color-mix(in srgb,var(--green) 45%,var(--border))}
+.ai-act.opened{opacity:.7}
+.ai-act-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ai-act-what{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ai-act-kind{font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--text3)}
+.ai-act-what b{font-size:14px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-act-note{font-size:12px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-act-amt{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;font-family:var(--font-num,var(--font))}
+.ai-act-amt.neg{color:var(--text)}.ai-act-amt.pos{color:var(--green)}
+.ai-act-bot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ai-act-meta{font-size:11px;color:var(--text3)}
+.ai-act-btns{display:flex;align-items:center;gap:6px;margin-left:auto}
+.ai-act-btn{min-height:34px;padding:0 14px;border-radius:10px;border:none;background:var(--accent-fill);color:var(--accent-ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:transform .1s,background-color var(--dur-2)}
+.ai-act-btn.ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.ai-act-btn:active{transform:scale(.96)}
+.ai-act-done{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--green)}
+.ai-act-all{align-self:flex-start;min-height:38px;padding:0 16px;border-radius:12px;border:none;background:var(--accent-fill);color:var(--accent-ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ai-open{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 12px 0 14px;border-radius:12px;background:var(--card);border:1px solid var(--border);color:var(--accent);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ai-chart{padding:11px 12px 10px}
+.ai-chart-t{font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px}
+.ai-chart-box{position:relative;height:190px}
+.ai-chart-box.round{height:230px}
+.ai-act-what b .ai-act-note{display:inline;margin-left:4px;font-weight:600}

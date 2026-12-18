@@ -1005,8 +1005,11 @@
       </div>
     </div>
     <div class="ai-thread" id="aiThread" aria-live="polite" onclick="finishAiReveal()"></div>
+    <div class="ai-img-row" id="aiImgRow" hidden></div>
     <div class="ai-composer">
-      <textarea id="aiInput" maxlength="2000" rows="1" placeholder="Ask about your money…" oninput="autoGrowAI()" onkeydown="onAIKey(event)" aria-label="Your question"></textarea>
+      <input type="file" id="aiImgFile" accept="image/*" hidden onchange="aiImageChosen(this)"/>
+      <button type="button" class="ai-attach" onclick="aiPickImage()" aria-label="Attach a photo"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></button>
+      <textarea id="aiInput" maxlength="2000" rows="1" placeholder="Ask, or tell Folio what you spent or bought…" oninput="autoGrowAI()" onkeydown="onAIKey(event)" onpaste="aiPaste(event)" aria-label="Your question"></textarea>
       <button class="ai-send" id="aiSendBtn" onclick="sendAI()" aria-label="Send"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
     </div>
   </div>

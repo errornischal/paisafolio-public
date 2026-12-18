@@ -118,6 +118,12 @@ const PROVIDERS = {
 };
 const PROVIDER_IDS = Object.keys(PROVIDERS);
 
+// A turn may carry one image: { mime, data } with base64 data, checked by the caller.
+const dataUrl = (img) => 'data:' + img.mime + ';base64,' + img.data;
+const openAIContent = (t) => (t.image
+  ? [{ type: 'text', text: t.text }, { type: 'image_url', image_url: { url: dataUrl(t.image) } }]
+  : t.text);
+
 // Adapters: { system, turns, maxTokens, temperature } -> { text } or throw { status, retriable, message }.
 
 function httpError(status, message) {
@@ -138,7 +144,7 @@ async function callOpenAIShape(pv, cfg, model, req, signal) {
   const messages = [];
   if (req.system) messages.push({ role: 'system', content: req.system });
   (req.turns || []).forEach((t) => {
-    messages.push({ role: t.role === 'model' ? 'assistant' : 'user', content: t.text });
+    messages.push({ role: t.role === 'model' ? 'assistant' : 'user', content: openAIContent(t) });
   });
   const res = await fetch(pv.base + '/chat/completions', {
     method: 'POST', headers, signal,
@@ -164,7 +170,7 @@ async function callOpenAIShape(pv, cfg, model, req, signal) {
 async function callGoogleShape(pv, cfg, model, req, signal) {
   const contents = (req.turns || []).map((t) => ({
     role: t.role === 'model' ? 'model' : 'user',
-    parts: [{ text: t.text }],
+    parts: t.image ? [{ inline_data: { mime_type: t.image.mime, data: t.image.data } }, { text: t.text }] : [{ text: t.text }],
   }));
   const body = {
     contents,
@@ -199,7 +205,7 @@ async function callCohereShape(pv, cfg, model, req, signal) {
   const messages = [];
   if (req.system) messages.push({ role: 'system', content: req.system });
   (req.turns || []).forEach((t) => {
-    messages.push({ role: t.role === 'model' ? 'assistant' : 'user', content: t.text });
+    messages.push({ role: t.role === 'model' ? 'assistant' : 'user', content: openAIContent(t) });
   });
   const res = await fetch(pv.base + '/v2/chat', {
     method: 'POST', signal,
@@ -230,7 +236,10 @@ async function callCohereShape(pv, cfg, model, req, signal) {
 
 async function callAnthropicShape(pv, cfg, model, req, signal) {
   const messages = (req.turns || []).map((t) => ({
-    role: t.role === 'model' ? 'assistant' : 'user', content: t.text,
+    role: t.role === 'model' ? 'assistant' : 'user',
+    content: t.image
+      ? [{ type: 'image', source: { type: 'base64', media_type: t.image.mime, data: t.image.data } }, { type: 'text', text: t.text }]
+      : t.text,
   }));
   const body = {
     model, messages,

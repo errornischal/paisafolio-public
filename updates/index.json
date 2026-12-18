@@ -1,4 +1,18 @@
 {
+ "6.19.0": [
+  {
+   "src": "6.19.0/1.webp",
+   "caption": "Folio fills in investment buys: $500 at $60,000 becomes 0.00833 BTC, and a coin you don't hold yet opens Add Asset filled in."
+  },
+  {
+   "src": "6.19.0/2.webp",
+   "caption": "Attach a photo with the new button (or paste one)."
+  },
+  {
+   "src": "6.19.0/3.webp",
+   "caption": "Folio reads a receipt and proposes the expense for you to check and save."
+  }
+ ],
  "6.18.0": [
   {
    "src": "6.18.0/1.webp",

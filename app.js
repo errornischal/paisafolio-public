@@ -13479,9 +13479,10 @@ async function sendAI(){
   if(aiBusy)return;
   const inp=el('aiInput');
   const q=(inp.value||'').trim();
-  if(!q)return;
-  inp.value='';autoGrowAI();
-  aiThread.push({role:'user',text:q});
+  const img=aiImage;
+  if(!q&&!img)return;
+  inp.value='';autoGrowAI();aiImage=null;syncAiImageRow();
+  aiThread.push({role:'user',text:q,img:img?img.thumb:null});
   const byok=aiByok();
   if(!byok){aiThread.push({role:'model',text:'Folio needs your AI key.',error:true,setup:true,detail:'Add a key from any AI provider (Google Gemini, OpenAI, Claude, Groq and more). Free keys work.'});renderAIThread();return;}
   aiBusy=true;
@@ -13491,9 +13492,10 @@ async function sendAI(){
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
         message:q,
+        image:img?{mime:img.mime,data:img.data}:undefined,
         snapshot:fitSnapshot(aiSnapshot()),
         // Everything before this turn, so follow-ups have something to attach to.
-        history:aiThread.slice(0,-1).slice(-12).map(t=>({role:t.role,text:aiHistoryText(t)})),
+        history:aiThread.slice(0,-1).slice(-12).map(t=>({role:t.role,text:(t.img?'[sent a photo] ':'')+aiHistoryText(t)})).filter(t=>t.text.trim()),
         byok,
       }),
     });
@@ -13564,14 +13566,14 @@ function renderAIThread(thinking){
     host.innerHTML=`<div class="ai-intro">`+
       `<div class="ai-intro-ico">${svgIcon('zap',22)}</div>`+
       `<h3>Ask Folio</h3>`+
-      `<p>Ask about your money, or just tell Folio what you spent, earned or lent and it fills in the entry for you to save. It can draw charts too.</p>`+
+      `<p>Ask about your money, or just tell Folio what you spent, earned, lent, bought or sold. Send a photo of a receipt or a trade and it reads it. Folio fills in the entry and you check it before saving.</p>`+
       `<div class="ai-chips">${AI_SUGGESTIONS.map(s=>`<button class="ai-chip" onclick="aiAsk(${JSON.stringify(s).replace(/"/g,'&quot;')})">${esc(s)}</button>`).join('')}</div>`+
       `<div class="ai-privacy">To answer, a summary of your figures is sent to a third-party AI service through this app's own server. Your data is not stored there by this app.</div>`+
       `</div>`;
     return;
   }
   let html=aiThread.map((t,mi)=>{
-    if(t.role==='user')return `<div class="ai-msg user">${esc(t.text)}</div>`;
+    if(t.role==='user')return (t.img?`<img class="ai-msg-img" src="${t.img}" alt="Your photo"/>`:'')+(t.text?`<div class="ai-msg user">${esc(t.text)}</div>`:'');
     if(t.error)return `<div class="ai-msg err">${esc(t.text)}${t.detail?`<span class="ai-err-detail">${esc(t.detail)}</span>`:''}${t.setup?`<button class="ai-open" onclick="closeModal('aiModal');openAiKey()">Add your AI key${svgIcon('chevron',14)}</button>`:''}</div>`;
     const revealing=t.shown!==undefined&&t.shown<t.text.length;
     const body=revealing?t.text.slice(0,t.shown):t.text;
@@ -13587,7 +13589,7 @@ function renderAIThread(thinking){
 // FOLIO ACTIONS AND CHARTS
 // The model proposes entries and charts as fenced JSON blocks. Nothing is written until
 // the person taps Save, and every field is re-checked here: the reply is untrusted.
-const AI_ACTIONS=['expense','income','lend','borrow','open'];
+const AI_ACTIONS=['expense','income','lend','borrow','buy','sell','open'];
 const AI_PALETTE=['#f5a623','#16d6a4','#5aa6ff','#b39bff','#ff5b75','#ff7b3a','#ffd700','#8d99ae'];
 let _aiCharts=[];
 // What Folio needs to fill an entry in: real category ids, accounts and people.
@@ -13599,6 +13601,10 @@ function aiRecordable(){
     accounts:cashAccounts().map(a=>({id:a.id,name:a.name,balance:+(num(a.value)*rate).toFixed(2)})),
     defaultAccount:(()=>{const d=defaultSpendAccount();const a=cashAccounts().find(x=>x.id===d);return a?a.name:null;})(),
     people:[...new Set((state.debts||[]).map(d=>d.name).filter(Boolean))].slice(0,50),
+    holdings:(state.assets||[]).filter(a=>a.category!=='liquidity').slice(0,120).map(a=>{
+      const o={id:a.id,name:stripParens(a.name),type:a.category};
+      if(a.ticker)o.ticker=a.ticker;if(a.unit)o.unit=a.unit;if(a.qty!=null)o.qty=a.qty;if(assetNoQty(a))o.noQuantity=true;return o;}),
+    currencies:CURRENCIES.map(c=>c.code),
   };
 }
 function parseAiBlocks(src){
@@ -13616,6 +13622,7 @@ function cleanAiAction(x){
   const a=String(x.action||'').toLowerCase();
   if(!AI_ACTIONS.includes(a))return null;
   if(a==='open'){const p=String(x.page||'');return PAGES.includes(p)?{action:a,page:p}:null;}
+  if(a==='buy'||a==='sell')return cleanAiTrade(a,x);
   const amount=Number(x.amount);
   if(!isFinite(amount)||amount<=0||amount>1e12)return null;
   const date=isDayStr(x.date)?String(x.date):todayStr();
@@ -13635,6 +13642,36 @@ function cleanAiAction(x){
   if(!person)return null;
   return {action:a,amount,person,note,date,due:isDayStr(x.due)?String(x.due):''};
 }
+function aiFindAsset(k){
+  if(!k)return null;const list=(state.assets||[]).filter(a=>a.category!=='liquidity');
+  const q=String(k).trim().toLowerCase();if(!q)return null;
+  return list.find(a=>a.id===k)||list.find(a=>stripParens(a.name).toLowerCase()===q)
+    ||list.find(a=>(a.ticker||'').toLowerCase()===q||(a.coinId||'')===q)
+    ||(q.length>=3?list.find(a=>a.name.toLowerCase().includes(q)):null)||null;
+}
+// A buy or sell. Two of quantity, price and total give the third.
+function cleanAiTrade(a,x){
+  const pos=v=>{const n=Number(v);return isFinite(n)&&n>0&&n<1e13?n:0;};
+  let qty=pos(x.qty),price=pos(x.price);const total=pos(x.total);
+  if(!price&&qty&&total)price=total/qty;
+  if(!qty&&price&&total)qty=total/price;
+  const priceCcy=CURRENCIES.some(c=>c.code===x.priceCcy)?x.priceCcy:currentCurrency.code;
+  const date=isDayStr(x.date)?String(x.date):todayStr();
+  const note=String(x.note||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,120);
+  const asset=aiFindAsset(x.asset)||(x.new&&aiFindAsset(x.new.symbol||x.new.name));
+  if(asset){
+    if(assetNoQty(asset)){price=price||total;qty=1;}
+    if(!qty||!price)return null;
+    return {action:a,assetId:asset.id,name:stripParens(asset.name),unit:asset.unit||'',qty,price,priceCcy,date,note};
+  }
+  if(a==='sell')return null;
+  const nw=x.new&&typeof x.new==='object'?x.new:{};
+  const name=String(nw.name||x.asset||'').replace(/[\u0000-\u001f]/g,' ').trim().slice(0,60);
+  if(!name||!qty||!price)return null;
+  const type=['crypto','stock','commodity','property','other'].includes(nw.type)?nw.type:'other';
+  return {action:a,isNew:true,newType:type,name,symbol:String(nw.symbol||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'').slice(0,15),
+    unit:'',qty:type==='property'?1:qty,price,priceCcy,date,note};
+}
 function cleanAiChart(x){
   if(!x||typeof x!=='object')return null;
   const type=['bar','line','pie','doughnut'].includes(x.type)?x.type:'bar';
@@ -13653,6 +13690,7 @@ function aiHistoryText(t){
   if(!t.blocks||!t.blocks.length)return t.text;
   const notes=t.blocks.map(b=>b.kind==='chart'?`[chart shown: ${b.data.title||b.data.type}]`
     :b.data.action==='open'?`[offered to open ${b.data.page}]`
+    :(b.data.action==='buy'||b.data.action==='sell')?`[proposed ${b.data.action} ${b.data.qty} ${b.data.name} at ${b.data.price} ${b.data.priceCcy}: ${b.state==='saved'?'saved by the user':b.state==='opened'?'opened in the form':'not saved yet'}]`
     :`[proposed ${b.data.action} ${b.data.amount}${b.data.person?' '+b.data.person:''}: ${b.state==='saved'?'saved by the user':b.state==='opened'?'opened in the form':'not saved yet'}]`);
   return (t.text?t.text+'\n':'')+notes.join('\n');
 }
@@ -13668,6 +13706,7 @@ function aiBlocksHtml(mi,t){
     }
     const d=blk.data;
     if(d.action==='open'){parts.push(`<button class="ai-open" onclick="aiOpenPage(${mi},${bi})">Open ${esc(navPageLabel(d.page))}${svgIcon('chevron',14)}</button>`);return;}
+    if(d.action==='buy'||d.action==='sell'){parts.push(aiTradeCard(mi,bi,blk));return;}
     const spend=d.action==='expense'||d.action==='income';
     if(spend){lastSpend=parts.length;if(blk.state==='new')pending++;}
     const cats=d.action==='income'?INCOME_CATS:SPEND_CATS;
@@ -14689,4 +14728,100 @@ async function checkAppUpdate(manual){
     if(typeof NATIVE.installUpdate==='function')nativeCall('installUpdate');
     else location.href=APK_FALLBACK;
   }finally{_apkChecking=false;}
+}
+// FOLIO TRADES
+// Buys and sells go through the normal Record Buy/Sell form, filled in, so every check
+// that form makes (cash cover, quantity held, unit conversion) still applies.
+function aiCcyAmt(v,code){const c=CURRENCIES.find(x=>x.code===code)||currentCurrency;
+  return c.sym+(+v).toLocaleString(undefined,{maximumFractionDigits:v<1?8:2});}
+function aiQtyTxt(d){const q=+(+d.qty).toPrecision(6);return d.unit?q+' '+d.unit:String(q);}
+function aiTradeCard(mi,bi,blk){
+  const d=blk.data,sell=d.action==='sell';
+  const head=d.isNew?'New holding':sell?'Sell':'Buy';
+  const kind=d.isNew?(ASSET_TYPES.find(t=>t.id===d.newType)||{label:''}).label:'';
+  const line=d.qty===1&&(d.newType==='property'||(!d.isNew&&assetNoQty(state.assets.find(a=>a.id===d.assetId))))
+    ?'':aiQtyTxt(d)+' at '+aiCcyAmt(d.price,d.priceCcy)+' each';
+  const meta=[d.date===todayStr()?'Today':formatDate(parseDay(d.date)),kind,d.note].filter(Boolean).join(' \u00b7 ');
+  const btns=blk.state==='saved'?`<span class="ai-act-done">${svgIcon('check',14)}Saved</span>`
+    :blk.state==='opened'?`<span class="ai-act-done">Opened in the form</span>`
+    :d.isNew?`<button class="ai-act-btn" onclick="aiTradeReview(${mi},${bi})">Review and add</button>`
+    :`<button class="ai-act-btn ghost" onclick="aiTradeReview(${mi},${bi})">Edit</button><button class="ai-act-btn" onclick="aiTradeSave(${mi},${bi})">Save</button>`;
+  return `<div class="ai-act ${blk.state}"><div class="ai-act-top"><div class="ai-act-what"><span class="ai-act-kind">${head}</span><b>${esc(d.name)}${d.symbol&&d.symbol!==d.name.toUpperCase()?' <span class="ai-act-note">'+esc(d.symbol)+'</span>':''}</b>${line?`<span class="ai-act-note">${esc(line)}</span>`:''}</div>`+
+    `<div class="ai-act-amt ${sell?'pos':'neg'}">${sell?'+':'\u2212'}${esc(aiCcyAmt(d.qty*d.price,d.priceCcy))}</div></div>`+
+    `<div class="ai-act-bot"><span class="ai-act-meta">${esc(meta)}</span><span class="ai-act-btns">${btns}</span></div></div>`;
+}
+// Opens the holding with its Buy or Sell form filled in.
+function aiFillTradeForm(d){
+  const a=state.assets.find(x=>x.id===d.assetId);if(!a)return false;
+  openAssetDetail(a.id);toggleTxForm(d.action);
+  if(!el('txQty'))return false;
+  if(!assetNoQty(a))el('txQty').value=String(+(+d.qty).toPrecision(12));
+  onTxPriceCcyChange(d.priceCcy);buildCompactCcySelect('txPriceCcyWrap',d.priceCcy,onTxPriceCcyChange);
+  if(!assetNoQty(a))setTxPriceEntryMode(true);
+  el('txPrice').value=String(+(+(assetNoQty(a)?d.price*d.qty:d.price)).toPrecision(12));
+  if(el('txDate'))el('txDate').value=d.date;
+  if(el('txNotes'))el('txNotes').value=d.note||'';
+  updateTxSellPreview();updateTxCashHint(d.action);
+  return true;
+}
+async function aiTradeSave(m,b){
+  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return;
+  const before=(state.transactions||[]).length;
+  if(!aiFillTradeForm(blk.data)){toast('That holding is gone','error');return;}
+  await saveTx();
+  if((state.transactions||[]).length>before){
+    blk.state='saved';closeModal('assetDetailModal',true);renderAIThread();
+  }
+}
+function aiTradeReview(m,b){
+  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return;const d=blk.data;
+  if(d.isNew)aiFillNewAsset(d);else if(!aiFillTradeForm(d)){toast('That holding is gone','error');return;}
+  blk.state='opened';renderAIThread();
+}
+// A holding they don't have yet: Add Asset with the type, name, amount and date filled in.
+// They still pick the exact coin or stock so live prices work.
+function aiFillNewAsset(d){
+  openAddAsset();setAssetType(d.newType);
+  const q=d.symbol||d.name;
+  if(d.newType==='crypto'&&el('cryptoSearch')){el('cryptoSearch').value=q;onCryptoSearch();}
+  else if(d.newType==='stock'&&el('stockSearch')){el('stockSearch').value=q;onStockSearch();}
+  else if(el('assetName'))el('assetName').value=d.name;
+  if(el('assetQty')&&d.newType!=='property')el('assetQty').value=String(+(+d.qty).toPrecision(12));
+  onBuyPriceCcyChange(d.priceCcy);buildCompactCcySelect('buyPriceCcyWrap',d.priceCcy,onBuyPriceCcyChange);
+  if(el('assetBuyPrice'))el('assetBuyPrice').value=String(+(+(d.newType==='property'?d.price*d.qty:d.price)).toPrecision(12));
+  if(el('assetDate'))el('assetDate').value=d.date;
+  if(el('assetNotes'))el('assetNotes').value=d.note||'';
+}
+
+// FOLIO PHOTOS
+// One photo per message, shrunk on the device before it is sent.
+let aiImage=null;
+function aiPickImage(){const f=el('aiImgFile');if(f){f.value='';f.click();}}
+function aiImageChosen(inp){const f=inp.files&&inp.files[0];if(f)aiLoadImage(f);}
+function aiPaste(e){const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(i=>i.type&&i.type.startsWith('image/'));
+  if(it){const f=it.getAsFile();if(f){e.preventDefault();aiLoadImage(f);}}}
+function aiLoadImage(file){
+  if(!/^image\//.test(file.type||'')){toast('Pick a photo or screenshot','error');return;}
+  if(file.size>25e6){toast('That image is too large','error');return;}
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{
+    const MAX=1600,k=Math.min(1,MAX/Math.max(img.naturalWidth,img.naturalHeight));
+    const w=Math.max(1,Math.round(img.naturalWidth*k)),h=Math.max(1,Math.round(img.naturalHeight*k));
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+    URL.revokeObjectURL(url);
+    const dataUrl=cv.toDataURL('image/jpeg',.82);
+    const t=document.createElement('canvas'),tk=Math.min(1,240/Math.max(w,h));t.width=Math.round(w*tk);t.height=Math.round(h*tk);
+    t.getContext('2d').drawImage(cv,0,0,t.width,t.height);
+    aiImage={mime:'image/jpeg',data:dataUrl.split(',')[1],thumb:t.toDataURL('image/jpeg',.7)};
+    syncAiImageRow();haptic('tap');el('aiInput').focus();
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);toast("Couldn't open that image",'error');};
+  img.src=url;
+}
+function aiClearImage(){aiImage=null;syncAiImageRow();}
+function syncAiImageRow(){const row=el('aiImgRow');if(!row)return;
+  if(!aiImage){row.hidden=true;row.innerHTML='';return;}
+  row.hidden=false;
+  row.innerHTML=`<div class="ai-img-chip"><img src="${aiImage.thumb}" alt="Attached photo"/><button type="button" onclick="aiClearImage()" aria-label="Remove photo"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><span class="ai-img-hint">Folio will read this photo</span>`;
 }
