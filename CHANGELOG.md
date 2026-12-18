@@ -2,6 +2,14 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.16.0 (Dec 18 2026): past-dated entries no longer look like they happened today
+- Owner's report: they typed in old purchases today with their real (past) dates, but Home showed everything as bought today: the chart jumped at the right edge, "Today" was +$802 and the 30-day change was +619%.
+- Cause: the daily net-worth readings only contain what had been typed in on that day, and the chart treated each reading as the full truth.
+- Fix: every entry's id carries the moment it was typed in. When a reading comes before an entry that is dated on or before that reading, the entry is added back into it. The entry is valued from its cost on its date, easing toward today's value, because past prices aren't stored. The chart now climbs smoothly, and "Today" compares against the corrected reading.
+- Daily P&L (calendar, Reports): a holding changed by entries typed in later is left out of the days the app can't know about, instead of its whole value counting as one day's gain. Money moved between two readings that are days apart is now counted (it used to count only flows on the exact reading day).
+- Fallback for entries without a creation time: a holding missing from a reading that has per-holding values counts as typed in later.
+- Removed the now-unused pnlFlowsByDay.
+
 ## v6.15.1 (Dec 18 2026): total in Edit Transaction, faster database rules
 - Owner's screenshot: Edit Transaction now shows the same "→ total: … USD" line (or the per-unit price in Total price mode) under the price. It updates on typing, on switching mode, and after "Use live price". Record Buy/Sell and Edit share one helper.
 - Database: all 53 "row belongs to me" security rules now read the signed-in user once per query instead of once per row (Supabase performance advisor). Rules mean exactly the same. Also added the missing index on announcements.created_by. Mirrored in schema.sql.

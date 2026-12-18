@@ -3237,7 +3237,16 @@ function ymdUTC(dt){
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 function nwDayKey(v){ const s = String(v || '').split('T')[0]; return DATE_RE.test(s) ? s : null; }
 
+// The day an entry was typed in: uid() ends with Date.now() in base 36. Null if unknown.
+function idCreatedDay(id){
+  const s=String(id||'');if(s.length<10||!/^[0-9a-z]+$/.test(s))return null;
+  const ms=parseInt(s.slice(-8),36);
+  return ms>1.5e12&&ms<Date.now()+864e5?dayKey(new Date(ms)):null;
+}
+// An opening balance stands for what the holding already had when it was added.
+function txEntryDay(t){return idCreatedDay(t.opening?t.assetId:t.id);}
 // Every dated money movement, as a signed delta on net worth.
+// c: the day it was typed in, a: the holding it belongs to.
 function netWorthEvents(){
   const ev = [];
   (state.transactions || []).forEach(t => {
@@ -3247,7 +3256,7 @@ function netWorthEvents(){
     const v = t.txType === 'sell'
       ? -(num(t.amount) - num(t.realized))
       : num(t.amount);
-    if (v) ev.push({ d: k, v });
+    if (v) ev.push({ d: k, v, c: txEntryDay(t), a: t.assetId || null });
   });
   (state.debts || []).forEach(dbt => {
     if (!dbt) return;
@@ -3255,18 +3264,43 @@ function netWorthEvents(){
     const lends = (Array.isArray(dbt.lendHistory) && dbt.lendHistory.length)
       ? dbt.lendHistory
       : [{ amount: dbt.amount, date: dbt.lentDate || dbt.date }];
-    lends.forEach(l => { const k = nwDayKey(l && l.date); if (k) ev.push({ d: k, v: sign * num(l.amount) }); });
-    (dbt.payments || []).forEach(pm => { const k = nwDayKey(pm && pm.date); if (k) ev.push({ d: k, v: -sign * num(pm.amount) }); });
+    lends.forEach((l, i) => { const k = nwDayKey(l && l.date); if (k) ev.push({ d: k, v: sign * num(l.amount), c: idCreatedDay(l.id) || (i ? null : idCreatedDay(dbt.id)), a: null }); });
+    (dbt.payments || []).forEach(pm => { const k = nwDayKey(pm && pm.date); if (k) ev.push({ d: k, v: -sign * num(pm.amount), c: idCreatedDay(pm && pm.id), a: null }); });
   });
   return ev.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
 }
 
 let _nwSeriesCache = null, _nwSeriesSig = '';
 function buildNetWorthSeries(){
-  const snaps = new Map();
-  (state.pnlHistory || []).forEach(pt => { const k = nwDayKey(pt && pt.date); if (k) snaps.set(k, num(pt.netWorth)); });
+  const snaps = new Map(), snapPts = new Map();
   const events = netWorthEvents();
   const today = todayStr();
+  (state.pnlHistory || []).forEach(pt => { const k = nwDayKey(pt && pt.date); if (k) snapPts.set(k, pt); });
+  // A reading only saw what was typed in by then. Entries typed in later but dated
+  // on or before it are added back, valued from cost on their date toward today's value.
+  const DAYMS = 864e5, dnum = k => Date.parse(k + 'T00:00:00Z') / DAYMS, tNow = dnum(today);
+  const growth = {};
+  events.forEach(e => { if (!e.a) return; const g = growth[e.a] || (growth[e.a] = { cost: 0, t0: e.d }); g.cost += e.v; if (e.d < g.t0) g.t0 = e.d; });
+  Object.keys(growth).forEach(id => {
+    const a = (state.assets || []).find(x => x && x.id === id), g = growth[id];
+    const val = a ? num(getAssetCurrentValue(a)) : 0;
+    g.r = g.cost > 0 && val > 0 ? val / g.cost : 1;
+  });
+  const lateAdj = (k, pt) => {
+    let adj = 0;
+    const known = pt && pt.assets && Object.keys(pt.assets).length ? pt.assets : null;
+    for (const e of events) {
+      if (e.d > k) break;
+      const late = e.c ? e.c > k : !!(e.a && known && !(e.a in known));
+      if (!late) continue;
+      const g = e.a && growth[e.a];
+      let f = 1;
+      if (g && g.r !== 1) { const t0 = dnum(g.t0), span = tNow - t0; f = 1 + (g.r - 1) * (span > 0 ? Math.min(1, Math.max(0, (dnum(k) - t0) / span)) : 1); }
+      adj += e.v * f;
+    }
+    return adj;
+  };
+  snapPts.forEach((pt, k) => snaps.set(k, num(pt.netWorth) + (k < today ? lateAdj(k, pt) : 0)));
   // One recording plus today is already a line.
   if (!events.length && !snaps.size) return [];
 
@@ -3326,19 +3360,6 @@ function pnlScopeLabel(scope){
   }
   return catLabel(scope);
 }
-// Money in and out of a set of holdings, by day. Income is excluded.
-function pnlFlowsByDay(ids){
-  const flows={};
-  (state.transactions||[]).forEach(t=>{
-    // A transfer is a flow for each side; within one scope it cancels.
-    if(!t)return;
-    if(t.txType==='income')return;
-    if(!ids.has(t.assetId))return;
-    const k=nwDayKey(t.date);if(!k)return;
-    flows[k]=(flows[k]||0)+(t.txType==='sell'?-num(t.amount):num(t.amount));
-  });
-  return flows;
-}
 // [{date, pnl, value}] for each pair of consecutive readings, oldest first.
 function dailyPnlSeries(scope){
   const list=pnlScopeAssets(scope);
@@ -3357,13 +3378,37 @@ function dailyPnlSeries(scope){
   const hist=(state.pnlHistory||[]).filter(p=>p&&nwDayKey(p.date)&&(p.assets||isAll))
     .slice().sort((a,b)=>a.date<b.date?-1:1);
   if(hist.length<2)return [];
-  const flows=pnlFlowsByDay(ids);
+  // Ledger moves for these holdings: dated d, typed in on day c.
+  const moves=[];
+  (state.transactions||[]).forEach(t=>{
+    if(!t||t.txType==='income'||!ids.has(t.assetId))return;
+    const d=nwDayKey(t.date);if(!d)return;
+    moves.push({a:t.assetId,d,c:txEntryDay(t),v:t.txType==='sell'?-num(t.amount):num(t.amount)});
+  });
   const out=[];
   for(let i=1;i<hist.length;i++){
-    const k=nwDayKey(hist[i].date);
-    const v=valOf(hist[i]),prev=valOf(hist[i-1]);
+    const cur=hist[i],prv=hist[i-1],k=nwDayKey(cur.date),pk=nwDayKey(prv.date);
+    const v=valOf(cur),prev=valOf(prv);
     if(v==null||prev==null)continue;
-    out.push({date:k,pnl:v-prev-num(flows[k]),value:v});
+    if(cur.assets&&prv.assets){
+      // A holding changed by entries typed in after the earlier reading has no known
+      // move for this day, so it is left out rather than counted as a gain.
+      const skip=new Set(),fl={};
+      moves.forEach(m=>{
+        if(m.d<=pk&&m.c&&m.c>pk)skip.add(m.a);
+        else if(m.d>pk&&m.d<=k)fl[m.a]=(fl[m.a]||0)+m.v;
+      });
+      let pnl=0;
+      ids.forEach(id=>{
+        if(skip.has(id))return;
+        if(!(id in prv.assets)&&!(id in fl))return;
+        pnl+=num(cur.assets[id])-num(prv.assets[id])-num(fl[id]);
+      });
+      out.push({date:k,pnl,value:v});
+    }else{
+      let fl=0;moves.forEach(m=>{if(m.d>pk&&m.d<=k)fl+=m.v;});
+      out.push({date:k,pnl:v-prev-fl,value:v});
+    }
   }
   return out;
 }
@@ -3880,7 +3925,8 @@ function getFilteredHistory(){
   const pts = win.length>=2 ? win : hist.slice(-2);
   return sampleForRange(pts, nwStepForRange(currentPnlRange, pts.length));
 }
-function nwYesterday(){if(!state.pnlHistory||state.pnlHistory.length<2)return null;const today=todayStr();const prev=[...state.pnlHistory].reverse().find(p=>p.date!==today);return prev?num(prev.netWorth):null;}
+// Last real reading before today, corrected for entries typed in since.
+function nwYesterday(){if(!state.pnlHistory||state.pnlHistory.length<2)return null;const today=todayStr(),s=buildNetWorthSeries();for(let i=s.length-1;i>=0;i--)if(s[i].date<today&&!s[i].estimated)return s[i].netWorth;return null;}
 // COUNT-UP
 const lastNum={};
 const _numRaf={};
