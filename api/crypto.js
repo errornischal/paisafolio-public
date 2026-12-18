@@ -43,10 +43,14 @@ function isAllowedOrigin(origin) {
 
 // Bounded LRU cache
 const cache = new Map();
-function cacheGet(key) {
+// Entries older than TTL_MS are only used when the upstream refuses (rate limit, outage).
+const STALE_MS = 30 * 60_000;
+function cacheGet(key, maxAge = TTL_MS) {
   const entry = cache.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.ts > TTL_MS) { cache.delete(key); return null; }
+  const age = Date.now() - entry.ts;
+  if (age > STALE_MS) { cache.delete(key); return null; }
+  if (age > maxAge) return null;
   cache.delete(key); cache.set(key, entry); // refresh recency
   return entry.data;
 }
@@ -79,6 +83,8 @@ async function upstream(url) {
     cacheSet(url, data);
     return data;
   } catch (e) {
+    const stale = cacheGet(url, STALE_MS);
+    if (stale) return stale;
     if (e.name === 'AbortError') throw new Error('upstream timed out');
     throw e;
   } finally {
@@ -151,7 +157,8 @@ export default async function handler(req, res) {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  // s-maxage lets Vercel's CDN answer repeat requests from every user, not just one browser.
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method === 'OPTIONS') {
@@ -207,6 +214,7 @@ export default async function handler(req, res) {
     return res.status(200).json(data);
   } catch (err) {
     console.error('[crypto]', err.message);
+    res.setHeader('Cache-Control', 'no-store');
     // Don't leak upstream internals to the caller.
     return res.status(502).json({ error: 'Upstream price service unavailable' });
   }

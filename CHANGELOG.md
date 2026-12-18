@@ -2,6 +2,12 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.19.3 (Dec 18 2026): fewer "price service" failures
+- Server logs showed CoinGecko refusing our crypto price proxy (rate limit, 17 times today), which shows up as "Couldn't reach the price service".
+- Responses are now cached by Vercel's CDN for 60 seconds across all users (before, only per browser). Far fewer requests reach CoinGecko.
+- When CoinGecko refuses or times out, the proxy answers with its last good result from the past 30 minutes instead of an error. Errors themselves are never cached.
+- Snapshot check: the date errors in the logs are all from before yesterday's fix; tonight's runs will confirm it.
+
 ## v6.19.2 (Dec 18 2026): admins see which app versions are in use
 - Owner request ("for admin also everything"): Admin > Overview now lists devices with notifications by platform, and Android ones by app version (for example "2.5.0: 3, older: 1"), next to the latest version the site offers. "older" means 2.4.2 or earlier, which don't report a version yet.
 - Each device sends its app version when it registers for notifications (refreshed on every sign-in). New column `push_devices.app_version` (max 20 characters); mirrored in schema.sql.
