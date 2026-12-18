@@ -4471,6 +4471,7 @@ function editTxLivePerUnit(){
   return per>0?per:null;
 }
 function syncEditTxLiveHint(){
+  syncEditTxPriceHint();
   const row=el('editTxLiveRow');if(!row)return;
   const per=editTxLivePerUnit();
   if(per===null){row.style.display='none';return;}
@@ -4487,7 +4488,7 @@ function useLiveEditTxPrice(){
   const rate=getCurrRate(editTxPriceEntryCcy||currentCurrency.code);
   const inp=el('editTxPrice');
   if(inp)inp.value=((isEditTxPerUnitMode?per:per*(q>0?q:1))*rate).toFixed(2);
-  haptic('tap');toast('Filled with today\u2019s price','success');
+  syncEditTxPriceHint();haptic('tap');toast('Filled with today\u2019s price','success');
 }
 let editTxUnit=null;
 function openEditTx(txId){
@@ -10827,13 +10828,19 @@ function txPendingAmountNPR(){
   return rate?total/rate:0;
 }
 // Mirrors the add form: the other half of price/unit vs total.
-function updateTxPriceHint(){
-  const h=el('txPriceHint');if(!h)return;
-  const q=parseFloat(el('txQty')&&el('txQty').value),p=parseFloat(el('txPrice')&&el('txPrice').value);
-  if(txNoQty||!txMode||txMode==='income'||!(q>0)||!(p>0)){h.style.display='none';return;}
-  const ccy=txPriceEntryCcy||currentCurrency.code;
-  h.textContent=isTxPricePerUnitMode?'\u2192 total: '+(p*q).toFixed(2)+' '+ccy:'\u2192 '+(p/q).toFixed(8).replace(/\.?0+$/,'')+' '+ccy+' per unit';
+function setPriceHint(h,q,p,perUnit,ccy,off){
+  if(!h)return;if(off||!(q>0)||!(p>0)){h.style.display='none';return;}
+  h.textContent=perUnit?'\u2192 total: '+(p*q).toFixed(2)+' '+ccy:'\u2192 '+(p/q).toFixed(8).replace(/\.?0+$/,'')+' '+ccy+' per unit';
   h.style.display='block';
+}
+function updateTxPriceHint(){
+  setPriceHint(el('txPriceHint'),parseFloat(el('txQty')&&el('txQty').value),parseFloat(el('txPrice')&&el('txPrice').value),
+    isTxPricePerUnitMode,txPriceEntryCcy||currentCurrency.code,txNoQty||!txMode||txMode==='income');
+}
+function syncEditTxPriceHint(){
+  const t=state.transactions.find(x=>x.id===editingTxId);
+  setPriceHint(el('editTxPriceHint'),parseFloat(el('editTxQty')&&el('editTxQty').value),parseFloat(el('editTxPrice')&&el('editTxPrice').value),
+    isEditTxPerUnitMode,editTxPriceEntryCcy||currentCurrency.code,!t||editTxNoQty||t.txType==='income');
 }
 function updateTxSellPreview(){
   updateTxPriceHint();

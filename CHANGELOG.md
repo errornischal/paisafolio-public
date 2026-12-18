@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.15.1 (Dec 18 2026): total in Edit Transaction, faster database rules
+- Owner's screenshot: Edit Transaction now shows the same "→ total: … USD" line (or the per-unit price in Total price mode) under the price. It updates on typing, on switching mode, and after "Use live price". Record Buy/Sell and Edit share one helper.
+- Database: all 53 "row belongs to me" security rules now read the signed-in user once per query instead of once per row (Supabase performance advisor). Rules mean exactly the same. Also added the missing index on announcements.created_by. Mirrored in schema.sql.
+
 ## v6.15.0 (Dec 18 2026): date format setting, DD/MM/YYYY by default
 - Owner request: new Settings > Date format with DD/MM/YYYY (default), MM/DD/YYYY and YYYY/MM/DD. It is saved with the account's settings, so it follows you across devices.
 - Typed date fields follow the chosen order with the same smart typing:

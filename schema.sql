@@ -136,19 +136,19 @@ alter table public.profiles enable row level security;
 
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own" on public.profiles
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "profiles_delete_own" on public.profiles;
 create policy "profiles_delete_own" on public.profiles
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_profiles on public.profiles;
 create trigger trg_touch_profiles before update on public.profiles
@@ -182,19 +182,19 @@ alter table public.assets enable row level security;
 
 drop policy if exists "assets_select_own" on public.assets;
 create policy "assets_select_own" on public.assets
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "assets_insert_own" on public.assets;
 create policy "assets_insert_own" on public.assets
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "assets_update_own" on public.assets;
 create policy "assets_update_own" on public.assets
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "assets_delete_own" on public.assets;
 create policy "assets_delete_own" on public.assets
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_assets on public.assets;
 create trigger trg_touch_assets before update on public.assets
@@ -224,19 +224,19 @@ alter table public.debts enable row level security;
 
 drop policy if exists "debts_select_own" on public.debts;
 create policy "debts_select_own" on public.debts
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "debts_insert_own" on public.debts;
 create policy "debts_insert_own" on public.debts
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "debts_update_own" on public.debts;
 create policy "debts_update_own" on public.debts
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "debts_delete_own" on public.debts;
 create policy "debts_delete_own" on public.debts
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_debts on public.debts;
 create trigger trg_touch_debts before update on public.debts
@@ -265,19 +265,19 @@ alter table public.goals enable row level security;
 
 drop policy if exists "goals_select_own" on public.goals;
 create policy "goals_select_own" on public.goals
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "goals_insert_own" on public.goals;
 create policy "goals_insert_own" on public.goals
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "goals_update_own" on public.goals;
 create policy "goals_update_own" on public.goals
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "goals_delete_own" on public.goals;
 create policy "goals_delete_own" on public.goals
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_goals on public.goals;
 create trigger trg_touch_goals before update on public.goals
@@ -305,19 +305,19 @@ alter table public.recurring enable row level security;
 
 drop policy if exists "recurring_select_own" on public.recurring;
 create policy "recurring_select_own" on public.recurring
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "recurring_insert_own" on public.recurring;
 create policy "recurring_insert_own" on public.recurring
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "recurring_update_own" on public.recurring;
 create policy "recurring_update_own" on public.recurring
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "recurring_delete_own" on public.recurring;
 create policy "recurring_delete_own" on public.recurring
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_recurring on public.recurring;
 create trigger trg_touch_recurring before update on public.recurring
@@ -346,19 +346,19 @@ alter table public.transactions enable row level security;
 
 drop policy if exists "transactions_select_own" on public.transactions;
 create policy "transactions_select_own" on public.transactions
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "transactions_insert_own" on public.transactions;
 create policy "transactions_insert_own" on public.transactions
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "transactions_update_own" on public.transactions;
 create policy "transactions_update_own" on public.transactions
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "transactions_delete_own" on public.transactions;
 create policy "transactions_delete_own" on public.transactions
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 
 -- ═══════════════════════════════════════════════════════════════════════
@@ -376,19 +376,19 @@ alter table public.settings enable row level security;
 
 drop policy if exists "settings_select_own" on public.settings;
 create policy "settings_select_own" on public.settings
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "settings_insert_own" on public.settings;
 create policy "settings_insert_own" on public.settings
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "settings_update_own" on public.settings;
 create policy "settings_update_own" on public.settings
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "settings_delete_own" on public.settings;
 create policy "settings_delete_own" on public.settings
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_settings on public.settings;
 create trigger trg_touch_settings before update on public.settings
@@ -417,19 +417,19 @@ alter table public.networth_history enable row level security;
 
 drop policy if exists "networth_select_own" on public.networth_history;
 create policy "networth_select_own" on public.networth_history
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "networth_insert_own" on public.networth_history;
 create policy "networth_insert_own" on public.networth_history
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "networth_update_own" on public.networth_history;
 create policy "networth_update_own" on public.networth_history
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "networth_delete_own" on public.networth_history;
 create policy "networth_delete_own" on public.networth_history
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 
 -- ═══════════════════════════════════════════════════════════════════════
@@ -582,19 +582,19 @@ alter table public.spends enable row level security;
 
 drop policy if exists "spends_select_own" on public.spends;
 create policy "spends_select_own" on public.spends
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "spends_insert_own" on public.spends;
 create policy "spends_insert_own" on public.spends
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "spends_update_own" on public.spends;
 create policy "spends_update_own" on public.spends
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "spends_delete_own" on public.spends;
 create policy "spends_delete_own" on public.spends
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_spends on public.spends;
 create trigger trg_touch_spends before update on public.spends
@@ -627,19 +627,19 @@ alter table public.habits enable row level security;
 
 drop policy if exists "habits_select_own" on public.habits;
 create policy "habits_select_own" on public.habits
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "habits_insert_own" on public.habits;
 create policy "habits_insert_own" on public.habits
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "habits_update_own" on public.habits;
 create policy "habits_update_own" on public.habits
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "habits_delete_own" on public.habits;
 create policy "habits_delete_own" on public.habits
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_habits on public.habits;
 create trigger trg_touch_habits before update on public.habits
@@ -670,19 +670,19 @@ alter table public.friendships enable row level security;
 -- only create or change your own side. Accepting is your own row's job.
 drop policy if exists "friendships_select_either" on public.friendships;
 create policy "friendships_select_either" on public.friendships
-  for select using (auth.uid() = user_id or auth.uid() = friend_id);
+  for select using ((select auth.uid()) = user_id or (select auth.uid()) = friend_id);
 
 drop policy if exists "friendships_insert_own" on public.friendships;
 create policy "friendships_insert_own" on public.friendships
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "friendships_update_own" on public.friendships;
 create policy "friendships_update_own" on public.friendships
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "friendships_delete_own" on public.friendships;
 create policy "friendships_delete_own" on public.friendships
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_friendships on public.friendships;
 create trigger trg_touch_friendships before update on public.friendships
@@ -710,19 +710,19 @@ alter table public.portfolio_shares enable row level security;
 -- a viewer needs to know what they have been given.
 drop policy if exists "shares_select_either" on public.portfolio_shares;
 create policy "shares_select_either" on public.portfolio_shares
-  for select using (auth.uid() = owner_id or auth.uid() = viewer_id);
+  for select using ((select auth.uid()) = owner_id or (select auth.uid()) = viewer_id);
 
 drop policy if exists "shares_insert_own" on public.portfolio_shares;
 create policy "shares_insert_own" on public.portfolio_shares
-  for insert with check (auth.uid() = owner_id);
+  for insert with check ((select auth.uid()) = owner_id);
 
 drop policy if exists "shares_update_own" on public.portfolio_shares;
 create policy "shares_update_own" on public.portfolio_shares
-  for update using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+  for update using ((select auth.uid()) = owner_id) with check ((select auth.uid()) = owner_id);
 
 drop policy if exists "shares_delete_own" on public.portfolio_shares;
 create policy "shares_delete_own" on public.portfolio_shares
-  for delete using (auth.uid() = owner_id);
+  for delete using ((select auth.uid()) = owner_id);
 
 drop trigger if exists trg_touch_shares on public.portfolio_shares;
 create trigger trg_touch_shares before update on public.portfolio_shares
@@ -977,19 +977,19 @@ alter table public.valuation_recipes enable row level security;
 
 drop policy if exists "recipes_select_own" on public.valuation_recipes;
 create policy "recipes_select_own" on public.valuation_recipes
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "recipes_insert_own" on public.valuation_recipes;
 create policy "recipes_insert_own" on public.valuation_recipes
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "recipes_update_own" on public.valuation_recipes;
 create policy "recipes_update_own" on public.valuation_recipes
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "recipes_delete_own" on public.valuation_recipes;
 create policy "recipes_delete_own" on public.valuation_recipes
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 drop trigger if exists trg_touch_valuation_recipes on public.valuation_recipes;
 create trigger trg_touch_valuation_recipes before update on public.valuation_recipes
@@ -1051,6 +1051,7 @@ create table if not exists public.announcements (
   created_by  uuid references auth.users(id) on delete set null,
   created_at  timestamptz not null default now()
 );
+create index if not exists announcements_created_by_idx on public.announcements(created_by);
 alter table public.announcements enable row level security;
 drop policy if exists announcements_read on public.announcements;
 create policy announcements_read on public.announcements
@@ -1072,7 +1073,7 @@ create index if not exists push_devices_user on public.push_devices(user_id);
 alter table public.push_devices enable row level security;
 drop policy if exists push_devices_own on public.push_devices;
 create policy push_devices_own on public.push_devices
-  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 revoke all on public.push_devices from anon;
 grant select, insert, update, delete on public.push_devices to authenticated;
 grant all on public.push_devices to service_role;
