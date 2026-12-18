@@ -1486,12 +1486,12 @@ async function refreshAdminRole(){
   const row = el('adminRow');
   if (!row) return;
   const uid = supabaseUser && supabaseUser.id;
-  if (!uid || !sbClient) { _adminFor = null; row.style.display = 'none'; return; }
+  if (!uid || !sbClient) { _adminFor = null; row.style.display = 'none'; const ur = el('updatesRow'); if (ur) ur.style.display = 'none'; return; }
   if (_adminFor === uid) return;
   _adminFor = uid;
   try {
     const { data } = await sbClient.from('profiles').select('role').eq('user_id', uid).maybeSingle();
-    if (supabaseUser && supabaseUser.id === uid) row.style.display = (data && data.role === 'admin') ? '' : 'none';
+    if (supabaseUser && supabaseUser.id === uid) { const on = !!(data && data.role === 'admin'); row.style.display = on ? '' : 'none'; const ur = el('updatesRow'); if (ur) ur.style.display = on ? '' : 'none'; }
   } catch (e) { _adminFor = null; }
 }
 async function adminApi(action, extra){
@@ -1506,6 +1506,63 @@ async function adminApi(action, extra){
 }
 function adminMsg(t, err){ const m = el('admMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); }
 function openAdmin(){ openModal('adminModal'); adminTab(_adminTab); }
+// UPDATE HISTORY (admins): every version from CHANGELOG.md, with screenshots from /updates.
+let _updates=null;
+async function openUpdates(){
+  openModal('updatesModal');
+  if(_updates){renderUpdates();return;}
+  try{
+    const [md,shots]=await Promise.all([
+      fetch('/CHANGELOG.md',{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject(r.status)),
+      fetch('/updates/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}))
+    ]);
+    _updates=parseChangelog(md,shots);
+  }catch(e){el('updSummary').textContent='Could not load the update history. Check your connection.';return;}
+  renderUpdates();
+}
+function parseChangelog(md,shots){
+  const out=[];let cur=null;
+  String(md).replace(/\r/g,'').split('\n').forEach(line=>{
+    // "## v6.16.0 (date): title", or any other heading that carries a date.
+    const h=/^## (v\d[\w.]*|[^():]+?)\s*\(([^)]*\d{4}[^)]*|[A-Z][a-z]{2} \d{1,2})\):?\s*(.*)$/.exec(line);
+    if(h){const v=h[1].replace(/^v(?=\d)/,'');cur={v,label:/^\d/.test(v)?'v'+v:v,date:h[2]||'',title:(h[3]||'').replace(/^./,c=>c.toUpperCase()),lines:[],shots:(shots&&shots[v])||[]};out.push(cur);return;}
+    if(/^## /.test(line)){cur=null;return;}
+    if(cur&&line.trim())cur.lines.push(line);
+  });
+  return out;
+}
+// Small, safe Markdown: bullets (two levels), `code` and **bold**.
+function updInline(t){return esc(t).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');}
+function updBody(lines){
+  let h='',open=0;
+  lines.forEach(l=>{
+    const m=/^(\s*)[-*]\s+(.*)$/.exec(l);
+    const lvl=m?(m[1].length>=2?2:1):0;
+    while(open>lvl){h+='</ul>';open--;}
+    if(!m){h+='<p>'+updInline(l.trim())+'</p>';return;}
+    while(open<lvl){h+='<ul>';open++;}
+    h+='<li>'+updInline(m[2])+'</li>';
+  });
+  while(open--)h+='</ul>';
+  return h;
+}
+function renderUpdates(){
+  const list=el('updList');if(!list||!_updates)return;
+  const q=(el('updSearch').value||'').trim().toLowerCase();
+  const rows=q?_updates.filter(u=>(u.label+' '+u.date+' '+u.title+' '+u.lines.join(' ')).toLowerCase().includes(q)):_updates;
+  const n=_updates.reduce((s,u)=>s+u.shots.length,0);
+  el('updSummary').textContent=_updates.length?`${plural(_updates.length,'update')}, latest ${_updates[0].label}${_updates[0].date?' on '+_updates[0].date:''}. ${plural(n,'screenshot')}.`:'No updates recorded yet.';
+  list.innerHTML=rows.length?rows.map((u,i)=>`<details class="upd-item"${!q&&i===0?' open':''}>
+    <summary><span class="upd-ver">${esc(u.label)}</span><span class="upd-head"><span class="upd-title">${updInline(u.title||'Update')}</span><span class="upd-date">${esc(u.date)}${u.shots.length?' · '+plural(u.shots.length,'screenshot'):''}</span></span></summary>
+    <div class="upd-body">${updBody(u.lines)}${u.shots.length?`<div class="upd-shots">${u.shots.map((s,j)=>`<button type="button" class="upd-thumb" onclick="openUpdShot('${jsAttr(u.v)}',${j})" aria-label="${esc(s.caption||'Screenshot')}"><img src="/updates/${esc(s.src)}" alt="" loading="lazy" decoding="async"/></button>`).join('')}</div>`:''}</div>
+  </details>`).join(''):'<p class="alloc-help">Nothing matches.</p>';
+}
+function openUpdShot(v,j){
+  const u=(_updates||[]).find(x=>x.v===v),s=u&&u.shots[j];if(!s)return;
+  el('updShotImg').src='/updates/'+s.src;el('updShotImg').alt=s.caption||'';
+  el('updShotTitle').textContent=u.label;el('updShotCap').textContent=s.caption||'';
+  openModal('updShotModal');
+}
 function adminTab(t){
   _adminTab = t; adminMsg('');
   [['overview','admTabOverview','admOverview'],['users','admTabUsers','admUsers'],['news','admTabNews','admNews']].forEach(([k,b,p]) => {

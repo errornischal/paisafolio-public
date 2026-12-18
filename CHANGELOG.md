@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.17.0 (Dec 18 2026): update history for admins, Android handover guide
+- Owner request: Settings > Update history (admins only) lists every version from this changelog with its date, notes and screenshots. It has search, the newest entry open, and tap-to-enlarge screenshots. Android and schema entries are included too.
+- Screenshots live in `updates/<version>/` with captions in `updates/index.json` (WebP, test data only). Backfilled for v6.13.6 to v6.17.0.
+- `android/README.md`: full build and handover guide (tools, keystore, Firebase config, bridge methods, push routes, release checklist), so anyone can continue the app. The keystore, its password and firebase.properties were given to the owner privately and are not in the repo.
+
 ## v6.16.0 (Dec 18 2026): past-dated entries no longer look like they happened today
 - Owner's report: they typed in old purchases today with their real (past) dates, but Home showed everything as bought today: the chart jumped at the right edge, "Today" was +$802 and the 30-day change was +619%.
 - Cause: the daily net-worth readings only contain what had been typed in on that day, and the chart treated each reading as the full truth.

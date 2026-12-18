@@ -652,6 +652,11 @@
             <span class="s-item-info"><span class="s-item-name">Notifications</span><span class="s-item-sub" id="notifSub">Reminders, summaries and alerts</span></span>
             <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>
           </button>
+          <button class="s-item" id="updatesRow" style="display:none" onclick="openUpdates()">
+            <span class="s-item-ico" style="color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg></span>
+            <span class="s-item-info"><span class="s-item-name">Update history</span><span class="s-item-sub" id="updatesSub">Every version, with notes and screenshots</span></span>
+            <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </button>
           <button class="s-item" id="adminRow" style="display:none" onclick="openAdmin()">
             <span class="s-item-ico" style="color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
             <span class="s-item-info"><span class="s-item-name">Admin</span><span class="s-item-sub">Users, announcements and notifications</span></span>
@@ -1630,6 +1635,24 @@
 </div>
 
 <!-- ACCOUNT SHEET (shown when already logged in) -->
+<div class="modal-overlay" id="updatesModal" role="dialog" aria-modal="true" aria-label="Update history" aria-hidden="true">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><div class="modal-title">Update history</div><button class="modal-close" onclick="closeModal('updatesModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body">
+      <p class="alloc-help" id="updSummary">Loading…</p>
+      <input class="form-input upd-search" id="updSearch" type="search" placeholder="Search updates" aria-label="Search updates" oninput="renderUpdates()" autocomplete="off"/>
+      <div id="updList" class="upd-list"></div>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="updShotModal" role="dialog" aria-modal="true" aria-label="Screenshot" aria-hidden="true">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><div class="modal-title" id="updShotTitle">Screenshot</div><button class="modal-close" onclick="closeModal('updShotModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body"><img id="updShotImg" class="upd-shot-full" alt=""/><p class="alloc-help" id="updShotCap" style="margin-top:10px"></p></div>
+  </div>
+</div>
 <div class="modal-overlay" id="dateFmtModal" role="dialog" aria-modal="true" aria-label="Date format" aria-hidden="true">
   <div class="modal-sheet">
     <div class="modal-handle" data-drag></div>
