@@ -506,6 +506,11 @@
             <span class="s-item-info"><span class="s-item-name">Currency</span><span class="s-item-sub" id="currencySub">NPR</span></span>
             <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span>
           </button>
+          <button class="s-item" onclick="openDateFmt()">
+            <span class="s-item-ico" style="color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+            <span class="s-item-info"><span class="s-item-name">Date format</span><span class="s-item-sub" id="dateFmtSub">DD/MM/YYYY</span></span>
+            <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span>
+          </button>
         </div>
 
         <div class="settings-section">
@@ -1625,6 +1630,16 @@
 </div>
 
 <!-- ACCOUNT SHEET (shown when already logged in) -->
+<div class="modal-overlay" id="dateFmtModal" role="dialog" aria-modal="true" aria-label="Date format" aria-hidden="true">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><div class="modal-title">Date format</div><button class="modal-close" onclick="closeModal('dateFmtModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body">
+      <p class="alloc-help">How you type dates, and the order dates are shown in across the app.</p>
+      <div class="font-grid" style="grid-template-columns:1fr" id="dateFmtOptions" role="radiogroup" aria-label="Date format"></div>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="fontModal" role="dialog" aria-modal="true" aria-label="Fonts" aria-hidden="true">
   <div class="modal-sheet">
     <div class="modal-handle" data-drag></div>

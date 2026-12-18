@@ -1535,7 +1535,7 @@ function renderAdminUsers(){
   const q = (el('admSearch').value || '').trim().toLowerCase();
   const list = _adminUsers.filter(u => !q || (u.email + ' ' + u.name + ' ' + u.handle).toLowerCase().includes(q));
   const me = supabaseUser && supabaseUser.id;
-  const day = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
+  const day = t => t ? new Date(t).toLocaleDateString(dfLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '-';
   const last = u => { const t = Math.max(Date.parse(u.lastSignIn || 0) || 0, Date.parse(u.lastWrite || 0) || 0); return t ? relTime(t) : 'never'; };
   el('admUserList').innerHTML = list.length ? list.map(u => {
     const id = jsAttr(u.id), admin = u.role === 'admin', self = u.id === me;
@@ -1589,7 +1589,7 @@ async function loadAdminNews(){
   try {
     const list = (await adminApi('announcements')).announcements || [];
     box.innerHTML = list.length ? list.map(a => `<div class="adm-news${a.active ? '' : ' off'}"><b>${esc(a.title)}</b>${a.body ? '<p>' + esc(a.body) + '</p>' : ''}`
-      + `<div class="adm-user-meta">${esc(new Date(a.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · ${a.active ? 'showing' : 'hidden'}</div>`
+      + `<div class="adm-user-meta">${esc(new Date(a.created_at).toLocaleString(dfLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · ${a.active ? 'showing' : 'hidden'}</div>`
       + `<div class="adm-acts"><button onclick="adminSetNews(${Number(a.id)},${a.active ? 'false' : 'true'})">${a.active ? 'Hide' : 'Show again'}</button><button class="danger" onclick="adminRemoveNews(${Number(a.id)})">Delete</button></div></div>`).join('')
       : '<div class="adm-empty">Nothing posted yet.</div>';
   } catch (e) { box.innerHTML = ''; adminMsg(e.message, true); }
@@ -2212,6 +2212,18 @@ function setFontChoice(which, id){
   // Chart.js bakes the font into its own canvas text, so rebuild after a change.
   requestAnimationFrame(() => requestAnimationFrame(() => { try { renderAll(); } catch (e) {} }));
 }
+function openDateFmt(){renderDateFmtOptions();openModal('dateFmtModal');}
+function renderDateFmtOptions(){
+  const box=el('dateFmtOptions');if(!box)return;const cur=dateFmtId(),now=new Date(),iso=todayStr();
+  box.innerHTML=Object.keys(DATE_FMTS).map(id=>{const f=DATE_FMTS[id],v={y:iso.slice(0,4),m:iso.slice(5,7),d:iso.slice(8,10)};
+    return `<button class="font-opt ${id===cur?'active':''}" style="font-family:var(--font)" role="radio" aria-checked="${id===cur}" onclick="setDateFmt('${id}')"><span class="font-opt-name">${f.label}</span><span class="font-opt-sample">${f.order.map(k=>v[k]).join('/')}</span><span class="font-opt-note">${esc(now.toLocaleDateString(f.loc,{day:'numeric',month:'short',year:'numeric'}))}</span></button>`;}).join('');
+}
+function setDateFmt(id){
+  if(!DATE_FMTS[id])return;state.settings.dateFormat=id;saveState();haptic('tap');
+  renderDateFmtOptions();syncDateFmt();renderAll();
+}
+// Settings label plus every date field's text and placeholder.
+function syncDateFmt(){const sub=el('dateFmtSub');if(sub)sub.textContent=dateFmt().label;if(typeof dfRefresh==='function')dfRefresh();}
 function syncFontSettingsLabel(){
   const sub = el('fontSettingsSub'); if (!sub) return;
   const t = FONT_CHOICES.find(f => f.id === ((state.settings && state.settings.fontText) || 'poppins'));
@@ -3952,7 +3964,7 @@ function paddedYRange(values, padRatio){
 function fmtTipDate(iso,withTime){
   const dte=new Date(iso);
   if(isNaN(dte))return String(iso||'');
-  const day=dte.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  const day=dte.toLocaleDateString(dfLocale(),{month:'short',day:'numeric',year:'numeric'});
   if(!withTime)return day;
   return day+' · '+dte.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 }
@@ -5670,7 +5682,7 @@ function bindHabitTrendHover(host,perDay,list,y,m){
     const date=new Date(S.y,S.m,i+1);
     const done=S.list.filter(h=>habitDone(h.id,dayKey(date)));
     tip.innerHTML=`<div class="tip-val">${done.length}<span> of ${S.list.length}</span></div>`
-      +`<div class="tip-date">${esc(date.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</div>`
+      +`<div class="tip-date">${esc(date.toLocaleDateString(dfLocale(),{weekday:'short',month:'short',day:'numeric'}))}</div>`
       +(done.length?`<div class="tip-names">${done.map(h=>esc(h.name)).join(', ')}</div>`
                    :`<div class="tip-names dim">Nothing ticked</div>`);
     tip.classList.add('show');
@@ -6143,7 +6155,7 @@ function renderHabitCalendar(){
     }else{
       const dd=new Date(hcalPickedDay+'T12:00:00');
       const editable=habitEditable(hcalPickedDay);
-      dayBox.innerHTML=`<div class="hcal-day-head">${dd.toLocaleDateString('en',{weekday:'long',day:'numeric',month:'long'})}</div>`
+      dayBox.innerHTML=`<div class="hcal-day-head">${dd.toLocaleDateString(dfLocale(),{weekday:'long',day:'numeric',month:'long'})}</div>`
         +(editable?'':`<div class="hcal-day-note">Locked, older than ${plural(HABIT_BACKFILL_DAYS,'day')}, so the record stays honest.</div>`)
         +'<div class="hcal-day-list">'
         +list.map(h=>{
@@ -6293,7 +6305,7 @@ function quickToggleRecur(id){const r=state.recurs.find(x=>x.id===id);if(!r)retu
 async function quickDeleteRecur(id){const r=state.recurs.find(x=>x.id===id);if(!r)return;const _bill=recurKind(r)==='bill';if(!await askConfirm({title:_bill?'Delete recurring bill?':'Delete recurring investment?',message:'“'+r.name+'” will stop running. '+(_bill?'Expenses it already recorded are kept.':'Investments it already made are kept.'),confirmText:'Delete'}))return;withUndo(r.name+' deleted',['recurs'],()=>{state.recurs=state.recurs.filter(x=>x.id!==id);});saveState();renderPlan();haptic('tap');}
 function renderPnLChart(){const c=el('pnlChart');if(!c||!window.Chart)return;if(pnlChartInst){try{pnlChartInst.destroy();}catch(e){}pnlChartInst=null;}let labels=[],data=[]; // Same reconstructed series as the dashboard.
   const _s=buildNetWorthSeries();const hist=_s.length>=2?_s.slice(-30):null;
-  if(hist)hist.forEach(p=>{labels.push(new Date(p.date).toLocaleDateString('en',{month:'short',day:'numeric'}));data.push(p.netWorth);});else{const nw=calcNetWorth();for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);labels.push(d.toLocaleDateString('en',{month:'short',day:'numeric'}));data.push(nw);}}
+  if(hist)hist.forEach(p=>{labels.push(new Date(p.date).toLocaleDateString(dfLocale(),{month:'short',day:'numeric'}));data.push(p.netWorth);});else{const nw=calcNetWorth();for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);labels.push(d.toLocaleDateString(dfLocale(),{month:'short',day:'numeric'}));data.push(nw);}}
   const pos=data.length<2||data[data.length-1]>=data[0],T=themeColors(),col=pos?T.green:T.red;
   pnlChartInst=new Chart(c,{type:'line',data:{labels,datasets:[{data,label:'Net Worth',borderColor:col,borderWidth:2.2,tension:.4,fill:true,backgroundColor:ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,110);g.addColorStop(0,hexA(col,.22));g.addColorStop(1,hexA(col,0));return g;},pointRadius:0,pointHoverRadius:6,pointBackgroundColor:col,pointHoverBackgroundColor:'#fff',pointHoverBorderColor:col,pointHoverBorderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:motionOff()?0:550},plugins:{legend:{display:false},tooltip:{enabled:false,external:ctx=>buildHoverTooltip(ctx,'pnlChartTooltip',i=>labels[i]||'',{series:data,sinceLabel:'Over the window'})}},interaction:{intersect:false,mode:'index'},onHover:(e,els,chart)=>{const wrap=el('pnlChartWrap');if(els&&els.length){const x=els[0].element.x;chart._hoverX=x;if(wrap)wrap.classList.add('hovering');const vl=el('pnlChartVLine');if(vl)vl.style.left=x+'px';}else{chart._hoverX=null;if(wrap)wrap.classList.remove('hovering');}chart.draw();},scales:{x:{display:true,ticks:{color:T.text3,font:{size:9},maxRotation:0},grid:{display:false}},y:{display:false,...paddedYRange(data)}}},plugins:[sharedCrosshairPlugin]});}
 // SETTINGS
@@ -6329,7 +6341,7 @@ async function copyBuildInfo(){
   catch(e){toast(BUILD_ID,'success');}
   haptic('tap');
 }
-function renderSettings(){renderCurrGrid();updateAuthUI();['hideBalance','haptics','reduceMotion'].forEach(k=>{const t=el('tog-'+k);if(t){t.className='toggle'+(state.settings[k]?' on':'');t.setAttribute('aria-checked',state.settings[k]?'true':'false');}});const lu=el('lastUpdated');if(lu)lu.textContent=state.lastUpdated?'Synced: '+new Date(state.lastUpdated).toLocaleTimeString():'Never';el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',state.settings.theme==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',state.settings.theme==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',state.settings.theme==='light');syncAppLockUI();renderHapticSeg();renderAiSettings();syncAiEntryPoints();syncBuildStamp();}
+function renderSettings(){renderCurrGrid();syncDateFmt();updateAuthUI();['hideBalance','haptics','reduceMotion'].forEach(k=>{const t=el('tog-'+k);if(t){t.className='toggle'+(state.settings[k]?' on':'');t.setAttribute('aria-checked',state.settings[k]?'true':'false');}});const lu=el('lastUpdated');if(lu)lu.textContent=state.lastUpdated?'Synced: '+new Date(state.lastUpdated).toLocaleTimeString():'Never';el('themeOptAuto')&&el('themeOptAuto').classList.toggle('active',state.settings.theme==='auto');el('themeOptDark')&&el('themeOptDark').classList.toggle('active',state.settings.theme==='dark');el('themeOptLight')&&el('themeOptLight').classList.toggle('active',state.settings.theme==='light');syncAppLockUI();renderHapticSeg();renderAiSettings();syncAiEntryPoints();syncBuildStamp();}
 let rateEditCode=null;
 function renderCurrGrid(){
   const sub=el('currencySub');
@@ -8316,16 +8328,16 @@ function csAxisLabel(ts,step,prevTs){
   if(step<864e5){
     // Name the day at the first label after midnight.
     if(prevTs!=null&&new Date(prevTs).toDateString()!==d.toDateString())
-      return d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+      return d.toLocaleDateString(dfLocale(),{month:'short',day:'numeric'});
     return d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
   }
   // Aug '25 so it doesn't read as a day of the month.
   if(step>=25*864e5)return d.toLocaleDateString(undefined,{month:'short'})+" '"+String(d.getFullYear()).slice(-2);
-  return d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return d.toLocaleDateString(dfLocale(),{month:'short',day:'numeric'});
 }
 function csStamp(ts,step){
   const d=new Date(ts);
-  const day=d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  const day=d.toLocaleDateString(dfLocale(),{month:'short',day:'numeric',year:'numeric'});
   if(step&&step<864e5)return day+' · '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
   return day;
 }
@@ -9038,7 +9050,7 @@ function buildAssetMarkdown(data){
   rows.forEach(r=>{const cells=summary.noQty?[r.date,r.type,outSign(r)+r.amount,r.notes]
     :isCommodity?[r.date,r.type,r.qty,r.unit,r.perUnit,r.amount,r.realized,r.notes]
     :[r.date,r.type,r.qty,r.perUnit,r.amount,r.realized,r.notes];md+='| '+cells.map(esc2).join(' | ')+' |\n';});
-  md+=`\n_Exported from Paisafolio on ${new Date().toLocaleDateString()}_\n`;
+  md+=`\n_Exported from Paisafolio on ${fmtNumDate(new Date())}_\n`;
   return md;
 }
 let pendingMdExport=null;
@@ -9171,7 +9183,7 @@ function drawAssetImageCanvas(){
     ctx.textAlign='center';ctx.fillStyle=t.accent;
     ctx.fillText(brandLabel,W-pad-brandW/2-8,y+12);
     ctx.textAlign='right';ctx.fillStyle=t.text3;ctx.font='400 10px '+F;
-    ctx.fillText(new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}),W-pad,y+30);
+    ctx.fillText(new Date().toLocaleDateString(dfLocale(),{year:'numeric',month:'short',day:'numeric'}),W-pad,y+30);
     ctx.textAlign='left';
     y+=headerH+gap;
 
@@ -9276,7 +9288,7 @@ function drawAssetImageCanvas(){
       let ci=0;
       ctx.fillStyle=t.text2;ctx.font='500 9px '+F;
       const dObj=r.date?new Date(r.date+'T00:00:00'):null;
-      const dateLabel=dObj&&!isNaN(dObj)?dObj.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):r.date;
+      const dateLabel=dObj&&!isNaN(dObj)?dObj.toLocaleDateString(dfLocale(),{month:'short',day:'numeric',year:'numeric'}):r.date;
       ctx.fillText(dateLabel,colX[ci++],y+rowH/2+4);
       const pillLabel=titleWord(r.type||'BUY');ctx.font='500 8.5px '+F;
       const pillW=ctx.measureText(pillLabel).width+13;
@@ -9457,7 +9469,7 @@ function drawAllDebtsCanvas(){
     ctx.fillStyle=t.text;ctx.font='600 15px '+F;ctx.textAlign='left';
     ctx.fillText('Money between people',pad,y+16);
     ctx.fillStyle=t.text3;ctx.font='400 11px '+F;
-    ctx.fillText(plural(list.length,'person','people')+' \u00b7 '+new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}),pad,y+30);
+    ctx.fillText(plural(list.length,'person','people')+' \u00b7 '+new Date().toLocaleDateString(dfLocale(),{year:'numeric',month:'short',day:'numeric'}),pad,y+30);
     const brandLabel='Paisafolio';ctx.font='500 10px '+F;
     const brandW=ctx.measureText(brandLabel).width;
     drawRoundRect(ctx,W-pad-brandW-16,y,brandW+16,17,5);ctx.fillStyle=t.accentSoft;ctx.fill();
@@ -9568,7 +9580,7 @@ function drawDebtImageCanvas(){
     ctx.textAlign='center';ctx.fillStyle=t.accent;
     ctx.fillText(brandLabel,W-pad-brandW/2-8,y+12);
     ctx.textAlign='right';ctx.fillStyle=t.text3;ctx.font='400 10px '+F;
-    ctx.fillText(new Date().toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}),W-pad,y+30);
+    ctx.fillText(new Date().toLocaleDateString(dfLocale(),{year:'numeric',month:'short',day:'numeric'}),W-pad,y+30);
     ctx.textAlign='left';
     y+=headerH+gap;
 
@@ -9633,7 +9645,7 @@ function drawDebtImageCanvas(){
       let ci=0;
       ctx.fillStyle=t.text2;ctx.font='500 9px '+F;
       const dObj=r.date?parseDay(r.date):null;
-      ctx.fillText(dObj&&!isNaN(dObj)?dObj.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):String(r.date||''),colX[ci++],y+rowH/2+4);
+      ctx.fillText(dObj&&!isNaN(dObj)?dObj.toLocaleDateString(dfLocale(),{month:'short',day:'numeric',year:'numeric'}):String(r.date||''),colX[ci++],y+rowH/2+4);
       const pillLabel=isInt?'Interest':isPay?'Payment':(isOwed?'Lent':'Borrowed');
       ctx.font='500 8.5px '+F;
       const pillW=ctx.measureText(pillLabel).width+13;
@@ -9891,7 +9903,7 @@ function renderImportPreview(data, filename) {
     <div class="wiz-step">
       <div class="wiz-preview-card">
         <div style="font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px">${svgIcon('box',13)} ${esc(filename)}</div>
-        <div style="font-size:11px;color:var(--text3);margin-top:3px">${data.exportedAt?'Exported '+new Date(data.exportedAt).toLocaleDateString():'Backup file'}${data.appVersion?' · '+esc(data.appVersion):''}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:3px">${data.exportedAt?'Exported '+fmtNumDate(data.exportedAt):'Backup file'}${data.appVersion?' · '+esc(data.appVersion):''}</div>
         <div class="wiz-preview-grid">
           <div class="wiz-preview-cell"><div class="wiz-preview-cell-lbl">Assets</div><div class="wiz-preview-cell-val">${counts.assets}</div></div>
           <div class="wiz-preview-cell"><div class="wiz-preview-cell-lbl">Spending</div><div class="wiz-preview-cell-val">${counts.spends}</div></div>
@@ -10474,8 +10486,8 @@ function catLabel(c){return{crypto:'Crypto',stock:'Stock',commodity:'Commodity',
 function clip(t,n){t=String(t||'').trim();return t.length>n?t.slice(0,n-1).trim()+'\u2026':t;}
 function stripParens(s){return(s||'').replace(/\s*\([^)]*\)\s*$/,'').trim();}
 function svgIcon(name,size=16){return(ICONS[name]||ICONS.box).replace('<svg ',`<svg width="${size}" height="${size}" `);}
-const _fmtDateIntl=new Intl.DateTimeFormat('en',{month:'short',day:'numeric',year:'numeric'});
-function formatDate(d){if(!d)return'';try{return _fmtDateIntl.format(new Date(d));}catch(e){return'';}}
+const _fmtDateIntl={};
+function formatDate(d){if(!d)return'';try{const l=dfLocale();return(_fmtDateIntl[l]||(_fmtDateIntl[l]=new Intl.DateTimeFormat(l,{month:'short',day:'numeric',year:'numeric'}))).format(new Date(d));}catch(e){return'';}}
 function toast(msg,type=''){const t=el('toast');if(t){t.classList.remove('with-undo');clearTimeout(t._hideTimer);}const ic=type==='success'?'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>':type==='error'?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.25"/><line x1="12" y1="7.25" x2="12" y2="13"/><circle cx="12" cy="16.9" r="1.15" fill="currentColor" stroke="none"/></svg>':'';t.innerHTML=ic+'<span>'+esc(msg)+'</span>';t.className='toast '+(type||'');t.classList.add('show');announce(msg);clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2600);}
 function announce(msg){const s=el('srAnnounce');if(s)s.textContent=msg;}
 
@@ -11331,7 +11343,7 @@ function bkWhen(ts){
   const time=d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
   if(diff===0)return 'Today, '+time;
   if(diff===1)return 'Yesterday, '+time;
-  return d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+', '+time;
+  return d.toLocaleDateString(dfLocale(),{day:'numeric',month:'short'})+', '+time;
 }
 function openBackups(){ renderBackups(); openModal('backupsModal'); }
 function toggleAutoBackup(){
@@ -13945,7 +13957,7 @@ function renderCompositionChart(T,sym,rate){
   c.parentElement.style.display='';c.style.display='';
   if(note)note.textContent='What you put into each category, at cost, over time.';
   anCompChart=new Chart(c,{type:'line',data:{
-    labels:data.dates.map(ds=>new Date(ds+'T00:00:00Z').toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'})),
+    labels:data.dates.map(ds=>new Date(ds+'T00:00:00Z').toLocaleDateString(dfLocale(),{month:'short',day:'numeric',timeZone:'UTC'})),
     datasets:data.cats.map(cat=>({
       label:catLabel(cat),
       data:data.series[cat].map(v=>v*rate),
@@ -13975,7 +13987,7 @@ function renderDebtTimeChart(T,sym,rate){
   c.parentElement.style.display='';c.style.display='';
   if(note)note.textContent='Principal still owed, based on lend and repayment dates. Interest not included.';
   anDebtTimeChart=new Chart(c,{type:'line',data:{
-    labels:data.dates.map(ds=>new Date(ds+'T00:00:00Z').toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'})),
+    labels:data.dates.map(ds=>new Date(ds+'T00:00:00Z').toLocaleDateString(dfLocale(),{month:'short',day:'numeric',timeZone:'UTC'})),
     datasets:[
       {label:'Owed to me',data:data.series.owed.map(v=>v*rate),
        borderColor:T.green,backgroundColor:hexA(T.green,.16),borderWidth:2,fill:true,tension:.25,pointRadius:0,pointHoverRadius:4},
@@ -14033,7 +14045,7 @@ function renderForecast(){
     const x=reg.lastX+stepDays*i;
     const y=reg.slope*x+reg.intercept;
     const d=new Date(reg.t0+x*86400000);
-    labels.push(d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:i===steps?'numeric':undefined}));
+    labels.push(d.toLocaleDateString(dfLocale(),{month:'short',day:'numeric',year:i===steps?'numeric':undefined}));
     actual.push(null);
     projected.push(+(y*rate).toFixed(2));
     const band=reg.residStd*rate*Math.sqrt(i)*0.6;
@@ -14409,58 +14421,86 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.addEventListener('load',()=>{try{syncChartFallbacks();bindScrollHints();}catch(e){}});
 // Never leave the splash up: force-hide after 4s.
 setTimeout(()=>{const sp=document.getElementById('splash');if(sp&&!sp.classList.contains('hide'))sp.classList.add('hide');},4000);
-// Typed dates: mm/dd/yyyy that formats itself as you type, plus the calendar button.
-// The original <input type=date> stays (hidden) and keeps holding the yyyy-mm-dd value.
+// Typed dates in the chosen order (Settings > Date format), formatted as you type,
+// plus the calendar button. The original <input type=date> stays hidden and keeps the yyyy-mm-dd value.
+const DATE_FMTS={
+  dmy:{label:'DD/MM/YYYY',order:['d','m','y'],loc:'en-GB'},
+  mdy:{label:'MM/DD/YYYY',order:['m','d','y'],loc:'en-US'},
+  ymd:{label:'YYYY/MM/DD',order:['y','m','d'],loc:'en-GB'}
+};
+function dateFmtId(){const f=typeof state!=='undefined'&&state&&state.settings&&state.settings.dateFormat;return DATE_FMTS[f]?f:'dmy';}
+function dateFmt(){return DATE_FMTS[dateFmtId()];}
+// Locale for dates written with month names: day first unless MM/DD.
+function dfLocale(){return dateFmt().loc;}
 const DF_VAL=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
-function dfDays(m,y){return m===2?(y&&!(y%4===0&&(y%100!==0||y%400===0))?28:29):[4,6,9,11].includes(m)?30:31;}
-function dfShow(iso){const p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return p?p[2]+'/'+p[3]+'/'+p[1]:'';}
+function dfDays(m,y){if(!m)return 31;return m===2?(y&&!(y%4===0&&(y%100!==0||y%400===0))?28:29):[4,6,9,11].includes(m)?30:31;}
+function dfShow(iso){
+  const p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!p)return '';
+  const v={y:p[1],m:p[2],d:p[3]};return dateFmt().order.map(k=>v[k]).join('/');
+}
+// Numeric date for display, in the chosen order.
+function fmtNumDate(d){const x=d instanceof Date?d:new Date(d);if(isNaN(x))return '';return dfShow(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'));}
 function dfYear(y){
   if(y.length===4)return +y;
   if(y.length!==2)return 0;
   const cy=new Date().getFullYear(),full=2000+ +y;
   return full>cy+25?full-100:full;
 }
+// Two digits that cannot start 19xx/20xx are a short year: 26 means 2026.
+const dfShortYear=y=>y.length===2&&y!=='19'&&y!=='20';
 // Reads loose typing ("7", "079", "7/9/26", "07092026") into parts and tidy text.
 function dfParse(raw){
-  let m='',d='',y='',seg=0;
+  const ord=dateFmt().order,v={d:'',m:'',y:''};let seg=0;
+  const yr=()=>v.y.length===4?+v.y:0;
+  const fixD=()=>{v.d=String(Math.min(Math.max(+v.d,1),dfDays(+v.m,yr()))).padStart(2,'0');};
   for(const ch of String(raw)){
+    const k=ord[seg];if(!k)break;
     if(ch>='0'&&ch<='9'){
-      if(seg===0){
-        m+=ch;
-        if(m.length===1&&+m>1){m='0'+m;seg=1;}
-        else if(m.length===2){m=String(Math.min(Math.max(+m,1),12)).padStart(2,'0');seg=1;}
-      }else if(seg===1){
-        d+=ch;const max=dfDays(+m,0);
-        if(d.length===1&&+d>Math.floor(max/10)){d='0'+d;seg=2;}
-        else if(d.length===2){d=String(Math.min(Math.max(+d,1),max)).padStart(2,'0');seg=2;}
-      }else if(y.length<4)y+=ch;
-    }else if('/-. ,'.includes(ch)){
-      if(seg===0&&m){m=String(Math.max(+m,1)).padStart(2,'0');seg=1;}
-      else if(seg===1&&d){d=String(Math.min(Math.max(+d,1),dfDays(+m,0))).padStart(2,'0');seg=2;}
+      if(k==='m'){
+        v.m+=ch;
+        if(v.m.length===1&&+v.m>1){v.m='0'+v.m;seg++;}
+        else if(v.m.length===2){v.m=String(Math.min(Math.max(+v.m,1),12)).padStart(2,'0');seg++;}
+      }else if(k==='d'){
+        v.d+=ch;const max=dfDays(+v.m,yr());
+        if(v.d.length===1&&+v.d>Math.floor(max/10)){v.d='0'+v.d;seg++;}
+        else if(v.d.length===2){fixD();seg++;}
+      }else{
+        if(v.y.length<4)v.y+=ch;
+        if(seg<2&&(v.y.length===4||dfShortYear(v.y))){if(v.y.length===2)v.y=String(dfYear(v.y));seg++;}
+      }
+    }else if('/-. ,'.includes(ch)&&seg<2&&v[k]){
+      if(k==='m')v.m=String(Math.max(+v.m,1)).padStart(2,'0');
+      else if(k==='d')fixD();
+      else if(v.y.length===2)v.y=String(dfYear(v.y));
+      else if(v.y.length!==4)continue;
+      seg++;
     }
   }
-  // Two digits that cannot start 19xx/20xx are a short year: 26 means 2026.
-  if(y.length===2&&y!=='19'&&y!=='20')y=String(dfYear(y));
-  const text=m+(seg>0?'/'+d:'')+(seg>1?'/'+y:'');
-  return {m,d,y,seg,text};
+  if(ord[2]==='y'&&dfShortYear(v.y))v.y=String(dfYear(v.y));
+  // Month typed after the day (DD/MM): bring the day within that month.
+  if(v.d.length===2&&v.m.length===2)fixD();
+  const text=ord.slice(0,Math.min(seg,2)+1).map(k=>v[k]).join('/');
+  return {m:v.m,d:v.d,y:v.y,seg,text,last:ord[2]};
 }
-// Full date from the parts, or '' when it is not a date yet. No year means this year.
+// Full date from the parts, or '' when it is not a date yet. A missing final year means this year.
 function dfIso(p){
-  if(p.seg<2||p.m.length!==2||p.d.length!==2)return '';
-  const yr=p.y===''?new Date().getFullYear():dfYear(p.y);
+  if(p.m.length!==2||p.d.length!==2)return '';
+  const yr=p.y===''&&p.last==='y'?new Date().getFullYear():dfYear(p.y);
   if(!yr)return '';
   const d=Math.min(+p.d,dfDays(+p.m,yr));
   return yr+'-'+p.m+'-'+String(d).padStart(2,'0');
 }
+// Live: write the value as soon as the typing is a whole date.
+function dfReady(p){return p.last==='y'?(p.y===''||p.y.length===2||p.y.length===4):p[p.last].length===2;}
 function dfEnhance(nat){
   if(nat._df||!nat.parentNode)return;nat._df=1;
   const wrap=document.createElement('div');wrap.className='date-field';
   if(nat.style.flex){wrap.style.flex=nat.style.flex;nat.style.flex='';}
   const txt=document.createElement('input');
-  txt.type='text';txt.className=nat.className;txt.inputMode='numeric';txt.placeholder='mm/dd/yyyy';
+  txt.type='text';txt.className=nat.className;txt.inputMode='numeric';txt.placeholder=dateFmt().label.toLowerCase();nat._dfTxt=txt;
   txt.autocomplete='off';txt.spellcheck=false;txt.maxLength=10;
   if(nat.id){txt.id=nat.id+'Txt';document.querySelectorAll('label[for="'+nat.id+'"]').forEach(l=>l.htmlFor=txt.id);}
-  txt.setAttribute('aria-label',(nat.getAttribute('aria-label')||'Date')+', month/day/year');
+  txt.setAttribute('aria-label',nat.getAttribute('aria-label')||'Date');
   const btn=document.createElement('button');
   btn.type='button';btn.className='date-pick';btn.setAttribute('aria-label','Pick from calendar');
   btn.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
@@ -14486,7 +14526,7 @@ function dfEnhance(nat){
       if(t!==txt.value)txt.value=t;
     }
     if(!txt.value)put('',false);
-    else{const iso=dfIso(p);if(iso&&(p.y===''||p.y.length===4||p.y.length===2))put(iso,false);}
+    else{const iso=dfIso(p);if(iso&&dfReady(p))put(iso,false);}
   });
   const commit=()=>{
     if(!txt.value.trim()){put('',true);return;}
@@ -14502,6 +14542,8 @@ function dfEnhance(nat){
   btn.addEventListener('click',()=>{try{nat.showPicker();}catch(e){nat.focus();nat.click();}});
   nat.addEventListener('change',()=>{txt.value=dfShow(DF_VAL.get.call(nat));});
 }
+// After the format changes: new placeholder and text in every date field.
+function dfRefresh(){document.querySelectorAll('input.date-native').forEach(n=>{const t=n._dfTxt;if(!t)return;t.placeholder=dateFmt().label.toLowerCase();t.value=dfShow(DF_VAL.get.call(n));});}
 function dfScan(root){
   if(root.matches&&root.matches('input[type=date]'))dfEnhance(root);
   if(root.querySelectorAll)root.querySelectorAll('input[type=date]').forEach(dfEnhance);

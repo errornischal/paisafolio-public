@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.15.0 (Dec 18 2026): date format setting, DD/MM/YYYY by default
+- Owner request: new Settings > Date format with DD/MM/YYYY (default), MM/DD/YYYY and YYYY/MM/DD. It is saved with the account's settings, so it follows you across devices.
+- Typed date fields follow the chosen order with the same smart typing:
+  - DD/MM: `0907` and `97` become `09/07/`, and `090726` becomes `09/07/2026`.
+  - Out-of-range numbers cap: a day of `32` becomes `31`, a month of `13` becomes `12`, and a day too big for the month is brought down once the month is known (`3102` becomes `29/02`).
+  - YYYY/MM/DD: `26` becomes `2026/`, and `2679` becomes `2026/07/09`.
+- Shown dates follow it too: day-first ("18 Dec 2026") for DD/MM and YYYY/MM/DD, and "Dec 18, 2026" for MM/DD. This covers lists, charts, share images, and the backup and export notes.
+- Changing the format updates every open date field straight away.
+
 ## v6.14.0 (Dec 18 2026): type dates quickly
 - Owner request: every date field (all 15: spending, assets, buy/sell, debts, goals, recurring, edit, home custom range) can now be typed as mm/dd/yyyy and formats itself as you type. The calendar button on the right still opens the normal date picker.
 - How typing is read:
