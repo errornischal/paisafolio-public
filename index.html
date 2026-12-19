@@ -534,9 +534,9 @@
             <span class="s-item-info"><span class="s-item-name">Folio</span><span class="s-item-sub" id="aiStatusSub">Ask about your money</span></span>
             <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span>
           </button>
-          <button class="s-item" onclick="openAiKey()">
+          <button class="s-item" onclick="openAiProfiles()">
             <span class="s-item-ico"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span>
-            <span class="s-item-info"><span class="s-item-name">Your AI Key</span><span class="s-item-sub" id="aiKeySub">Not set. Folio needs a key from any AI provider</span></span>
+            <span class="s-item-info"><span class="s-item-name">AI models and keys</span><span class="s-item-sub" id="aiKeySub">Not set. Folio needs a key from any AI provider</span></span>
             <span class="s-item-right"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span>
           </button>
           <button class="s-item" onclick="toggleAiPref('bubble')">
@@ -953,12 +953,29 @@
     </div>
   </div>
 </div>
-<div class="modal-overlay" id="aiKeyModal" role="dialog" aria-modal="true" aria-label="Your AI key" aria-hidden="true" onclick="if(event.target===this&&!justOpened(this))closeModal('aiKeyModal')">
+<div class="modal-overlay" id="aiProfilesModal" role="dialog" aria-modal="true" aria-label="AI models" aria-hidden="true" onclick="if(event.target===this&&!justOpened(this))closeModal('aiProfilesModal')">
   <div class="modal-sheet">
     <div class="modal-handle" data-drag></div>
-    <div class="modal-hdr"><div class="modal-title">Your AI Key</div><button class="modal-close" onclick="closeModal('aiKeyModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-hdr"><div class="modal-title">AI models</div><button class="modal-close" onclick="closeModal('aiProfilesModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
     <div class="modal-body">
-      <div class="bk-note">Folio answers with your own key from any AI provider, free or paid. The key stays on this device. Each question passes it to the provider through Paisafolio's server, which never saves it.</div>
+      <div class="bk-note">Add as many AIs as you like and pick the one Folio uses. Each chat remembers its own pick. Keys stay on this device unless you back them up below.</div>
+      <div id="aiProfList"></div>
+      <button class="submit-btn" onclick="openAiKey()">Add an AI</button>
+      <div class="sheet-section-lbl" style="margin-top:18px">BACK UP KEYS TO YOUR ACCOUNT</div>
+      <div class="bk-note">Optional. Your keys are locked on this device with a passphrase before they leave it, so Paisafolio and its host only ever hold scrambled text. Forget the passphrase and the backup cannot be opened; just add the keys again.</div>
+      <div class="form-row"><label class="form-lbl" for="aiVaultPass">PASSPHRASE</label><input class="form-input" id="aiVaultPass" type="password" autocomplete="off" spellcheck="false" maxlength="100" placeholder="At least 8 characters"/></div>
+      <div class="ai-vault-btns"><button class="submit-btn aik-check" id="aiVaultBack" onclick="aiVaultBackup()">Back up keys</button><button class="submit-btn aik-check" id="aiVaultRest" onclick="aiVaultRestore()">Restore keys</button></div>
+      <div class="aik-msg" id="aiVaultMsg" role="status"></div>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="aiKeyModal" role="dialog" aria-modal="true" aria-label="Add an AI" aria-hidden="true" onclick="if(event.target===this&&!justOpened(this))closeModal('aiKeyModal')">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><div class="modal-title" id="aiKeyTitle">Add an AI</div><button class="modal-close" onclick="closeModal('aiKeyModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body">
+      <div class="bk-note">Folio answers with your own key from any AI provider, free or paid. The key stays on this device unless you back it up (encrypted) from AI models. Each question passes it to the provider through Paisafolio's server, which never saves it.</div>
+      <div class="form-row"><label class="form-lbl" for="aiKeyName">NAME (OPTIONAL)</label><input class="form-input" id="aiKeyName" maxlength="30" autocomplete="off" placeholder="e.g. Work Gemini"/></div>
       <div class="form-row"><label class="form-lbl" for="aiKeyProvider">PROVIDER</label><select class="form-input" id="aiKeyProvider" onchange="aiKeyProviderChanged()"></select>
         <a class="aik-link" id="aiKeyGet" href="#" target="_blank" rel="noopener noreferrer">Get a key</a><span class="aik-note" id="aiKeyNote"></span></div>
       <div class="form-row"><label class="form-lbl" for="aiKeyInput">API KEY</label><input class="form-input" id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key" oninput="aiKeyEdited()"/></div>
@@ -966,7 +983,7 @@
       <div class="form-row" id="aiKeyModelRow" style="display:none"><label class="form-lbl" for="aiKeyModel">MODEL</label><select class="form-input" id="aiKeyModel"></select></div>
       <div class="aik-msg" id="aiKeyMsg" role="status"></div>
       <button class="submit-btn" id="aiKeySave" onclick="saveAiKey()" style="display:none">Save</button>
-      <button class="aik-remove" id="aiKeyRemove" onclick="removeAiKey()" style="display:none">Remove key from this device</button>
+      <button class="aik-remove" id="aiKeyRemove" onclick="removeAiKey()" style="display:none">Delete this AI</button>
     </div>
   </div>
 </div>
@@ -997,12 +1014,25 @@
 <div class="modal-overlay ai-overlay" id="aiModal" role="dialog" aria-modal="true" aria-label="Assistant" aria-hidden="true" onclick="if(event.target===this&&!justOpened(this))closeModal('aiModal')">
   <div class="modal-sheet ai-sheet">
     <div class="modal-handle" data-drag></div>
-    <div class="modal-hdr">
-      <div class="modal-title">Folio</div>
-      <div style="display:flex;gap:6px;align-items:center">
-        <button class="link-btn" id="aiClearBtn" style="display:none" onclick="clearAI()">Clear</button>
+    <div class="modal-hdr ai-hdr">
+      <div class="ai-hl">
+        <button class="ai-hbtn" onclick="aiToggleDrawer()" aria-label="Conversations" aria-expanded="false" id="aiDrawerBtn"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/></svg></button>
+        <div class="ai-ht"><button class="ai-title" id="aiTitle" onclick="aiRenameCurrent()">Folio</button><button class="ai-model" id="aiModelPill" onclick="aiToggleModelMenu(event)" aria-haspopup="true" aria-expanded="false"></button></div>
+      </div>
+      <div class="ai-hr">
+        <button class="ai-hbtn" onclick="aiNewChat()" aria-label="New chat"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
         <button class="modal-close" onclick="closeModal('aiModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
+    </div>
+    <div class="ai-menu" id="aiModelMenu" hidden></div>
+    <div class="ai-drawer" id="aiDrawer" hidden>
+      <div class="ai-drawer-bg" onclick="aiCloseDrawer()"></div>
+      <aside class="ai-drawer-panel" aria-label="Conversations">
+        <button class="ai-newchat" onclick="aiNewChat()"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New chat</button>
+        <input class="ai-dr-search" id="aiChatSearch" type="search" maxlength="60" placeholder="Search chats" oninput="aiRenderDrawer()" autocomplete="off" aria-label="Search chats"/>
+        <div class="ai-dr-list" id="aiChatList"></div>
+        <div class="ai-dr-foot"><span id="aiSyncState"></span><button class="link-btn" id="aiDelAll" onclick="aiDeleteAllChats()">Delete all</button></div>
+      </aside>
     </div>
     <div class="ai-thread" id="aiThread" aria-live="polite" onclick="finishAiReveal()"></div>
     <div class="ai-img-row" id="aiImgRow" hidden></div>

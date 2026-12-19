@@ -2,6 +2,27 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.20.0 (Dec 19 2026): Folio remembers conversations, several AIs, cards re-open
+- Folio cards ("Review and save", "Edit", buy/sell) no longer lock after the first
+  open. They keep their buttons and show "Opened before", so you can open the form again.
+- Conversations are saved. The menu button in Folio opens a list grouped by Pinned,
+  Today, Yesterday, Previous 7 and 30 days, Older, with search (titles and message text),
+  rename, pin, copy as text and delete (one or all). The pencil starts a new chat. A chat
+  is only created once you send something, and is named from your first message.
+- Chats are kept on the device per account and sync to the account through a new
+  `ai_chats` table, so they follow you to another device. Until that table exists
+  (owner action below) they stay on the device and the drawer says so.
+- Settings > AI models and keys: add as many AIs as you want (name, provider, key, model),
+  pick the active one, edit or delete. The model pill in the Folio header switches
+  instantly, and each chat remembers its pick. The single key from older versions moves
+  over by itself.
+- Keys are not synced silently. "Back up keys to your account" locks them on the device
+  (AES-GCM, key from your passphrase via PBKDF2, 210,000 rounds) before upload, so the
+  database only holds ciphertext; "Restore keys" on a new device needs the same passphrase.
+  Forgetting it just means adding the keys again.
+- OWNER ACTION: run the two new blocks at the end of `schema.sql` (tables `ai_chats` and
+  `ai_vault`, both locked to the signed-in user) in the Supabase SQL editor.
+
 ## v6.19.4 (Dec 18 2026): notifications show your currency, Android 2.5.1
 - Push notifications now convert amounts into your display currency. They used to
   print the stored NPR figure with a "$" sign: Rs. 1,28,956 came out as "$1,28,956".

@@ -1129,3 +1129,37 @@ grant all on public.notify_log to service_role;
 -- SELECT through an accepted friendship plus a share. The snapshot job uses the
 -- service role, reads no names or notes, and needs CRON_SECRET.
 -- ═══════════════════════════════════════════════════════════════════════
+
+-- Folio conversations, synced across devices. One row per chat; deleted chats stay as
+-- stubs (deleted_at) so other devices drop them too.
+create table if not exists public.ai_chats (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  id text not null check (char_length(id) between 1 and 64),
+  title text not null default '' check (char_length(title) <= 200),
+  pinned boolean not null default false,
+  data jsonb not null default '{}'::jsonb check (octet_length(data::text) <= 1500000),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  primary key (user_id, id)
+);
+create index if not exists ai_chats_user_updated on public.ai_chats(user_id, updated_at desc);
+alter table public.ai_chats enable row level security;
+drop policy if exists ai_chats_own on public.ai_chats;
+create policy ai_chats_own on public.ai_chats
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.ai_chats from anon;
+grant select, insert, update, delete on public.ai_chats to authenticated;
+
+-- Optional encrypted backup of AI keys. The app locks the keys with a passphrase before
+-- upload, so this column only ever holds ciphertext.
+create table if not exists public.ai_vault (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  blob text not null check (char_length(blob) <= 20000),
+  updated_at timestamptz not null default now()
+);
+alter table public.ai_vault enable row level security;
+drop policy if exists ai_vault_own on public.ai_vault;
+create policy ai_vault_own on public.ai_vault
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+revoke all on public.ai_vault from anon;
+grant select, insert, update, delete on public.ai_vault to authenticated;

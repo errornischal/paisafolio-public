@@ -6558,10 +6558,29 @@ function toggleAiPref(k){
   if(!now.bubble&&!now.header)toast('Folio is still in Settings and the command palette','success');
 }
 function setAiSpeed(v){setAiPref('speed',v);haptic('tap');renderAiSettings();}
-// YOUR AI KEY: kept on this device only (not in state, so never synced, exported or backed up).
-const AI_KEY_STORE='pf_ai_byok';
-function aiByok(){try{const v=JSON.parse(localStorage.getItem(AI_KEY_STORE)||'null');return v&&v.provider&&v.key&&v.model?v:null;}catch(e){return null;}}
-let _aiProviders=null,_aiKeyModels=null;
+// YOUR AI KEYS: several can be saved, one is active. They live on this device (not in state, so
+// never synced, exported or backed up), and can be backed up to the account locked with a passphrase.
+const AI_PROF_KEY='pf_ai_profiles',AI_ACT_KEY='pf_ai_active',AI_KEY_STORE='pf_ai_byok';
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}}
+function aiProfiles(){
+  let l=null;try{l=JSON.parse(lsGet(AI_PROF_KEY)||'null');}catch(e){}
+  if(!Array.isArray(l)){
+    l=[];
+    // The single key saved by earlier versions becomes the first entry.
+    try{const o=JSON.parse(lsGet(AI_KEY_STORE)||'null');if(o&&o.provider&&o.key&&o.model)l.push({id:uid(),provider:o.provider,key:o.key,model:o.model});}catch(e){}
+    if(l.length){lsSet(AI_PROF_KEY,JSON.stringify(l));lsSet(AI_ACT_KEY,l[0].id);try{localStorage.removeItem(AI_KEY_STORE);}catch(e){}}
+  }
+  return l.filter(p=>p&&p.id&&p.provider&&p.key&&p.model);
+}
+function aiProfSave(l){return lsSet(AI_PROF_KEY,JSON.stringify(l));}
+function aiActiveProfile(){const l=aiProfiles(),id=lsGet(AI_ACT_KEY);return l.find(p=>p.id===id)||l[0]||null;}
+function aiByok(){const p=aiActiveProfile();return p?{provider:p.provider,key:p.key,model:p.model}:null;}
+let _aiProviders=null,_aiKeyModels=null,_aiKeyEdit=null;
+function aiProvLabel(id){const p=(_aiProviders||[]).find(x=>x.id===id);return p?p.label:String(id||'').replace(/^./,c=>c.toUpperCase());}
+function aiProfName(p){return p.name||aiProvLabel(p.provider);}
+function aiProfLabel(p){return aiProfName(p)+' · '+p.model;}
+function aiKeyMask(k){return '••••'+String(k).slice(-4);}
 async function loadAiProviders(){
   if(_aiProviders)return _aiProviders;
   const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'providers'})});
@@ -6569,16 +6588,36 @@ async function loadAiProviders(){
   return(_aiProviders=d.providers);
 }
 function aiKeyMsg(t,bad){const m=el('aiKeyMsg');if(m){m.textContent=t||'';m.classList.toggle('bad',!!bad);}}
-async function openAiKey(){
+function openAiProfiles(){
+  openModal('aiProfilesModal');renderAiProfiles();aiVaultMsg('');
+  loadAiProviders().then(()=>{renderAiProfiles();renderAiSettings();}).catch(()=>{});
+}
+function renderAiProfiles(){
+  const host=el('aiProfList');if(!host)return;
+  const l=aiProfiles(),act=aiActiveProfile();
+  host.innerHTML=l.length?l.map(p=>`<div class="aip${act&&act.id===p.id?' on':''}"><button class="aip-main" onclick="aiUseProfile('${jsAttr(p.id)}')" aria-pressed="${act&&act.id===p.id}"><span class="aip-dot"></span><span class="aip-txt"><b>${esc(aiProfName(p))}</b><span>${esc(p.model)} · ${esc(aiKeyMask(p.key))}</span></span></button><button class="link-btn" onclick="openAiKey('${jsAttr(p.id)}')">Edit</button></div>`).join('')
+    :`<div class="aip-empty">No AI added yet. Add one to start using Folio.</div>`;
+}
+function aiUseProfile(id){
+  if(!aiProfiles().some(p=>p.id===id))return;
+  lsSet(AI_ACT_KEY,id);
+  if(aiChatId){const c=aiChatById(aiChatId);if(c){c.pid=id;aiChatDirty(c.id);aiChatsStore();}}
+  haptic('tap');renderAiProfiles();renderAiSettings();aiSyncHeader();
+}
+async function openAiKey(id){
+  _aiKeyEdit=id||null;
+  const cur=id?aiProfiles().find(p=>p.id===id):null;
   openModal('aiKeyModal');
-  const cur=aiByok(),sel=el('aiKeyProvider');
+  el('aiKeyTitle').textContent=cur?'Edit AI':'Add an AI';
+  el('aiKeyName').value=cur&&cur.name||'';
   el('aiKeyInput').value=cur?cur.key:'';
   el('aiKeyRemove').style.display=cur?'':'none';
   _aiKeyModels=null;el('aiKeyModelRow').style.display='none';el('aiKeySave').style.display='none';aiKeyMsg('');
+  const sel=el('aiKeyProvider');
   try{
     const list=await loadAiProviders();
     sel.innerHTML=list.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
-    sel.value=cur?cur.provider:'gemini';
+    sel.value=cur?cur.provider:(list.find(p=>!aiProfiles().some(x=>x.provider===p.id))||list[0]).id;
     aiKeyProviderChanged(true);
     if(cur)checkAiKey(cur.model);
   }catch(e){aiKeyMsg('Could not load the provider list. Check your connection.',true);}
@@ -6612,18 +6651,86 @@ async function checkAiKey(want){
 }
 function saveAiKey(){
   const provider=el('aiKeyProvider').value,key=(el('aiKeyInput').value||'').trim(),model=el('aiKeyModel').value;
+  const name=(el('aiKeyName').value||'').trim().slice(0,30);
   if(!_aiKeyModels||!model){aiKeyMsg('Check the key first.',true);return;}
-  try{localStorage.setItem(AI_KEY_STORE,JSON.stringify({provider,key,model}));}catch(e){toast('Could not save on this device','error');return;}
-  haptic('success');closeModal('aiKeyModal');renderAiSettings();toast('AI key saved on this device','success');
+  const l=aiProfiles();let p=_aiKeyEdit&&l.find(x=>x.id===_aiKeyEdit);
+  if(p)Object.assign(p,{provider,key,model,name:name||undefined});
+  else{p={id:uid(),provider,key,model};if(name)p.name=name;l.push(p);}
+  if(!aiProfSave(l)){toast('Could not save on this device','error');return;}
+  // A new AI becomes the one in use.
+  if(!_aiKeyEdit||!aiActiveProfile())lsSet(AI_ACT_KEY,p.id);
+  haptic('success');closeModal('aiKeyModal');renderAiProfiles();renderAiSettings();aiSyncHeader();toast('AI saved','success');
 }
-function removeAiKey(){
-  try{localStorage.removeItem(AI_KEY_STORE);}catch(e){}
-  haptic('tap');closeModal('aiKeyModal');renderAiSettings();toast('AI key removed','success');
+async function removeAiKey(){
+  const p=aiProfiles().find(x=>x.id===_aiKeyEdit);if(!p)return;
+  if(!await askConfirm({title:'Delete this AI?',message:'The key is removed from this device. Past chats stay.',confirmText:'Delete'}))return;
+  aiProfSave(aiProfiles().filter(x=>x.id!==p.id));
+  haptic('tap');closeModal('aiKeyModal');renderAiProfiles();renderAiSettings();aiSyncHeader();toast('AI deleted','success');
 }
 function aiKeyLabel(){
-  const b=aiByok();if(!b)return'';
-  const p=(_aiProviders||[]).find(x=>x.id===b.provider);
-  return (p?p.label:b.provider)+' · '+b.model;
+  const p=aiActiveProfile();if(!p)return'';
+  const n=aiProfiles().length;
+  return aiProfLabel(p)+(n>1?' · '+n+' saved':'');
+}
+// Encrypted key backup: AES-GCM with a PBKDF2 key from a passphrase that never leaves the device.
+const b64e=u=>{let s='';new Uint8Array(u).forEach(b=>s+=String.fromCharCode(b));return btoa(s);};
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function aiVaultKeyFor(pass,salt){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:PBKDF2_ITERATIONS,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function aiVaultSeal(list,pass){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await aiVaultKeyFor(pass,salt),new TextEncoder().encode(JSON.stringify(list)));
+  return JSON.stringify({v:1,s:b64e(salt),i:b64e(iv),c:b64e(ct)});
+}
+async function aiVaultOpen(blob,pass){
+  const o=JSON.parse(blob);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(o.i)},await aiVaultKeyFor(pass,b64d(o.s)),b64d(o.c));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function aiVaultMsg(t,bad){const m=el('aiVaultMsg');if(m){m.textContent=t||'';m.classList.toggle('bad',!!bad);}}
+function aiVaultReady(){
+  if(!hasWebCrypto()){aiVaultMsg('This browser cannot lock keys.',true);return null;}
+  if(!sbClient||!window.supabaseUser){aiVaultMsg('Sign in to use your account.',true);return null;}
+  const pass=el('aiVaultPass').value;
+  if(pass.length<8){aiVaultMsg('Choose a passphrase of at least 8 characters.',true);return null;}
+  return pass;
+}
+function aiVaultFail(e){
+  const m=String(e&&e.message||'');
+  aiVaultMsg(/ai_vault|schema cache|does not exist/i.test(m)?'Account backup is not switched on yet. The owner needs to run the new block in schema.sql.':'Could not reach your account. Try again.',true);
+}
+async function aiVaultBackup(){
+  const list=aiProfiles();if(!list.length){aiVaultMsg('Add an AI first.',true);return;}
+  const pass=aiVaultReady();if(!pass)return;
+  const b=el('aiVaultBack');b.disabled=true;aiVaultMsg('Locking and saving…');
+  try{
+    const blob=await aiVaultSeal(list,pass);
+    const {error}=await sbClient.from('ai_vault').upsert({user_id:supabaseUser.id,blob,updated_at:new Date().toISOString()});
+    if(error)throw error;
+    el('aiVaultPass').value='';aiVaultMsg('Backed up '+list.length+' key'+(list.length===1?'':'s')+'. Keep the passphrase safe.');haptic('success');
+  }catch(e){aiVaultFail(e);}
+  finally{b.disabled=false;}
+}
+async function aiVaultRestore(){
+  const pass=aiVaultReady();if(!pass)return;
+  const b=el('aiVaultRest');b.disabled=true;aiVaultMsg('Opening…');
+  try{
+    const {data,error}=await sbClient.from('ai_vault').select('blob').eq('user_id',supabaseUser.id).maybeSingle();
+    if(error)throw error;
+    if(!data){aiVaultMsg('No backup found on this account.',true);return;}
+    let got;try{got=await aiVaultOpen(data.blob,pass);}catch(e){aiVaultMsg('Wrong passphrase.',true);return;}
+    const l=aiProfiles();let n=0;
+    for(const p of Array.isArray(got)?got:[]){
+      if(!p||!p.provider||!p.key||!p.model||l.some(x=>x.provider===p.provider&&x.key===p.key))continue;
+      l.push({id:uid(),provider:String(p.provider).slice(0,40),key:String(p.key).slice(0,400),model:String(p.model).slice(0,120),...(p.name?{name:String(p.name).slice(0,30)}:{})});n++;
+    }
+    aiProfSave(l);if(!aiActiveProfile()&&l[0])lsSet(AI_ACT_KEY,l[0].id);
+    el('aiVaultPass').value='';renderAiProfiles();renderAiSettings();aiSyncHeader();
+    aiVaultMsg(n?'Restored '+n+' key'+(n===1?'':'s')+'.':'Everything in the backup is already on this device.');if(n)haptic('success');
+  }catch(e){aiVaultFail(e);}
+  finally{b.disabled=false;}
 }
 function renderAiSettings(){
   const p=aiPrefs();
@@ -6638,7 +6745,7 @@ function renderAiSettings(){
   }
   const ks=el('aiKeySub');if(ks)ks.textContent=aiByok()?aiKeyLabel():'Not set. Folio needs a key from any AI provider';
   const sub=el('aiStatusSub');
-  if(sub)sub.textContent=aiThread.length?(aiThread.filter(t=>t.role==='user').length+' question'+(aiThread.filter(t=>t.role==='user').length!==1?'s':'')+' this session'):'Ask about anything in the app';
+  if(sub){aiChatsInit();sub.textContent=aiChats.length?aiChats.length+' saved conversation'+(aiChats.length===1?'':'s'):'Ask about anything in the app';}
 }
 function toggleSetting(key){state.settings[key]=!state.settings[key];saveState();haptic('tap');
   if(key==='reduceMotion')document.body.classList.toggle('no-anim',state.settings.reduceMotion);
@@ -13467,7 +13574,10 @@ function fitSnapshot(snap){
 }
 
 function openAI(){
-  renderAIThread();
+  aiChatsInit();aiCloseDrawer();aiCloseModelMenu();
+  renderAIThread();aiSyncHeader();
+  loadAiProviders().then(aiSyncHeader).catch(()=>{});
+  aiPullSoon();
   openModal('aiModal');
   // No auto-focus: the keyboard would cover the suggestions.
   bindAiViewport();
@@ -13527,7 +13637,219 @@ async function sendAI(){
   renderAIThread();
   haptic('tap');
 }
-function clearAI(){aiThread=[];haptic('tap');renderAIThread();}
+// FOLIO CONVERSATIONS
+// Every chat is kept on this device (per account) and, when the account has the ai_chats table,
+// synced to it so it follows you to another device. A new chat only exists once you send something.
+const AI_CHATS_MAX=120,AI_MSGS_MAX=300,AI_CHATS_BYTES=3e6;
+let aiChats=[],aiChatId=null,aiChatsFor=null,_aiDirty=new Set(),_aiSaveT=null,_aiSyncOff=false,_aiLastPull=0;
+let _aiMenuId=null,_aiRenId=null;
+const aiChatById=id=>aiChats.find(c=>c.id===id);
+const aiChatsKey=()=>'pf_ai_chats:'+((window.supabaseUser&&supabaseUser.id)||'local');
+function aiChatsInit(){
+  const who=aiChatsKey();if(aiChatsFor===who)return;
+  aiChatsFor=who;aiChats=[];aiChatId=null;aiThread=[];_aiDirty=new Set();_aiLastPull=0;_aiSyncOff=false;
+  try{const d=JSON.parse(lsGet(who)||'null');if(d&&Array.isArray(d.chats))aiChats=d.chats.filter(c=>c&&c.id&&Array.isArray(c.msgs));
+    _aiDirty=new Set(d&&d.dirty||[]);}catch(e){}
+  // A reply that was mid-reveal when the app closed is shown whole.
+  aiChats.forEach(c=>c.msgs.forEach(m=>{delete m.shown;}));
+}
+function aiChatsStore(){
+  const clean=c=>({...c,msgs:c.msgs.slice(-AI_MSGS_MAX).map(m=>{const x={...m};delete x.shown;if(x.blocks)x.blocks=x.blocks.map(b=>{const y={...b};delete y.drawn;return y;});return x;})});
+  let list=aiChats.map(clean);
+  const size=()=>{try{return JSON.stringify(list).length;}catch(e){return 0;}};
+  // Over budget: the oldest unpinned chats go first.
+  while(list.length>1&&(list.length>AI_CHATS_MAX||size()>AI_CHATS_BYTES)){
+    const i=list.map((c,k)=>[c,k]).filter(([c])=>!c.pinned&&c.id!==aiChatId).sort((a,b)=>a[0].updated-b[0].updated)[0];
+    if(!i)break;list.splice(i[1],1);
+  }
+  if(list.length!==aiChats.length)aiChats=aiChats.filter(c=>list.some(x=>x.id===c.id));
+  lsSet(aiChatsKey(),JSON.stringify({chats:list,dirty:[..._aiDirty]}));
+}
+function aiChatDirty(id){_aiDirty.add(id);}
+// First words of the first message become the title; a rename sticks.
+function aiAutoTitle(msgs){
+  const u=msgs.find(m=>m.role==='user');
+  const t=((u&&u.text)||'').replace(/\s+/g,' ').trim();
+  return t?(t.length>48?t.slice(0,47).trimEnd()+'…':t):(u&&u.img?'Photo':'New chat');
+}
+// Called after every render of the thread: creates the chat on the first message, then keeps it current.
+function aiChatPersistSoon(){
+  if(!aiThread.length)return;
+  clearTimeout(_aiSaveT);_aiSaveT=setTimeout(aiChatPersist,500);
+}
+function aiChatPersist(){
+  if(!aiThread.length)return;
+  let c=aiChatId&&aiChatById(aiChatId);
+  if(!c){
+    const p=aiActiveProfile();
+    c={id:uid(),title:aiAutoTitle(aiThread),pinned:false,created:Date.now(),updated:Date.now(),pid:p&&p.id||null,msgs:aiThread};
+    aiChats.unshift(c);aiChatId=c.id;
+  }
+  c.msgs=aiThread;c.updated=Date.now();
+  aiChatDirty(c.id);aiChatsStore();aiSyncHeader();aiPushSoon();
+}
+function aiBusyGuard(){if(aiBusy){toast('Folio is still answering','error');return true;}return false;}
+function aiNewChat(){
+  if(aiBusyGuard())return;
+  clearTimeout(_aiSaveT);aiChatPersist();
+  aiChatId=null;aiThread=[];_aiRenId=null;_aiMenuId=null;
+  aiCloseDrawer();aiCloseModelMenu();renderAIThread();haptic('tap');
+}
+function aiOpenChat(id){
+  if(aiBusyGuard())return;
+  const c=aiChatById(id);if(!c)return;
+  clearTimeout(_aiSaveT);aiChatPersist();
+  aiChatId=c.id;aiThread=c.msgs;_aiMenuId=null;_aiRenId=null;
+  if(c.pid&&aiProfiles().some(p=>p.id===c.pid))lsSet(AI_ACT_KEY,c.pid);
+  aiCloseDrawer();renderAIThread();haptic('tap');
+}
+function aiRenameCurrent(){
+  if(!aiChatId){return;}
+  _aiRenId=aiChatId;_aiMenuId=null;aiOpenDrawer();
+}
+function aiRenameCommit(id,val){
+  const c=aiChatById(id);_aiRenId=null;
+  const t=String(val||'').replace(/\s+/g,' ').trim().slice(0,80);
+  if(c&&t&&t!==c.title){c.title=t;c.titled=true;c.updated=Date.now();aiChatDirty(id);aiChatsStore();aiPushSoon();}
+  aiRenderDrawer();aiSyncHeader();
+}
+function aiPinChat(id){
+  const c=aiChatById(id);if(!c)return;
+  c.pinned=!c.pinned;_aiMenuId=null;aiChatDirty(id);aiChatsStore();aiPushSoon();aiRenderDrawer();haptic('tap');
+}
+async function aiDeleteChat(id){
+  const c=aiChatById(id);if(!c)return;
+  if(id===aiChatId&&aiBusyGuard())return;
+  if(!await askConfirm({title:'Delete this chat?',message:'"'+c.title+'" is removed from all your devices.',confirmText:'Delete'}))return;
+  aiChats=aiChats.filter(x=>x.id!==id);
+  aiTomb(id);
+  if(id===aiChatId){aiChatId=null;aiThread=[];renderAIThread();}
+  _aiMenuId=null;aiChatsStore();aiPushSoon();aiRenderDrawer();haptic('tap');
+}
+async function aiDeleteAllChats(){
+  if(aiBusyGuard()||!aiChats.length)return;
+  if(!await askConfirm({title:'Delete all chats?',message:'All '+aiChats.length+' conversations are removed from all your devices. Pinned ones too.',confirmText:'Delete all'}))return;
+  aiChats.forEach(c=>aiTomb(c.id));
+  aiChats=[];aiChatId=null;aiThread=[];aiChatsStore();aiPushSoon();renderAIThread();aiRenderDrawer();haptic('tap');
+}
+// A deleted chat is remembered as a stub so other devices drop it too.
+function aiTomb(id){aiChatDirty(id);const t=lsGet(aiChatsKey()+':gone');let g=[];try{g=JSON.parse(t||'[]');}catch(e){}g.push(id);lsSet(aiChatsKey()+':gone',JSON.stringify(g.slice(-300)));}
+function aiGone(){try{return JSON.parse(lsGet(aiChatsKey()+':gone')||'[]');}catch(e){return[];}}
+function aiCopyChat(id){
+  const c=aiChatById(id);if(!c)return;
+  const txt=c.title+'\n\n'+c.msgs.map(m=>(m.role==='user'?'You: ':'Folio: ')+(m.role==='user'?(m.text||'[photo]'):aiHistoryText(m))).join('\n\n');
+  _aiMenuId=null;aiRenderDrawer();
+  (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Chat copied','success'),()=>toast('Could not copy','error'));
+}
+// DRAWER
+function aiOpenDrawer(){
+  aiChatsInit();const d=el('aiDrawer');if(!d)return;
+  d.hidden=false;requestAnimationFrame(()=>d.classList.add('open'));
+  el('aiDrawerBtn').setAttribute('aria-expanded','true');aiRenderDrawer();aiPullSoon(true);
+}
+function aiCloseDrawer(){
+  const d=el('aiDrawer');if(!d||d.hidden)return;
+  d.classList.remove('open');_aiMenuId=null;_aiRenId=null;
+  el('aiDrawerBtn').setAttribute('aria-expanded','false');
+  setTimeout(()=>{if(!d.classList.contains('open'))d.hidden=true;},motionOff()?0:240);
+}
+function aiToggleDrawer(){aiCloseModelMenu();const d=el('aiDrawer');(d&&!d.hidden&&d.classList.contains('open'))?aiCloseDrawer():aiOpenDrawer();}
+function aiGroupOf(t){
+  const d0=new Date();d0.setHours(0,0,0,0);const day=864e5,age=d0.getTime()-t;
+  return t>=d0.getTime()?'Today':age<=day?'Yesterday':age<=7*day?'Previous 7 days':age<=30*day?'Previous 30 days':'Older';
+}
+function aiRenderDrawer(){
+  const host=el('aiChatList');if(!host)return;
+  const q=(el('aiChatSearch').value||'').trim().toLowerCase();
+  let list=aiChats.filter(c=>!q||c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||'').toLowerCase().includes(q)));
+  list=list.slice().sort((a,b)=>b.updated-a.updated);
+  const groups=[];const put=(name,items)=>{if(items.length)groups.push([name,items]);};
+  put('Pinned',list.filter(c=>c.pinned));
+  const rest=list.filter(c=>!c.pinned);
+  ['Today','Yesterday','Previous 7 days','Previous 30 days','Older'].forEach(g=>put(g,rest.filter(c=>aiGroupOf(c.updated)===g)));
+  const row=c=>{
+    const cur=c.id===aiChatId,ren=_aiRenId===c.id,open=_aiMenuId===c.id,jid=jsAttr(c.id);
+    return `<div class="ai-row${cur?' cur':''}${open?' menu':''}">`+
+      (ren?`<input class="ai-ren" id="aiRenIn" maxlength="80" value="${esc(c.title)}" aria-label="Chat name" onkeydown="if(event.key==='Enter')this.blur();if(event.key==='Escape'){this.dataset.x=1;this.blur();}" onblur="aiRenameCommit('${jid}',this.dataset.x?null:this.value)"/>`
+        :`<button class="ai-row-main" onclick="aiOpenChat('${jid}')"><span class="ai-row-t">${esc(c.title)}</span></button>`+
+         `<button class="ai-row-more" onclick="aiRowMenu('${jid}')" aria-label="Chat options" aria-expanded="${open}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`)+
+      (open?`<div class="ai-row-acts"><button onclick="aiStartRename('${jid}')">Rename</button><button onclick="aiPinChat('${jid}')">${c.pinned?'Unpin':'Pin'}</button><button onclick="aiCopyChat('${jid}')">Copy</button><button class="del" onclick="aiDeleteChat('${jid}')">Delete</button></div>`:'')+`</div>`;
+  };
+  host.innerHTML=groups.length?groups.map(([n,items])=>`<div class="ai-grp">${esc(n)}</div>`+items.map(row).join('')).join('')
+    :`<div class="ai-dr-empty">${q?'No chats match.':'Your conversations will show up here.'}</div>`;
+  el('aiDelAll').style.display=aiChats.length?'':'none';
+  const st=el('aiSyncState');if(st)st.textContent=!window.supabaseUser?'Saved on this device':_aiSyncOff?'Saved on this device only':'Synced to your account';
+  const ri=el('aiRenIn');if(ri&&document.activeElement!==ri){ri.focus();ri.select();}
+}
+function aiRowMenu(id){_aiMenuId=_aiMenuId===id?null:id;aiRenderDrawer();}
+function aiStartRename(id){_aiRenId=id;_aiMenuId=null;aiRenderDrawer();}
+// HEADER: chat name and the AI in use
+function aiSyncHeader(){
+  const c=aiChatId&&aiChatById(aiChatId),t=el('aiTitle');
+  if(t){t.textContent=c?c.title:'Folio';t.disabled=!c;}
+  const p=aiActiveProfile(),m=el('aiModelPill');
+  if(m){m.textContent=p?aiProfLabel(p):'Add an AI';m.classList.toggle('none',!p);}
+}
+function aiToggleModelMenu(e){
+  if(e)e.stopPropagation();
+  const m=el('aiModelMenu');if(!m)return;
+  if(!m.hidden){aiCloseModelMenu();return;}
+  aiCloseDrawer();
+  const act=aiActiveProfile();
+  m.innerHTML=aiProfiles().map(p=>`<button class="${act&&act.id===p.id?'on':''}" onclick="aiPickModel('${jsAttr(p.id)}')"><b>${esc(aiProfName(p))}</b><span>${esc(p.model)}</span></button>`).join('')
+    +`<button class="more" onclick="aiCloseModelMenu();openAiProfiles()">Manage AIs…</button>`;
+  m.hidden=false;el('aiModelPill').setAttribute('aria-expanded','true');
+  setTimeout(()=>document.addEventListener('click',aiCloseModelMenu,{once:true}),0);
+}
+function aiCloseModelMenu(){const m=el('aiModelMenu');if(m&&!m.hidden){m.hidden=true;const b=el('aiModelPill');if(b)b.setAttribute('aria-expanded','false');}}
+function aiPickModel(id){aiCloseModelMenu();aiUseProfile(id);}
+// ACCOUNT SYNC (table ai_chats). Fails quietly into device-only when the table is missing.
+let _aiPushT=null;
+function aiSyncOk(){return !_aiSyncOff&&sbClient&&window.supabaseUser;}
+function aiSyncError(e){const m=String(e&&(e.message||e.code)||'');if(/ai_chats|schema cache|42P01|PGRST205|does not exist/i.test(m))_aiSyncOff=true;}
+function aiPushSoon(){if(!aiSyncOk())return;clearTimeout(_aiPushT);_aiPushT=setTimeout(aiPush,2500);}
+async function aiPush(){
+  if(!aiSyncOk()||!_aiDirty.size)return;
+  const ids=[..._aiDirty],uidv=supabaseUser.id,gone=new Set(aiGone());
+  const rows=ids.map(id=>{
+    const c=aiChatById(id);
+    if(c)return {id,user_id:uidv,title:c.title.slice(0,200),pinned:!!c.pinned,data:{msgs:c.msgs.slice(-AI_MSGS_MAX),pid:c.pid||null,created:c.created,titled:!!c.titled},updated_at:new Date(c.updated).toISOString(),deleted_at:null};
+    return gone.has(id)?{id,user_id:uidv,title:'',pinned:false,data:{},updated_at:new Date().toISOString(),deleted_at:new Date().toISOString()}:null;
+  }).filter(Boolean);
+  if(!rows.length){_aiDirty.clear();aiChatsStore();return;}
+  try{
+    const {error}=await sbClient.from('ai_chats').upsert(rows,{onConflict:'user_id,id'});
+    if(error)throw error;
+    ids.forEach(i=>_aiDirty.delete(i));aiChatsStore();
+  }catch(e){aiSyncError(e);}
+}
+function aiPullSoon(force){if(Date.now()-_aiLastPull>(force?15e3:6e4))aiPull();}
+async function aiPull(){
+  if(!aiSyncOk())return;
+  _aiLastPull=Date.now();
+  try{
+    const {data,error}=await sbClient.from('ai_chats').select('id,title,pinned,data,updated_at,deleted_at').eq('user_id',supabaseUser.id).order('updated_at',{ascending:false}).limit(AI_CHATS_MAX);
+    if(error)throw error;
+    let changed=false;
+    for(const r of data||[]){
+      const loc=aiChatById(r.id),ts=Date.parse(r.updated_at)||0;
+      if(_aiDirty.has(r.id))continue;                       // our unsent change wins until it lands
+      if(r.deleted_at){if(loc){aiChats=aiChats.filter(c=>c.id!==r.id);if(aiChatId===r.id&&!aiBusy){aiChatId=null;aiThread=[];renderAIThread();}changed=true;}continue;}
+      if(!loc&&aiGone().includes(r.id))continue;
+      if(loc&&loc.updated>=ts)continue;
+      const d=r.data||{};if(!Array.isArray(d.msgs))continue;
+      d.msgs.forEach(m=>{delete m.shown;});
+      const c={id:r.id,title:String(r.title||'Chat').slice(0,200),pinned:!!r.pinned,created:d.created||ts,updated:ts,pid:d.pid||null,titled:!!d.titled,msgs:d.msgs};
+      if(loc){if(loc.id===aiChatId&&aiBusy)continue;Object.assign(loc,c);if(loc.id===aiChatId){aiThread=loc.msgs;renderAIThread();}}
+      else aiChats.push(c);
+      changed=true;
+    }
+    if(changed){aiChatsStore();aiRenderDrawer();}
+    if(_aiDirty.size)aiPush();
+  }catch(e){aiSyncError(e);}
+  aiRenderDrawer();
+}
+
 function autoGrowAI(){
   const t=el('aiInput');if(!t)return;
   t.style.height='auto';
@@ -13567,7 +13889,6 @@ function finishAiReveal(){_aiRevealStop=true;}
 function renderAIThread(thinking){
   const host=el('aiThread');if(!host)return;
   const send=el('aiSendBtn');if(send)send.disabled=aiBusy;
-  el('aiClearBtn').style.display=aiThread.length?'':'none';
   if(!aiThread.length&&!thinking){
     host.innerHTML=`<div class="ai-intro">`+
       `<div class="ai-intro-ico">${svgIcon('zap',22)}</div>`+
@@ -13590,6 +13911,7 @@ function renderAIThread(thinking){
   host.innerHTML=html;
   mountAiCharts(host);
   host.scrollTop=host.scrollHeight;
+  aiChatPersistSoon();
 }
 
 // FOLIO ACTIONS AND CHARTS
@@ -13723,13 +14045,14 @@ function aiBlocksHtml(mi,t){
     const meta=[d.date===todayStr()?'Today':formatDate(parseDay(d.date)),
       acct?(d.action==='income'?'into ':'from ')+acct.name:'',d.due?'due '+formatDate(parseDay(d.due)):''].filter(Boolean).join(' · ');
     const sign=(d.action==='expense'||d.action==='lend')?'−':'+';
+    const was=blk.state==='opened'?`<span class="ai-act-was">Opened before</span>`:'';
     const btns=blk.state==='saved'?`<span class="ai-act-done">${svgIcon('check',14)}Saved</span><button class="ai-act-btn ghost" onclick="aiUndoAction(${mi},${bi})">Undo</button>`
-      :blk.state==='opened'?`<span class="ai-act-done">Opened in the form</span>`
       :spend?`<button class="ai-act-btn ghost" onclick="aiEditAction(${mi},${bi})">Edit</button><button class="ai-act-btn" onclick="aiSaveAction(${mi},${bi})">Save</button>`
       :`<button class="ai-act-btn" onclick="aiEditAction(${mi},${bi})">Review and save</button>`;
+    const btnsAll=was+btns;
     html+=`<div class="ai-act ${blk.state}"><div class="ai-act-top"><div class="ai-act-what"><span class="ai-act-kind">${head}</span><b>${esc(what)}</b>${d.note?`<span class="ai-act-note">${esc(d.note)}</span>`:''}</div>`+
       `<div class="ai-act-amt ${sign==='+'?'pos':'neg'}">${sign}${fmt(aiToBase(d.amount))}</div></div>`+
-      `<div class="ai-act-bot"><span class="ai-act-meta">${esc(meta)}</span><span class="ai-act-btns">${btns}</span></div></div>`;
+      `<div class="ai-act-bot"><span class="ai-act-meta">${esc(meta)}</span><span class="ai-act-btns">${btnsAll}</span></div></div>`;
     parts.push(html);
   });
   // "Save all" sits under the last entry it saves.
@@ -13748,7 +14071,7 @@ function recordSpend(d){
   return {id:rec.id};
 }
 function aiSaveAction(m,b,quiet){
-  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return false;
+  const blk=aiBlk(m,b);if(!blk||(blk.state!=='new'&&blk.state!=='opened'))return false;
   const r=recordSpend(blk.data);
   if(typeof r==='string'){toast(r,'error');haptic('error');return false;}
   blk.state='saved';blk.recId=r.id;
@@ -13769,7 +14092,7 @@ function aiUndoAction(m,b){
 }
 // Opens the normal sheet with everything filled in.
 function aiEditAction(m,b){
-  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return;const d=blk.data;
+  const blk=aiBlk(m,b);if(!blk||(blk.state!=='new'&&blk.state!=='opened'))return;const d=blk.data;
   if(d.action==='expense'||d.action==='income'){
     openAddSpend(d.action);
     setMoneyField('spendAmount',aiToBase(d.amount));
@@ -14748,10 +15071,10 @@ function aiTradeCard(mi,bi,blk){
   const line=d.qty===1&&(d.newType==='property'||(!d.isNew&&assetNoQty(state.assets.find(a=>a.id===d.assetId))))
     ?'':aiQtyTxt(d)+' at '+aiCcyAmt(d.price,d.priceCcy)+' each';
   const meta=[d.date===todayStr()?'Today':formatDate(parseDay(d.date)),kind,d.note].filter(Boolean).join(' \u00b7 ');
-  const btns=blk.state==='saved'?`<span class="ai-act-done">${svgIcon('check',14)}Saved</span>`
-    :blk.state==='opened'?`<span class="ai-act-done">Opened in the form</span>`
+  const was=blk.state==='opened'?`<span class="ai-act-was">Opened before</span>`:'';
+  const btns=was+(blk.state==='saved'?`<span class="ai-act-done">${svgIcon('check',14)}Saved</span>`
     :d.isNew?`<button class="ai-act-btn" onclick="aiTradeReview(${mi},${bi})">Review and add</button>`
-    :`<button class="ai-act-btn ghost" onclick="aiTradeReview(${mi},${bi})">Edit</button><button class="ai-act-btn" onclick="aiTradeSave(${mi},${bi})">Save</button>`;
+    :`<button class="ai-act-btn ghost" onclick="aiTradeReview(${mi},${bi})">Edit</button><button class="ai-act-btn" onclick="aiTradeSave(${mi},${bi})">Save</button>`);
   return `<div class="ai-act ${blk.state}"><div class="ai-act-top"><div class="ai-act-what"><span class="ai-act-kind">${head}</span><b>${esc(d.name)}${d.symbol&&d.symbol!==d.name.toUpperCase()?' <span class="ai-act-note">'+esc(d.symbol)+'</span>':''}</b>${line?`<span class="ai-act-note">${esc(line)}</span>`:''}</div>`+
     `<div class="ai-act-amt ${sell?'pos':'neg'}">${sell?'+':'\u2212'}${esc(aiCcyAmt(d.qty*d.price,d.priceCcy))}</div></div>`+
     `<div class="ai-act-bot"><span class="ai-act-meta">${esc(meta)}</span><span class="ai-act-btns">${btns}</span></div></div>`;
@@ -14771,7 +15094,7 @@ function aiFillTradeForm(d){
   return true;
 }
 async function aiTradeSave(m,b){
-  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return;
+  const blk=aiBlk(m,b);if(!blk||(blk.state!=='new'&&blk.state!=='opened'))return;
   const before=(state.transactions||[]).length;
   if(!aiFillTradeForm(blk.data)){toast('That holding is gone','error');return;}
   await saveTx();
@@ -14780,7 +15103,7 @@ async function aiTradeSave(m,b){
   }
 }
 function aiTradeReview(m,b){
-  const blk=aiBlk(m,b);if(!blk||blk.state!=='new')return;const d=blk.data;
+  const blk=aiBlk(m,b);if(!blk||(blk.state!=='new'&&blk.state!=='opened'))return;const d=blk.data;
   if(d.isNew)aiFillNewAsset(d);else if(!aiFillTradeForm(d)){toast('That holding is gone','error');return;}
   blk.state='opened';renderAIThread();
 }
@@ -14831,3 +15154,6 @@ function syncAiImageRow(){const row=el('aiImgRow');if(!row)return;
   row.hidden=false;
   row.innerHTML=`<div class="ai-img-chip"><img src="${aiImage.thumb}" alt="Attached photo"/><button type="button" onclick="aiClearImage()" aria-label="Remove photo"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><span class="ai-img-hint">Folio will read this photo</span>`;
 }
+
+// Chats are written a moment after each change; leaving the page flushes them.
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&aiThread.length){clearTimeout(_aiSaveT);aiChatPersist();aiPush();}});
