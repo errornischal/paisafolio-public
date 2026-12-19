@@ -261,8 +261,12 @@ export default async function handler(req, res) {
       existing = await sbFetch('networth_history?select=user_id,snapshot_date,data&snapshot_date=in.(' + days.join(',') + ')' +
         '&user_id=in.(' + ids.map(encodeURIComponent).join(',') + ')') || [];
     }
-    const priorById = Object.create(null);
-    for (const row of existing) priorById[row.user_id + '|' + row.snapshot_date] = (row.data && row.data.intraday) || [];
+    const priorById = Object.create(null), ledById = Object.create(null);
+    for (const row of existing) {
+      priorById[row.user_id + '|' + row.snapshot_date] = (row.data && row.data.intraday) || [];
+      // Prices move but flows do not, so the app's ledger total still holds.
+      if (row.data && Number.isFinite(Number(row.data.led)) && row.data.led !== null) ledById[row.user_id + '|' + row.snapshot_date] = Number(row.data.led);
+    }
 
     const rows = [];
     let moved = 0;
@@ -279,6 +283,7 @@ export default async function handler(req, res) {
           assets: v.assets,
           intraday: foldIntraday(priorById[r.user_id + '|' + dayFor(r)], started, v.netWorth),
           src: 'cron',
+          ...(ledById[r.user_id + '|' + dayFor(r)] !== undefined ? { led: ledById[r.user_id + '|' + dayFor(r)] } : {}),
           at: new Date(started).toISOString(),
         },
       });

@@ -3005,10 +3005,12 @@ function trackPnLHistory(){
   const nw=calcNetWorth(),today=todayStr();
   if(!state.pnlHistory)state.pnlHistory=[];
   const av=assetValueSnapshot();
+  // Ledger total this reading is taken against, so later edits can be told apart from market moves.
+  const led=Math.round(netWorthEvents().filter(e=>e.d<=today).reduce((s,e)=>s+e.v,0)*100)/100;
   const last=state.pnlHistory[state.pnlHistory.length-1];
-  if(last&&last.date===today){last.netWorth=nw;last.assets=av;}
+  if(last&&last.date===today){last.netWorth=nw;last.assets=av;last.led=led;}
   else{
-    state.pnlHistory.push({date:today,netWorth:nw,assets:av});
+    state.pnlHistory.push({date:today,netWorth:nw,assets:av,led});
     if(state.pnlHistory.length>PNL_HIST_DAYS)state.pnlHistory=state.pnlHistory.slice(-PNL_HIST_DAYS);
   }
   trackIntraday();
@@ -3351,7 +3353,7 @@ function buildNetWorthSeries(){
     g.r = g.cost > 0 && val > 0 ? val / g.cost : 1;
   });
   const lateAdj = (k, pt) => {
-    let adj = 0;
+    let adj = 0, flat = 0;
     const known = pt && pt.assets && Object.keys(pt.assets).length ? pt.assets : null;
     for (const e of events) {
       if (e.d > k) break;
@@ -3360,16 +3362,35 @@ function buildNetWorthSeries(){
       const g = e.a && growth[e.a];
       let f = 1;
       if (g && g.r !== 1) { const t0 = dnum(g.t0), span = tNow - t0; f = 1 + (g.r - 1) * (span > 0 ? Math.min(1, Math.max(0, (dnum(k) - t0) / span)) : 1); }
-      adj += e.v * f;
+      adj += e.v * f; flat += e.v;
     }
-    return adj;
+    return { adj, flat };
   };
-  snapPts.forEach((pt, k) => snaps.set(k, num(pt.netWorth) + (k < today ? lateAdj(k, pt) : 0)));
+  // Each reading remembers the ledger total (led) it was taken against. Editing, moving or
+  // deleting an older entry changes the ledger since then; that difference is added to the
+  // reading so the line follows the edit. Readings without one inherit the last known (the
+  // job's readings while the app was closed), and very old ones are left as recorded.
+  const runAt = k => { let s = 0; for (const e of events) { if (e.d > k) break; s += e.v; } return s; };
+  let carryLed = null;
+  [...snapPts.keys()].sort().forEach(k => {
+    const pt = snapPts.get(k);
+    if (pt.led != null && Number.isFinite(Number(pt.led))) carryLed = Number(pt.led);
+    let v = num(pt.netWorth);
+    if (k < today) {
+      const L = lateAdj(k, pt);
+      v += L.adj;
+      if (carryLed !== null) { const edit = runAt(k) - carryLed - L.flat; if (Math.abs(edit) >= 1) v += edit; }
+    }
+    snaps.set(k, v);
+  });
   // One recording plus today is already a line.
   if (!events.length && !snaps.size) return [];
 
-  const sig = events.length + ':' + (events[0] ? events[0].d : '') + ':' + snaps.size + ':' + today
-    + ':' + Math.round(calcNetWorth());
+  // Dates and amounts of every entry, so moving one in place still redraws.
+  let evHash = 0;
+  events.forEach(e => { evHash = (evHash * 31 + Math.round(dnum(e.d)) * 7 + Math.round(e.v)) | 0; });
+  const sig = events.length + ':' + evHash + ':' + snaps.size + ':' + today
+    + ':' + Math.round(calcNetWorth()) + ':' + (state.pnlHistory || []).length;
   if (_nwSeriesCache && _nwSeriesSig === sig) return _nwSeriesCache;
 
   const firstEvent = events.length ? events[0].d : null;
@@ -3383,6 +3404,13 @@ function buildNetWorthSeries(){
   // One point per day; thinning is per range (nwStepForRange).
   const step = Math.max(1, Math.ceil(days / 2200));
 
+  // Before the first reading only the ledger is known (cost). Ease that cost toward the
+  // first reading's value instead of jumping at it, the same way late entries are eased.
+  let blend = null;
+  if (firstSnap && firstSnap > startKey) {
+    const R0 = runAt(firstSnap), M = snaps.get(firstSnap), rho = R0 > 0 && M > 0 ? M / R0 : 0;
+    if (rho >= 0.2 && rho <= 20) blend = { t0: dnum(startKey), t1: dnum(firstSnap), rho };
+  }
   const out = [];
   let running = 0, ei = 0;
   // Between known figures, move by what the ledger did since the last one rather than
@@ -3396,7 +3424,11 @@ function buildNetWorthSeries(){
       anchorValue = measured; anchorRunning = running;
       out.push({ date: key, netWorth: measured, estimated: false });
     } else {
-      out.push({ date: key, netWorth: anchorValue === null ? running : anchorValue + (running - anchorRunning), estimated: true });
+      let est;
+      if (anchorValue !== null) est = anchorValue + (running - anchorRunning);
+      else if (blend) est = running * (1 + (blend.rho - 1) * Math.min(1, Math.max(0, (dnum(key) - blend.t0) / (blend.t1 - blend.t0))));
+      else est = running;
+      out.push({ date: key, netWorth: est, estimated: true });
     }
   }
   // Today is always the live figure, never an estimate.
@@ -10053,6 +10085,8 @@ function mergeImportedData(data){
         Object.keys(av).forEach(k=>{ const v = safeNum(av[k]); if (v !== null) clean[k] = v; });
         if (Object.keys(clean).length) pt.assets = clean;
       }
+      const ld = safeNum(p && p.led);
+      if (ld !== null) pt.led = ld;
       byDate.set(d, pt);
     });
     (state.pnlHistory || []).forEach(p=>{ if (p && p.date) byDate.set(p.date, p); });

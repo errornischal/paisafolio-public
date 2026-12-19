@@ -499,6 +499,8 @@ async function pushToCloud(bypassWipeGuard = false) {
           // Only this day's per-holding values.
           data: {
             assets: (((state.pnlHistory || []).find(x => x && x.date === today) || {}).assets) || {},
+            // Ledger total this reading was taken against; lets the chart follow later edits.
+            ...(Number.isFinite(Number(((state.pnlHistory || []).find(x => x && x.date === today) || {}).led)) && ((state.pnlHistory || []).find(x => x && x.date === today) || {}).led != null ? { led: Number(((state.pnlHistory || []).find(x => x && x.date === today) || {}).led) } : {}),
             // Includes the job's readings from the last pull.
             intraday: (state.intraday || []).filter(x => x && Number(x.t) > 0),
           },
@@ -681,6 +683,7 @@ async function pullFromCloud(fromSignIn = false) {
           const pt = { date: r.snapshot_date, netWorth: r.net_worth };
           const av = r.data && r.data.assets;
           if (av && typeof av === 'object' && Object.keys(av).length) pt.assets = av;
+          if (r.data && r.data.led !== undefined && r.data.led !== null && Number.isFinite(Number(r.data.led))) pt.led = Number(r.data.led);
           return pt;
         }),
         // The 1D view; mostly the scheduled job's readings.

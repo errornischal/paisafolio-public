@@ -2,6 +2,21 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.20.1 (Dec 19 2026): the net-worth line follows edits to old entries
+- Owner request: changing the date or amount of a purchase (or deleting an entry) should
+  change the Home graph and the period change.
+- Each daily reading now remembers the ledger total it was taken against (`led`, stored with
+  the reading and synced). When an older entry is moved, edited or deleted, the difference
+  since the reading is added to it, so the line and "change in net worth" follow the edit.
+  Readings without it (older ones) are left as recorded; the job's readings while the app
+  was closed inherit the last known. The job keeps the value when it rewrites a day.
+- Moving an entry in place (same count, same total) used to leave a stale cached line;
+  the cache now keys on every entry's date and amount.
+- Before the first reading the line eased nowhere: it showed cost, then jumped to value at
+  the first reading (the spike at the right edge). It now eases from cost toward that first
+  reading, like late entries already did.
+- Not covered yet: editing a spending or income entry does not rewrite old readings.
+
 ## v6.20.0 (Dec 19 2026): Folio remembers conversations, several AIs, cards re-open
 - Folio cards ("Review and save", "Edit", buy/sell) no longer lock after the first
   open. They keep their buttons and show "Opened before", so you can open the form again.
