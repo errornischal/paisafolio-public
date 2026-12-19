@@ -16,8 +16,8 @@ android {
         applicationId 'app.paisafolio'
         minSdk 26
         targetSdk 35
-        versionCode 11
-        versionName '2.5.0'
+        versionCode 12
+        versionName '2.5.1'
         buildConfigField 'String', 'FB_APP_ID', q('appId')
         buildConfigField 'String', 'FB_API_KEY', q('apiKey')
         buildConfigField 'String', 'FB_PROJECT_ID', q('projectId')

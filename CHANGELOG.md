@@ -2,6 +2,17 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.19.4 (Dec 18 2026): notifications show your currency, Android 2.5.1
+- Push notifications now convert amounts into your display currency. They used to
+  print the stored NPR figure with a "$" sign: Rs. 1,28,956 came out as "$1,28,956".
+  They use the same symbols as the app ("Rs." for NPR), the same rates (your custom
+  rate if set, else the live rate) and en-US grouping for non-rupee currencies.
+- "Up X today" and the weekly and monthly changes appear only when there was a real
+  reading before. A first reading after an empty account used to show the whole net
+  worth as "up today".
+- Android 2.5.1: a new status-bar icon that fills its space (the old one reused the
+  launcher artwork with its padding, so it was tiny), tinted in the app's amber.
+
 ## v6.19.3 (Dec 18 2026): fewer "price service" failures
 - Server logs showed CoinGecko refusing our crypto price proxy (rate limit, 17 times today), which shows up as "Couldn't reach the price service".
 - Responses are now cached by Vercel's CDN for 60 seconds across all users (before, only per browser). Far fewer requests reach CoinGecko.

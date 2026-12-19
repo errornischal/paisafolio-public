@@ -121,7 +121,7 @@ public class InboxJob extends JobService {
         String key = tag == null || tag.isEmpty() ? String.valueOf(System.nanoTime()) : tag;
         PendingIntent pi = PendingIntent.getActivity(c, key.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CHANNEL)
-            .setSmallIcon(R.drawable.ic_mono)
+            .setSmallIcon(R.drawable.ic_notif)
             .setColor(0xFFF5A524)
             .setContentTitle(title)
             .setContentText(body)
