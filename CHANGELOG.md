@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v6.20.2 (Dec 20 2026): Escape closes the Folio chat list first
+
+- In Folio, Escape now closes the chat list, then the model menu, before it closes Folio itself.
+- Correction to v6.20.1: edits to spends that use an account already follow the net-worth line, because those spends are ledger transactions. Only spends with no account are not covered.
+
 ## v6.20.1 (Dec 19 2026): the net-worth line follows edits to old entries
 - Owner request: changing the date or amount of a purchase (or deleting an entry) should
   change the Home graph and the period change.

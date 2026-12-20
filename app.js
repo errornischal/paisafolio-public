@@ -15189,5 +15189,12 @@ function syncAiImageRow(){const row=el('aiImgRow');if(!row)return;
   row.innerHTML=`<div class="ai-img-chip"><img src="${aiImage.thumb}" alt="Attached photo"/><button type="button" onclick="aiClearImage()" aria-label="Remove photo"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><span class="ai-img-hint">Folio will read this photo</span>`;
 }
 
+// Escape closes the chat list or model menu before it closes Folio itself.
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const d=el('aiDrawer'),m=el('aiModelMenu');
+  if(d&&!d.hidden){aiCloseDrawer();e.stopImmediatePropagation();e.preventDefault();}
+  else if(m&&!m.hidden){aiCloseModelMenu();e.stopImmediatePropagation();e.preventDefault();}
+},true);
 // Chats are written a moment after each change; leaving the page flushes them.
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&aiThread.length){clearTimeout(_aiSaveT);aiChatPersist();aiPush();}});
