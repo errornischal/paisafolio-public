@@ -68,7 +68,7 @@ dialog div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
   <form id="connect" hidden>
     <h2>Connect GitHub once</h2>
     <p>Every version is kept in the site's GitHub repository. To put one back, the server needs a token for it.</p>
-    <ol><li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">a new GitHub token</a>.</li><li>Under Repository access pick "Only select repositories", then this site's.</li><li>Under Permissions add Contents, and set it to Read and write.</li><li>Generate it and paste it here.</li></ol>
+    <ol><li>Open <a href="https://github.com/settings/personal-access-tokens/new?name=Paisafolio+versions&amp;description=Lets+the+site+go+back+to+an+earlier+version&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener noreferrer">a new GitHub token</a>. The name and permission are filled in.</li><li>Under Repository access pick "Only select repositories", then this site's.</li><li>Under Permissions check that Contents says Read and write. Nothing else is needed.</li><li>Press Generate token, copy it and paste it below. GitHub shows it only once.</li></ol>
     <label>Repository<input id="repo" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="owner/name" required></label>
     <label>Token<input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_" required></label>
     <button class="main" id="save">Connect</button>

@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.11.1 (Dec 23 2026): easier GitHub token
+
+- The link on the versions page opens GitHub's token form with the name, one-year expiry and permission already filled in.
+- Going back was checked against the real GitHub repository, up to the last step: it built 7.8.0 correctly. The live site was not switched.
+
 ## v7.11.0 (Dec 23 2026): go back to an earlier version
 
 - New: Settings > Update history > Go back to an earlier version. Pick any version since 6.7.1 and the whole site returns to it in about a minute, for everyone. "Back to the newest" undoes it.
