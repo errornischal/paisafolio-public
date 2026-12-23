@@ -4,7 +4,7 @@
   --bg:#0b0d12;--side:#090b0f;--card:#13161d;--raised:#1b1f28;--sunk:#0f1218;--pop:#191d26;
   --line:rgba(232,238,250,.08);--line2:rgba(232,238,250,.15);
   --text:#eef0f4;--text2:#a4abb8;--text3:#828a99;
-  --accent:#f6a421;--accent-fill:#f6a421;--accent-ink:#1c1100;--accent-soft:rgba(246,164,33,.13);
+  --accent:#f6a421;--accent-line:#f6a421;--accent-fill:#f6a421;--accent-ink:#1c1100;--accent-soft:rgba(246,164,33,.13);
   --green:#45c994;--green-soft:rgba(69,201,148,.13);
   --red:#f2707a;--red-soft:rgba(242,112,122,.13);
   --blue:#6aaefc;--blue-soft:rgba(106,174,252,.13);
@@ -34,7 +34,7 @@
   --bg:#f4f6f9;--side:#fbfcfd;--card:#fff;--raised:#eef1f5;--sunk:#f0f3f7;--pop:#fff;
   --line:rgba(16,24,40,.09);--line2:rgba(16,24,40,.17);
   --text:#10141c;--text2:#4a5361;--text3:#626b7a;
-  --accent:#8f5700;--accent-soft:rgba(246,164,33,.17);
+  --accent:#8f5700;--accent-line:#e08a00;--accent-soft:rgba(246,164,33,.17);
   --green:#0a7a52;--green-soft:rgba(10,122,82,.1);
   --red:#c4314b;--red-soft:rgba(196,49,75,.09);
   --blue:#1d66c9;--blue-soft:rgba(29,102,201,.09);

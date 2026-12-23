@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.12.1 (Dec 23 2026): quicker Folio backup, chart lines in your colour
+
+- Folio: with more than one AI key, one that stays silent for 12 seconds is skipped and the next key answers. It could take 36 seconds before.
+- Look studio: an accent colour now also reaches the chart and mountain lines in light mode, which stayed orange.
+
 ## v7.12.0 (Dec 23 2026): see what a day and a past month went on
 
 - Spending: tap a bar and that day's entries appear right under the chart, each with its category, account and amount. They used to be only in Activity, far down the page.

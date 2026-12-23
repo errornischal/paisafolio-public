@@ -31,7 +31,7 @@
 .climb .way{fill:none;stroke:var(--line-c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .climb .going .way{stroke:var(--accent-fill);stroke-width:2.5;stroke-dasharray:1 7}
 .climb .gone .way{stroke:var(--accent-fill);stroke-width:3.5}
-[data-theme=light] .climb :is(.gone,.going) .way{stroke:#e08a00}
+[data-theme=light] .climb :is(.gone,.going) .way{stroke:var(--accent-line)}
 .climb-mark{pointer-events:none}
 .climb-mark>*{position:absolute;left:0;top:0}
 .climb-mark i{width:14px;height:14px;margin:calc(-1*var(--s6)) 0 0 calc(-1*var(--s6));border-radius:50%;background:var(--accent-fill);box-shadow:0 0 0 4px var(--card)}
@@ -182,7 +182,7 @@
 .gp-chart path{fill:none;stroke-width:1;vector-effect:non-scaling-stroke}
 .gp-chart .fill{fill:var(--accent-fill);opacity:.1}
 .gp-chart .saved{stroke:var(--accent-fill);stroke-width:2.5;stroke-linecap:round}
-[data-theme=light] .gp-chart .saved{stroke:#e08a00}
+[data-theme=light] .gp-chart .saved{stroke:var(--accent-line)}
 .gp-chart .base,.gp-chart .due{stroke:var(--line2)}
 .gp-chart .target{stroke:var(--text3);stroke-width:1.5;stroke-dasharray:6 4}
 .gp-chart .gap{stroke:var(--red);stroke-width:2.5;stroke-linecap:round}

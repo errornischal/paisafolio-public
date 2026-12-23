@@ -26,9 +26,11 @@ async function answer(keys, question, { ms, within = 55_000, onPiece, onAgain })
   const end = Date.now() + within;
   let last;
   for (const k of keys) {
+    // With another key waiting, a silent one gets less time and no second try.
+    const more = k !== keys[keys.length - 1], patience = more ? Math.min(ms, 12_000) : ms;
     let error;
     for (const model of [...new Set([k.model, ...(PROVIDERS[k.provider].suggest || [])])].slice(0, keys.length > 1 ? 2 : 3)) {
-      const left = Math.min(ms, end - Date.now());
+      const left = Math.min(patience, end - Date.now());
       if (left < 2_000) break;
       let begun = false;
       try {
@@ -44,7 +46,7 @@ async function answer(keys, question, { ms, within = 55_000, onPiece, onAgain })
         if (begun && onAgain) onAgain();
         console.error('[ai]', k.id ? 'shared ' + k.id : 'own', k.provider, model, e.status, redact(e.message));
         // A refused key or a malformed request fails the same way on every model.
-        if (refusedKey(e.status) || (e.status < 500 && ![404, 408, 409, 429].includes(e.status))) break;
+        if (refusedKey(e.status) || (more && e.status === 408) || (e.status < 500 && ![404, 408, 409, 429].includes(e.status))) break;
       }
     }
     if (k.id && error) { error.said = error.status + ' ' + redact(error.message); await report(k.id, error); }
@@ -163,7 +165,7 @@ async function talk(req, res, own, body) {
   const ways = live ? { onPiece: (t) => send({ t }), onAgain: () => send({ again: true }) } : {};
   try {
     // Room for the thinking some models do before they answer.
-    const { text, model, via } = await answer(g.keys, { system, turns, maxTokens: length === 'long' ? 6000 : 4000, temperature: 0.4 }, { ms: g.keys.length > 1 ? 18_000 : 25_000, ...ways });
+    const { text, model, via } = await answer(g.keys, { system, turns, maxTokens: length === 'long' ? 6000 : 4000, temperature: 0.4 }, { ms: 25_000, ...ways });
     const reply = { text, ...(g.who ? {} : { model, via }) };
     if (!live) return res.status(200).json(reply);
     send({ done: true, ...reply });

@@ -20,7 +20,7 @@
 .ridge-land{fill:url(#ridgeFill)}
 #ridgeFill stop:first-child{stop-color:var(--hill)}#ridgeFill stop:last-child{stop-color:var(--bg)}
 .ridge-line{fill:none;stroke:var(--accent-fill);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-[data-theme=light] .ridge-line{stroke:#e08a00}
+[data-theme=light] .ridge-line{stroke:var(--accent-line)}
 .ridge.draw .ridge-line{stroke-dasharray:1;animation:ridgeLine 1.1s var(--ease-move) both}
 .ridge.draw .ridge-land{animation:ridgeLand .9s var(--ease-out) both}
 .ridge.draw .ridge-dot,.ridge.draw .ridge-high{animation:fade .3s .95s ease both}
@@ -28,7 +28,7 @@
 @keyframes ridgeLand{from{transform:translateY(34px);opacity:0}}
 .ridge-dot,.ridge-hair,.ridge-high{position:absolute;left:0;top:0;pointer-events:none}
 .ridge-dot{width:12px;height:12px;margin:calc(-1*var(--s5)) 0 0 calc(-1*var(--s5));border-radius:50%;background:var(--accent-fill);box-shadow:0 0 0 3px var(--hill)}
-[data-theme=light] .ridge-dot{background:#e08a00}
+[data-theme=light] .ridge-dot{background:var(--accent-line)}
 .ridge-hair{width:1px;height:100%;background:var(--text);opacity:0;transition:opacity var(--d1)}
 .ridge.on .ridge-hair{opacity:.4}
 .ridge.on .ridge-high{opacity:0}

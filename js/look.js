@@ -37,8 +37,8 @@ function lookCss(l){
   if(l.light)light+=paletteCss('light',l.light);
   if(l.accent){
     root+=`--accent-fill:${l.accent};--accent-ink:${contrastOf(l.accent,'#ffffff')>4.5?'#ffffff':mixHex(l.accent,'#000000',.86)};`;
-    dark+=`--accent:${readableOn(l.accent,bgOf('dark'))};--accent-soft:${l.accent}22;`;
-    light+=`--accent:${readableOn(l.accent,bgOf('light'))};--accent-soft:${l.accent}2b;`;
+    dark+=`--accent:${readableOn(l.accent,bgOf('dark'))};--accent-line:${readableOn(l.accent,bgOf('dark'),3)};--accent-soft:${l.accent}22;`;
+    light+=`--accent:${readableOn(l.accent,bgOf('light'))};--accent-line:${readableOn(l.accent,bgOf('light'),3)};--accent-soft:${l.accent}2b;`;
   }
   [['up','green'],['down','red']].forEach(([k,v])=>{if(!l[k])return;
     [['dark',s=>dark+=s],['light',s=>light+=s]].forEach(([m,add])=>{const c=readableOn(l[k],bgOf(m));add(`--${v}:${c};--${v}-soft:${c}20;`);});});

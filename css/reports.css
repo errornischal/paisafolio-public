@@ -1,6 +1,6 @@
 /* Reports: one question per figure, the answer as its title. Bars run from zero; a mark is the reference. */
 :root{--nw-line:var(--accent-fill);--age1:color-mix(in oklab,var(--accent-fill) 34%,var(--card));--age2:color-mix(in oklab,var(--accent-fill) 56%,var(--card));--age3:color-mix(in oklab,var(--accent-fill) 78%,var(--card));--age4:var(--accent-fill)}
-:root[data-theme=light]{--nw-line:#e08a00;--age1:color-mix(in oklab,var(--accent) 34%,var(--card));--age2:color-mix(in oklab,var(--accent) 56%,var(--card));--age3:color-mix(in oklab,var(--accent) 78%,var(--card));--age4:var(--accent)}
+:root[data-theme=light]{--nw-line:var(--accent-line);--age1:color-mix(in oklab,var(--accent) 34%,var(--card));--age2:color-mix(in oklab,var(--accent) 56%,var(--card));--age3:color-mix(in oklab,var(--accent) 78%,var(--card));--age4:var(--accent)}
 
 /* Export: two files, one control */
 .rep-csv{display:flex;align-items:center;padding-left:var(--s10);border-radius:var(--r-full);background:var(--raised);color:var(--text2)}

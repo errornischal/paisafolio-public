@@ -117,5 +117,6 @@ peeks from the edge when tucked away. Moves are short and started on demand; non
 ## The admin's look (js/look.js, js/studio.js, api/_look.js)
 
 - A published look is css over the tokens: `--d` space, `--ts` text, `--num` big figures, `--r` corners, `--mo` motion, colours.
+- Accent lines on charts and the ridge use `--accent-line`; it follows the admin's accent in both themes.
 - So new css uses the tokens. A raw px size, corner or hex colour is something the admin cannot change.
 - A new section, button or page that could be hidden gets a key in `LOOK_HIDE`, `HIDE` in api/_look.js and `ST_PARTS`.
