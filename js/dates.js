@@ -15,8 +15,6 @@ function dfShow(iso){
   const p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!p)return '';
   const v={y:p[1],m:p[2],d:p[3]};return dateFmt().order.map(k=>v[k]).join('/');
 }
-// Numeric date for display, in the chosen order.
-function fmtNumDate(d){const x=d instanceof Date?d:new Date(d);if(isNaN(x))return '';return dfShow(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'));}
 function dfYear(y){
   if(y.length===4)return +y;
   if(y.length!==2)return 0;

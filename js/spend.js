@@ -340,7 +340,7 @@ function renderSpend(){
   // Bars draw in the first time and for another month, not on every redraw.
   document.querySelector('.sp').classList.toggle('draw',drawnMonth!==k);drawnMonth=k;
   renderSpendHero(k,sum,st);renderFlow(k,sum);
-  renderBudgetCard(k,st);renderWhere(k,sum,st);renderBills();renderSpendList();
+  renderBudgetCard(k,st);renderWhere(k,sum,st);renderPast();renderBills();renderSpendList();
 }
 
 // HERO: the total, a comparison, and a bar for each day.
@@ -436,8 +436,19 @@ function readDay(d,run){
   else{cancelAnimationFrame(_numRaf.spendTotal);lastNum.spendTotal=h.v;amt.textContent=text;}
   box.setAttribute('aria-valuenow',d||days.last);box.setAttribute('aria-valuetext',d?`${h.label}, ${text}, ${h.line}`:`${h.label}, ${text}`);
 }
-// A chosen day also narrows the activity.
+// A chosen day lists its entries under the chart, and narrows the activity to them.
 function pinDay(d){spendDay=d&&d!==spendDay?d:0;haptic('tap');days.at=-1;readDay(spendDay);renderSpendList();}
+const PICKED_MAX=6;
+function renderPicked(rows){
+  const box=el('spendPicked'),was=box.dataset.day,day=spendDay?currentSpendMonth()+'-'+spendDay:'';
+  box.hidden=!day||!rows.length;box.dataset.day=day;
+  if(box.hidden){box.innerHTML='';return;}
+  const list=rows.slice().sort((a,b)=>(a.kind==='income')-(b.kind==='income')||num(b.amount)-num(a.amount)),more=list.length-PICKED_MAX;
+  box.innerHTML=`<div class="panel">${list.slice(0,PICKED_MAX).map(spendRow).join('')}</div>`
+    +(more>0?`<button class="needs-more" onclick="toSpendList()">${more} more</button>`:'');
+  if(day!==was&&!motionOff())box.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:200,easing:'cubic-bezier(.22,1,.36,1)'});
+}
+function toSpendList(){el('spendListCard').scrollIntoView({behavior:motionOff()?'auto':'smooth',block:'start'});}
 function setupDays(box,plot){
   plot.innerHTML='<span class="day"><i></i><b></b></span>'.repeat(31);
   plot.offsetWidth;                       // so the first bars rise from the base line
@@ -534,8 +545,33 @@ function filterSpendCat(id){
   spendFilter=spendFilter===id?'all':id;haptic('tap');renderSpend();
   // On a phone the list is further down, so go to it.
   const list=el('spendListCard');
-  if(spendFilter!=='all'&&list.getBoundingClientRect().top>innerHeight*.7)list.scrollIntoView({behavior:motionOff()?'auto':'smooth',block:'start'});
+  if(spendFilter!=='all'&&list.getBoundingClientRect().top>innerHeight*.7)toSpendList();
 }
+
+// MONTH BY MONTH: what each month went on, or one category through the months.
+let pastAll=false;
+const PAST_SHORT=6;
+function renderPast(){
+  const m=new Map(),k=currentSpendMonth(),one=spendFilter!=='all';
+  (state.spends||[]).forEach(s=>{
+    if(!s||s.kind==='income'||!inFilter(s))return;
+    const key=monthKey(s.date),c=spendCat(s.category);if(!key)return;
+    if(!m.has(key))m.set(key,{v:0,n:0,cats:new Map()});
+    const x=m.get(key),v=num(s.amount);x.v+=v;x.n++;x.cats.set(c,(x.cats.get(c)||0)+v);
+  });
+  const list=[...m].filter(([,x])=>x.v>0).sort((a,b)=>b[0].localeCompare(a[0])),at=list.findIndex(([key])=>key===k);
+  el('spendPast').hidden=list.length<2;if(list.length<2)return;
+  const all=pastAll||at>=PAST_SHORT,show=all?list:list.slice(0,PAST_SHORT),top=Math.max(...show.map(([,x])=>x.v)),year=String(new Date().getFullYear());
+  el('spendPastTtl').textContent=one?spendCat(spendFilter).label+' by month':'Month by month';
+  const btn=el('spendPastAll');btn.hidden=list.length<=PAST_SHORT||at>=PAST_SHORT;btn.textContent=pastAll?'Show fewer':'Show all '+list.length;
+  el('spendPastList').innerHTML='<div class="past-rows">'+show.map(([key,x])=>{
+    const cats=[...x.cats].filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]),rest=cats.length-2;
+    const words=one?plural(x.n,'entry','entries'):cats.slice(0,2).map(([c,v])=>`${c.label} ${fmt(v)}`).join(', ')+(rest>0?` and ${rest} more`:'');
+    return `<button class="past-row" aria-pressed="${key===k}" onclick="openSpendMonth('${key}')"><span class="past-name">${esc(monthName(key))}${key.startsWith(year)?'':` <small>${key.slice(0,4)}</small>`}</span><b class="num">${esc(fmt(x.v))}</b>`
+      +`<span class="past-bar" style="width:${(x.v/top*100).toFixed(2)}%" aria-hidden="true">${cats.map(([c,v])=>`<i style="--c:${esc(c.color)};flex-grow:${(v/x.v*1000).toFixed(1)}"></i>`).join('')}</span><span class="past-words">${esc(words)}</span></button>`;
+  }).join('')+'</div>';
+}
+function openSpendMonth(k){spendMonth=k;spendDay=0;haptic('tap');renderSpend();toTop();}
 
 // UPCOMING BILLS; the rules themselves live on Plan.
 function daysFromToday(iso){return Math.round((parseDay(iso)-parseDay(todayStr()))/864e5);}
@@ -574,6 +610,7 @@ function renderSpendList(){
   // Newest day first, and within a day the last one entered first.
   all.filter(s=>inFilter(s)&&(!spendDay||new Date(s.date).getDate()===spendDay)).reverse()
     .forEach(s=>{const d=dayKey(new Date(s.date));if(!byDay.has(d))byDay.set(d,[]);byDay.get(d).push(s);});
+  renderPicked(spendDay?[...byDay.values()].flat():[]);
   const list=[...byDay].sort((a,b)=>b[0].localeCompare(a[0])),shown=list.reduce((n,[,r])=>n+r.length,0);
   const chip=(name,act)=>`<button class="sp-chip" onclick="${act}" aria-label="Clear ${esc(name)}">${esc(name)}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>`;
   el('spendFilters').innerHTML=(spendDay?chip(dayName(spendDay,true),'pinDay(0)'):'')+(spendFilter==='all'?'':chip(spendCat(spendFilter).label,"filterSpendCat(spendFilter)"));

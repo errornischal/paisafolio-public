@@ -246,15 +246,3 @@ const GOAL_COLORS=[{name:'acc',hex:'#f5a623'},{name:'grn',hex:'#16d6a4'},{name:'
 const PRICE_KEY='paisafolio_prices_v1';
 let deferredPrompt=null,csCache={},completedGoals=new Set();
 let lastPriceTs=null,priceFailCount=0,fxFailCount=0,txMode=null,txUnit=null,txCashChoice=null;
-async function quickDeleteDebt(id){
-  const d=state.debts.find(x=>x.id===id);if(!d)return;
-  if(!await askConfirm({title:'Delete this debt?',message:d.name+' and its payments will be removed.',confirmText:'Delete'}))return;
-  withUndo(d.name+' deleted',['debts'],()=>{state.debts=state.debts.filter(x=>x.id!==id);});
-  saveState();renderAll();haptic('tap');
-}
-// Opens a debt with the cursor in one of its fields.
-function scrollToDebtAction(id,inputId){
-  openDebtDetail(id);
-  setTimeout(()=>{const inp=el(inputId);if(!inp)return;const sheet=inp.closest('.modal-sheet');if(sheet)sheet.scrollTo({top:inp.offsetTop-20,behavior:'smooth'});
-    inp.focus();inp.classList.add('input-error');setTimeout(()=>inp.classList.remove('input-error'),700);},280);
-}

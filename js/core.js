@@ -53,8 +53,6 @@ const COMMODITIES=[
   {id:'oil',label:'Crude Oil',coinGeckoId:null,unitOptions:['barrel','litre'],defaultUnit:'barrel'},
   {id:'platinum',label:'Platinum',coinGeckoId:'platinum',unitOptions:['troy oz','gram'],defaultUnit:'gram'},
 ];
-const UNIT_LABELS={'troy oz':'TROY OUNCES','gram':'GRAMS','tola':'TOLA','kg':'KILOGRAMS','barrel':'BARRELS','litre':'LITRES'};
-function unitQtyLabel(u){return UNIT_LABELS[u]||String(u||'').toUpperCase();}
 const UNIT_CONVERSIONS={'barrel':{'barrel':1,'litre':158.987},'litre':{'litre':1,'barrel':1/158.987},'gram':{'troy oz':1/31.1035,'gram':1,'tola':1/11.664,'kg':0.001},'troy oz':{'troy oz':1,'gram':31.1035,'tola':31.1035/11.664,'kg':0.0311035},'tola':{'troy oz':11.664/31.1035,'gram':11.664,'tola':1,'kg':0.011664},'kg':{'troy oz':1000/31.1035,'gram':1000,'tola':1000/11.664,'kg':1}};
 
 // STATE
@@ -66,15 +64,13 @@ const FX_FALLBACK={USD:1,NPR:141,INR:88.1,EUR:0.86,GBP:0.75,AUD:1.53,CAD:1.38,JP
   THB:32.5,CHF:0.8,NZD:1.72,PKR:281,LKR:300,BDT:122,ZAR:17.5,RUB:80,TRY:42,BRL:5.4};
 let livePrices={},fxRates={...FX_FALLBACK},currentCurrency=CURRENCIES[0];
 let activeDebtTab='owed',activeCat='all';
-let pnlChartInst=null,anCatChart=null,anAssetChart=null,anMonthChart=null,anForecastChart=null;
-let selectedAssetType='crypto',selectedDebtType='owed',selectedGoalIcon='target',selGoalColor='acc';
+let selectedAssetType='crypto',selectedGoalIcon='target',selGoalColor='acc';
 let selectedCoinId=null,selectedCoinName=null,selectedCoinImage=null;
 let selectedCommodityId='gold',selectedCommodityUnit='gram';
 let selectedStockSym=null,selectedStockName=null,selectedStockIsNepse=false,selectedPropertyType='house';
 let selectedLiquidityType='savings';
 let recurFreqValue='monthly',recurCatValue='crypto';
 let editingRecurId=null,recurCoinId=null,recurCoinName=null,recurCoinImage=null,recurActiveVal=true;
-let interestEnabled=false,intType='flat',intFreq='month',intCompound=false;
 let currentPnlRange='30d',customFromDate=null,customToDate=null;
 let assetQuery='',assetSort='value',debtQuery='',debtSort='amount',allocMode='cat',assetView='cards';
 // LOAD/SAVE
@@ -158,9 +154,6 @@ function adoptViewPrefs(){
   if(tb)tb.classList.toggle('on',assetView==='table');
   document.querySelectorAll('#catBar .cat-pill').forEach(p=>
     p.classList.toggle('active',p.dataset.cat===activeCat));
-  const dO=el('dTabOwed'),dI=el('dTabIOwe');
-  if(dO)dO.classList.toggle('active',activeDebtTab==='owed');
-  if(dI)dI.classList.toggle('active',activeDebtTab==='iowe');
 }
 if(typeof window!=='undefined')window.adoptViewPrefs=adoptViewPrefs;
 function loadDevicePrefs(){
@@ -340,33 +333,10 @@ function cssVar(n){
   if(!(n in _cssVarCache))_cssVarCache[n]=getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   return _cssVarCache[n];
 }
-// Darken or lighten a palette colour until it meets contrast on the current theme.
-let _inkCache={};
-function readableInk(hex,min){
-  const m=/^#?([0-9a-fA-F]{6})$/.exec(String(hex||'').trim());
-  if(!m)return hex||'currentColor';
-  const light=resolveTheme(state.settings.theme)==='light';
-  // Slightly above 4.5 for translucent grounds.
-  const need=min||4.7;
-  const key=(light?'L':'D')+m[1].toLowerCase()+need;
-  if(_inkCache[key])return _inkCache[key];
-  const lin=v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);};
-  const lum=c=>0.2126*lin(c[0])+0.7152*lin(c[1])+0.0722*lin(c[2]);
-  const bgL=light?1:lum([24,24,24]);
-  const ratio=c=>{const a=Math.max(lum(c),bgL),b=Math.min(lum(c),bgL);return (a+0.05)/(b+0.05);};
-  let out=[parseInt(m[1].slice(0,2),16),parseInt(m[1].slice(2,4),16),parseInt(m[1].slice(4,6),16)];
-  let guard=0;
-  while(ratio(out)<need&&guard++<40){
-    out=out.map(v=>light?Math.max(0,Math.round(v*0.9)):Math.min(255,Math.round(v+(255-v)*0.12)));
-  }
-  const res='#'+out.map(v=>v.toString(16).padStart(2,'0')).join('');
-  _inkCache[key]=res;
-  return res;
-}
 function themeColors(){return{accent:cssVar('--accent'),red:cssVar('--red'),green:cssVar('--green'),text:cssVar('--text'),text2:cssVar('--text2'),text3:cssVar('--text3'),border:cssVar('--line2'),card:cssVar('--card')};}
 function resolveTheme(t){if(t==='auto')return(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';return t;}
 function applyTheme(t){
-  const now=resolveTheme(t),dark=now==='dark';_inkCache={};
+  const now=resolveTheme(t),dark=now==='dark';
   document.documentElement.dataset.theme=now;
   const b=el('themeToggle');
   if(b){

@@ -4,7 +4,7 @@
 const LOOK_KEY='paisafolio_look';
 const LOOK_HIDE={folio:'#aiHdrBtn,#aiBubble',search:'.hdr-search',eye:'#privacyBtn',theme:'#themeToggle',live:'.live-dot',ranges:'#rangeRow',sum:'.sum',
   needs:'.h-needs',alloc:'.h-alloc',facts:'.h-facts',pnl:'.h-pnl',movers:'.h-movers',recent:'.h-recent',
-  bills:'.sp-bills',flow:'.sp-flow',habits:'.p-habits',recur:'.p-recur',
+  bills:'.sp-bills',past:'.sp-past',flow:'.sp-flow',habits:'.p-habits',recur:'.p-recur',
   perf:'#repPerf,[data-sec=repPerf]',own:'#repOwn,[data-sec=repOwn]',lent:'#repLent,[data-sec=repLent]',ahead:'#repAhead,[data-sec=repAhead]',
   hindsight:'#figHindsight',target:'#figTarget',forecast:'#figForecast',
   tour:'button[onclick="rerunTour()"]',install:'#installItem',circle:'button[onclick="openCircle()"]'};
@@ -84,7 +84,7 @@ function applyLook(l){
   let s=el('lookCss');if(!s){s=document.createElement('style');s.id='lookCss';}
   const css=lookCss(siteLook);if(s.textContent!==css)s.textContent=css;
   document.head.append(s);
-  _cssVarCache={};_inkCache={};
+  _cssVarCache={};
   const order=(siteLook.order||PAGES_ALL).filter(p=>!(siteLook.off||[]).includes(p));
   PAGES.splice(0,PAGES.length,...order);
   if(!PAGES.includes(currentPage))currentPage==='dash'||goPage('dash');

@@ -102,7 +102,8 @@ function cashFacts(a,txs){
 // THE PRICE FEED. Each timeframe buckets the deepest series available: `series` in order,
 // `src`/`group` the /ohlc fallback. CoinGecko: 5-minute for a day, hourly for 90, then daily.
 const CS_HOUR=36e5,CS_DAY=864e5;
-const CS_FULL=[{days:'max',interval:'daily'},{days:365,interval:'daily'},{days:90}];
+// A year is as far back as CoinGecko goes without a key.
+const CS_FULL=[{days:365,interval:'daily'},{days:90}];
 const CS_TIMEFRAMES=[
   {k:'30m',label:'30m',bn:'30m',bucket:CS_HOUR/2,series:[{days:1}],src:[1],group:1},
   {k:'1h',label:'1h',bn:'1h',bucket:CS_HOUR,series:[{days:90},{days:30},{days:1}],src:[1],group:2},

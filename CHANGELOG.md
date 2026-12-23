@@ -2,6 +2,16 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.12.0 (Dec 23 2026): see what a day and a past month went on
+
+- Spending: tap a bar and that day's entries appear right under the chart, each with its category, account and amount. They used to be only in Activity, far down the page.
+- Spending: new "Month by month" list. Each month shows its total, a bar split by category and the biggest categories. Tap a month to open it.
+- Choose a category under "Where it went" and the same list shows that category in every month. Your own categories work too.
+- Admins can hide "Month by month" in the look studio, under Pages.
+- Folio: answers about "this month", habits and net worth history no longer change with the month or chart range open on screen. Debts due today are not called overdue, and recurring items due today count as due.
+- Coin charts no longer ask the price service for a history it always refuses, so they load with one request fewer.
+- Removed unused functions, variables and styles.
+
 ## v7.11.1 (Dec 23 2026): easier GitHub token
 
 - The link on the versions page opens GitHub's token form with the name, one-year expiry and permission already filled in.

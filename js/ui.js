@@ -67,7 +67,7 @@ function openModal(id){const m=el(id);if(!m)return;lastFocus=document.activeElem
     if(!m.contains(document.activeElement))try{f.setAttribute('tabindex','-1');f.focus({preventScroll:true});}catch(e){}
     // Re-measure scroll hints now the sheet has a width.
     try{ bindScrollHints(m); }catch(e){}},120);}
-function closeModal(id,skipHistoryPop){const m=el(id);if(!m)return;if(id==='syncConfirmModal'&&_syncConfirmResolve)return syncConfirmRespond('cancel');if(id==='aiModal')releaseAiViewport();if(id==='assetDetailModal')parkPnlCal();m.classList.remove('open');m.classList.remove('covered');m.setAttribute('aria-hidden','true');modalStack=modalStack.filter(x=>x!==id);syncModalCover();syncBodyScrollLock();if(!skipHistoryPop)popModalHistoryIfNeeded();if(lastFocus&&!modalStack.length){try{lastFocus.focus();}catch(e){}}}
+function closeModal(id,skipHistoryPop){const m=el(id);if(!m)return;if(id==='syncConfirmModal'&&_syncConfirmResolve)return syncConfirmRespond('cancel');if(id==='assetDetailModal')parkPnlCal();m.classList.remove('open');m.classList.remove('covered');m.setAttribute('aria-hidden','true');modalStack=modalStack.filter(x=>x!==id);syncModalCover();syncBodyScrollLock();if(!skipHistoryPop)popModalHistoryIfNeeded();if(lastFocus&&!modalStack.length){try{lastFocus.focus();}catch(e){}}}
 // Sheets stack: closing one uncovers the one beneath.
 function popModalHistoryIfNeeded(){
   if(_suppressHistoryPop)return;
@@ -503,7 +503,7 @@ function setupKeyboard(){
   document.addEventListener('keydown',e=>{
     if((e.metaKey||e.ctrlKey)&&/^[kf]$/i.test(e.key)){e.preventDefault();modalStack[modalStack.length-1]==='globalSearchModal'?closeModal('globalSearchModal'):openGlobalSearch();return;}
     const top=modalStack[modalStack.length-1];
-    if(e.key==='Escape'){if(el('authModal')&&el('authModal').classList.contains('open')&&!authRequired){closeAuthModal();return;}if(el('onbOverlay')&&el('onbOverlay').classList.contains('open')&&typeof finishOnboard==='function'){finishOnboard();return;}if(top){closeModal(top);return;}document.querySelectorAll('.custom-select-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.custom-select-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.ccy-sel-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.ccy-sel-dropdown.open').forEach(d=>d.classList.remove('open'));return;}
+    if(e.key==='Escape'){if(el('authModal')&&el('authModal').classList.contains('open')&&!authRequired){closeAuthModal();return;}if(top){closeModal(top);return;}document.querySelectorAll('.custom-select-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.custom-select-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.ccy-sel-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.ccy-sel-dropdown.open').forEach(d=>d.classList.remove('open'));return;}
     if((e.key==='Enter'||e.key===' ')&&document.activeElement){const a=document.activeElement;if(a.getAttribute&&(a.getAttribute('role')==='button'||a.getAttribute('role')==='switch')&&a.tagName!=='BUTTON'&&a.tagName!=='INPUT'&&a.tagName!=='A'){e.preventDefault();a.click();}}
     // Arrow keys page the habit calendar.
     if(top==='habitCalModal'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.target.tagName!=='INPUT'){

@@ -457,11 +457,11 @@ function aiSnapshot(){
     byCat[k].value=+(byCat[k].value+M(getAssetCurrentValue(a))).toFixed(2);
     byCat[k].cost=+(byCat[k].cost+M(a.category==='liquidity'?(a.value||0):(a.buyPrice||0)*assetUnits(a))).toFixed(2);
   });
-  const today=new Date();
+  const today=new Date(),dayNow=todayStr();
   const debts=(state.debts||[]).map(d=>{
     const rem=debtRemaining(d);
     const o={name:stripParens(d.name),direction:d.type==='owed'?'they owe me':'I owe them',remaining:M(rem)};
-    if(d.due){o.due=String(d.due).split('T')[0];if(rem>0&&parseDay(d.due)<today)o.overdue=true;}
+    if(d.due){o.due=String(d.due).split('T')[0];if(rem>0&&o.due<dayNow)o.overdue=true;}
     if(d.lentDate)o.since=String(d.lentDate).split('T')[0];
     if(d.note)o.note=d.note;
     const paid=(d.payments||[]).reduce((x,p)=>x+num(p.amount),0);
@@ -491,12 +491,12 @@ function aiSnapshot(){
       into:bill?spendCat(r.spendCat).label:catLabel(r.category)};
     if(!bill&&r.coinName)o.buys=r.coinName;
     if(r.nextDue){o.nextDue=String(r.nextDue).split('T')[0];
-      if(parseDay(r.nextDue)<=today)o.dueNow=true;}
+      if(o.nextDue<=dayNow)o.dueNow=true;}
     if(r.runCount)o.timesRun=r.runCount;
     return o;
   });
   // Habits, so "am I sticking to it" is answerable.
-  const hAnchor=habitMonthAnchor(),hDays=new Date(hAnchor.getFullYear(),hAnchor.getMonth()+1,0).getDate();
+  const hAnchor=habitShift(today,0),hDays=new Date(hAnchor.getFullYear(),hAnchor.getMonth()+1,0).getDate();
   const habitList=(habits()||[]).map(h=>({
     name:h.name,
     doneThisMonth:habitMonthCount(h.id,hAnchor),
@@ -521,7 +521,8 @@ function aiSnapshot(){
     const k=t.incomeKind||'Other';
     incomeByKind[k]=+((incomeByKind[k]||0)+M(t.amount)).toFixed(2);
   });
-  const mk=currentSpendMonth(),sum=monthSummary(mk),st=budgetStatus(mk);
+  // This month, whichever month the pages are showing.
+  const mk=monthKey(today),sum=monthSummary(mk),st=budgetStatus(mk);
   const spendByCat={};
   Object.entries(sum.byCat).forEach(([id,v])=>{spendByCat[spendCat(id).label]=M(v);});
   const spending={month:mk,income:M(sum.income),spent:M(sum.spent),kept:M(sum.saved),byCategory:spendByCat};
@@ -620,13 +621,9 @@ function aiSnapshot(){
   };
 
   const split=(typeof buildPnLSplit==='function')?buildPnLSplit():null;
-  // Monthly net-worth points only.
-  const hist=[];const seen=new Set();
-  (getFilteredHistory()||[]).forEach(p=>{
-    const k=String(p.date).slice(0,7);
-    if(seen.has(k))return;seen.add(k);
-    hist.push({month:k,netWorth:M(p.netWorth)});
-  });
+  // Net worth by month: the last reading of each.
+  const byMonth=new Map(buildNetWorthSeries().map(p=>[p.date.slice(0,7),M(p.netWorth)]));
+  const hist=[...byMonth].map(([month,netWorth])=>({month,netWorth}));
   return {
     currency:currentCurrency.code,symbol:currentCurrency.sym,
     today:dayKey(today),
@@ -694,12 +691,7 @@ function openAI(){
   aiPullSoon();
   openModal('aiModal');
   // No auto-focus: the keyboard would cover the suggestions.
-  bindAiViewport();
 }
-// No-op: interactive-widget=resizes-content (index.html) lets the keyboard resize the
-// layout viewport, and the fixed overlay follows.
-function bindAiViewport(){}
-function releaseAiViewport(){}
 function aiAsk(q){
   const inp=el('aiInput');
   if(inp)inp.value=q;

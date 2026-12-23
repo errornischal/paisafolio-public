@@ -2,17 +2,6 @@
 if(window.Chart){const d=Chart.defaults;d.elements.line.cubicInterpolationMode='monotone';d.font.size=12;d.maintainAspectRatio=false;}
 // Canvas text needs real values, so read the tokens when a chart is drawn.
 function chartTheme(){Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.color=cssVar('--text3');return themeColors();}
-// Hairline under the finger or pointer.
-const sharedCrosshairPlugin={id:'crosshair',afterDraw(chart){if(chart._hoverX==null)return;const{ctx,chartArea:{top,bottom}}=chart;ctx.save();ctx.globalAlpha=.4;ctx.strokeStyle=cssVar('--text');ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(chart._hoverX,top);ctx.lineTo(chart._hoverX,bottom);ctx.stroke();ctx.restore();}};
-// Fit the axis to the data with padding (sparklines only; bars keep zero).
-function paddedYRange(values,padRatio){
-  const nums=(values||[]).filter(Number.isFinite);
-  if(!nums.length)return {};
-  const min=Math.min(...nums),max=Math.max(...nums);
-  // A flat line still needs somewhere to sit: centre it.
-  const pad=min===max?Math.abs(min)*.05||1:(max-min)*(padRatio||.18);
-  return {min:min-pad,max:max+pad};
-}
 function fmtTipDate(iso,withTime){
   const d=new Date(iso);
   if(isNaN(d))return String(iso||'');
@@ -33,36 +22,6 @@ function compactNum(v){
   if(LAKH_CRORE_CCY.has(currentCurrency.code)){if(a>=1e7)return S(a/1e7)+'Cr';if(a>=1e5)return S(a/1e5)+'L';}
   else{if(a>=1e9)return S(a/1e9)+'B';if(a>=1e6)return S(a/1e6)+'M';}
   return a>=1e3?S(a/1e3,1)+'K':s+a.toFixed(0);
-}
-// Read-out for a Chart.js tooltip: the value, its date, and the change that day and since the start.
-function buildHoverTooltip(ctx,tooltipElId,labelForIndex,opts){
-  const t=el(tooltipElId);if(!t)return;
-  const m=ctx.tooltip,p=m.dataPoints;
-  if(m.opacity===0){t.classList.remove('show');return;}
-  if(!p||!p.length)return;
-  const o=opts||{},i=p[0].dataIndex,val=p[0].parsed.y,raw=labelForIndex(i)||'',series=o.series||[];
-  // Time of day only on 1D.
-  const withTime=o.withTime!==undefined?o.withTime:currentPnlRange==='1d';
-  const change=(label,from)=>{
-    if(!Number.isFinite(from))return '';
-    const d=val-from;
-    if(Math.abs(d)<.005)return '';
-    const pct=from!==0?` (${signedPct(d/Math.abs(from)*100,2)})`:'';
-    return `<div class="tip-row"><span>${esc(label)}</span><b class="${d>=0?'up':'dn'}">${signed(d)}${pct}</b></div>`;
-  };
-  let rows='';
-  // Flat days say so once instead of +0.00.
-  if(i>0&&Number.isFinite(series[i-1]))rows=change('That day',series[i-1])||'<div class="tip-row"><span>That day</span><b>no change</b></div>';
-  if(i>0)rows+=change(o.sinceLabel||'Since start',series[0]);
-  t.innerHTML=`<div class="tip-val">${fmt(val)}</div>`+(raw?`<div class="tip-date">${esc(fmtTipDate(raw,withTime))}</div>`:'')+(rows?`<div class="tip-rows">${rows}</div>`:'');
-  t.classList.add('show');
-  // Above the point, clamped inside the chart; flips below when there is no room.
-  const host=t.parentElement;if(!host)return;
-  const hw=host.clientWidth,hh=host.clientHeight,tw=t.offsetWidth||110,th=t.offsetHeight||30;
-  t.style.left=Math.max(tw/2+4,Math.min(m.caretX,hw-tw/2-4))+'px';
-  // May overflow the chart onto the card rather than clip.
-  const card=host.closest('.card,.chart-card')||host,room=host.getBoundingClientRect().top-card.getBoundingClientRect().top,above=m.caretY-th-10;
-  t.style.top=(above>=-room+4?above:Math.min(hh-th-2,m.caretY+12))+'px';
 }
 // Skip rebuilding a chart when its data has not changed.
 const _chartSig={};

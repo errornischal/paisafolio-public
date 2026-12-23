@@ -47,7 +47,7 @@ const coinIds = (v) => text(v).toLowerCase().split(',').map((s) => s.trim()).fil
 const oneOf = (v, list, fallback) => (list.includes(text(v)) ? text(v) : fallback);
 const whole = (v, max, fallback) => { const n = parseInt(text(v), 10); return n >= 1 ? Math.min(n, max) : fallback; };
 
-const OHLC_DAYS = ['1', '7', '14', '30', '90', '180', '365', 'max'];
+const OHLC_DAYS = ['1', '7', '14', '30', '90', '180', '365'];
 const INTERVALS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M'];
 const usdPrice = (ids) => gecko('/simple/price', { ids, vs_currencies: 'usd', include_24hr_change: 'true' });
 
@@ -59,7 +59,7 @@ const ACTIONS = {
   ohlc: (q) => gecko('/coins/' + (coinId(q.id) || 'bitcoin') + '/ohlc', { vs_currency: 'usd', days: oneOf(q.days, OHLC_DAYS, '7') }),
   // A price series reaches much further back than candles; the app builds candles from it.
   chart: (q) => gecko('/coins/' + (coinId(q.id) || 'bitcoin') + '/market_chart', {
-    vs_currency: 'usd', days: text(q.days) === 'max' ? 'max' : whole(q.days, 3650, 90),
+    vs_currency: 'usd', days: whole(q.days, 365, 90),
     ...(text(q.interval) === 'daily' ? { interval: 'daily' } : {}),
   }),
   // endTime pages backwards, which lets the chart load more as you scroll left.

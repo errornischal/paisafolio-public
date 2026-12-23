@@ -90,7 +90,6 @@ function renderAll(){
 }
 // Entrances play on arrival at a page, not on every redraw.
 let _animateEnter=true;
-function enterCls(){return _animateEnter?' enter':'';}
 function renderAnimated(fn){
   _animateEnter=true;
   try{fn();}finally{requestAnimationFrame(()=>{_animateEnter=false;try{bindScrollHints();}catch(e){}});}

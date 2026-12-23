@@ -294,9 +294,6 @@ function syncLine(){
 async function acctSyncNow(btn){await withBusy(btn,'Syncing\u2026',manualSync);renderProfile();}
 const acctRow=(label,value,fn,extra)=>`<button class="s-item acct-row" onclick="${fn}"><span class="acct-k">${label}</span><span class="acct-v">${value}</span>${extra||''}<span class="acct-chev">${svgIcon('chevron',16)}</span></button>`;
 function renderProfile(){
-  const n=pendingChangeCount(),on=navigator.onLine,sub=el('profSyncSub'),badge=el('profSyncBadge');
-  if(sub)sub.textContent=on?(n?plural(n,'change')+' waiting':'Everything is synced'):'Offline'+(n?', '+n+' waiting':'');
-  if(badge){badge.textContent=n||'';badge.style.display=n?'':'none';}
   if(!supabaseUser)return;
   const box=el('acctBody'),email=supabaseUser.email||'',s=syncLine(),pw=hasPasswordLogin(),g=hasIdentity('google'),user=state.settings.username;
   const since=supabaseUser.created_at?new Date(supabaseUser.created_at):null;

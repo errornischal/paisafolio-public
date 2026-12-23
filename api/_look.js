@@ -3,7 +3,7 @@
 const HEX = /^#[0-9a-f]{6}$/i;
 const PAGES = ['dash', 'assets', 'spend', 'debts', 'plan', 'analytics', 'settings'];
 const HOME = ['needs', 'alloc', 'facts', 'pnl', 'movers', 'recent'];
-const HIDE = ['folio', 'search', 'eye', 'theme', 'live', 'ranges', 'sum', 'needs', 'alloc', 'facts', 'pnl', 'movers', 'recent',
+const HIDE = ['past', 'folio', 'search', 'eye', 'theme', 'live', 'ranges', 'sum', 'needs', 'alloc', 'facts', 'pnl', 'movers', 'recent',
   'bills', 'flow', 'habits', 'recur', 'perf', 'own', 'lent', 'ahead', 'hindsight', 'target', 'forecast', 'tour', 'install', 'circle'];
 const TYPES = ['liquidity', 'crypto', 'stock', 'commodity', 'property', 'other'];
 const NUMBERS = { d: [.8, 1.5], ts: [.85, 1.35], r: [0, 2], mo: [.4, 2], num: [.7, 1.3] };

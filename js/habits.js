@@ -375,6 +375,3 @@ async function deleteHabit(){
     restore:()=>{habits().splice(Math.min(i,habits().length),0,kept);habitLog()[id]=log;saveState();renderAll();}});
   toastWithUndo(undoId,h.name+' deleted');
 }
-
-// Values as a smooth line in a w by h box (also drawn by js/circle.js).
-function hbSmoothPath(vals,w,h,max){return ridgePath(vals.map((v,i)=>[i*w/((vals.length-1)||1),h-4-(max?v/max:0)*(h-8)]));}

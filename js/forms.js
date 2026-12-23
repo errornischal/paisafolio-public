@@ -1,6 +1,6 @@
 // FORMS: money fields, pickers and suggestions used everywhere, then add and edit an asset,
 // buy, sell, deposit and transfer, and edit an entry.
-let editingAssetId=null,editingDebtId=null,editingGoalId=null,goalLinkedAssetIds=[];
+let editingAssetId=null,editingGoalId=null,goalLinkedAssetIds=[];
 const strokeIcon=(d,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
 const byId=id=>(state.assets||[]).find(a=>a&&a.id===id)||null;
 const shortName=a=>stripParens(a.name);
@@ -1184,7 +1184,6 @@ function renderGoalIconGrid(){
 function openGoalIconPicker(){openIconPicker(selectedGoalIcon,setGoalIcon,'Goal icon');}
 function setGoalIcon(k){selectedGoalIcon=k;renderGoalIconGrid();}
 function renderGoalColors(){el('goalColorGrid').innerHTML=GOAL_COLORS.map(c=>`<button type="button" class="color-opt ${c.name===selGoalColor?'sel':''}" style="background:${c.hex}" onclick="selGoalColor='${jsAttr(c.name)}';renderGoalColors()" aria-label="${c.name} color" aria-pressed="${c.name===selGoalColor}"></button>`).join('');}
-function daysFromNowISO(n){const d=new Date();d.setDate(d.getDate()+n);return dayKey(d);}
 // Clamped to the end of the month: 31 Jan and one month is 28 Feb.
 function monthsAheadISO(n){const now=new Date(),d=new Date(now.getFullYear(),now.getMonth()+n,1),last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(now.getDate(),last));return dayKey(d);}
 

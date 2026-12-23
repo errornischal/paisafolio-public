@@ -1,9 +1,9 @@
 /* Spending: one month. Its total and days, what came in and went out, where it went, what is next. */
 .sp{display:grid;grid-template-columns:minmax(0,1fr);margin-top:var(--s6)}
 .sp-a,.sp-b{display:contents}
-.sp-month{order:1}.sp-hero{order:2}.sp-acts{order:3}.sp-flow{order:4}.sp-where{order:5}.sp-bills{order:6}.sp-list{order:7}
+.sp-month{order:1}.sp-hero{order:2}.sp-acts{order:3}.sp-flow{order:4}.sp-where{order:5}.sp-past{order:6}.sp-bills{order:7}.sp-list{order:8}
 .sp-flow{margin-top:var(--s18)}
-.sp-where,.sp-bills,.sp-list{margin-top:var(--section);min-width:0}
+.sp-where,.sp-past,.sp-bills,.sp-list{margin-top:var(--section);min-width:0}
 .sp-month{display:flex;align-items:center;justify-content:space-between;gap:var(--s12);min-height:var(--s38)}
 .sp-ttl{font:var(--t-24);font-stretch:108%;letter-spacing:-.01em;color:var(--text3)}
 .sp-ttl .page-ttl{display:inline-block;color:var(--text)}
@@ -51,6 +51,9 @@
 .days-axis span{position:absolute;font:var(--t-12);font-variant-numeric:tabular-nums;color:var(--text3);transform:translateX(-50%)}
 .days-axis .now{color:var(--text);font-weight:500}
 
+/* The chosen day's entries */
+.sp-picked{margin-top:var(--s10)}
+
 /* In, out and kept */
 .flow-in,.flow-legs{display:flex;justify-content:space-between;gap:var(--s12)}
 .sp-flow div>span{display:block;font:var(--t-13);color:var(--text3)}
@@ -74,8 +77,19 @@
 .where-row[aria-pressed=true]::before{content:'';position:absolute;inset:0 -8px;z-index:-1;border-radius:calc(12px*var(--r));background:var(--raised)}
 .where-row[aria-pressed=true],.where-row[aria-pressed=true]+.where-row{box-shadow:none}
 
+/* Month by month. Each bar is as long as its month, split by category. */
+.past-row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4) var(--s11);padding:var(--s10) 0;text-align:left;position:relative;isolation:isolate}
+.past-row+.past-row{box-shadow:inset 0 1px var(--line)}
+.past-name{font:500 .8125rem/1.0938rem var(--font)}.past-name small{color:var(--text3)}
+.past-row b{font-weight:500;font-size:.8125rem;line-height:1.0938rem}
+.past-bar{grid-column:1/-1;display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden}
+.past-bar i{flex:1 1 0;min-width:2px;background:color-mix(in oklab,var(--c) 90%,var(--text))}
+.past-words{grid-column:1/-1;font:var(--t-13);color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.past-row[aria-pressed=true]::before{content:'';position:absolute;inset:0 -8px;z-index:-1;border-radius:calc(12px*var(--r));background:var(--raised)}
+.past-row[aria-pressed=true],.past-row[aria-pressed=true]+.past-row{box-shadow:none}
+
 /* Bars draw once. */
-.sp.draw :is(.flow-bar,.where-bar,.meter>span){animation:wipe .7s var(--ease-out) both}
+.sp.draw :is(.flow-bar,.where-bar,.past-bar,.meter>span){animation:wipe .7s var(--ease-out) both}
 .sp.draw .meter s{animation:fade .3s .5s ease both}
 
 /* Budget: the month in one line, then each group with its categories under it. */
@@ -117,9 +131,9 @@
 .sp-bills .tx-item{cursor:pointer}
 .sp-bills .bill-run{position:relative}.sp-bills .bill-run::after{content:'';position:absolute;inset:-14px -8px -14px -4px}
 .sp-foot{margin-top:var(--s10);font:var(--t-13);color:var(--text3)}
-.sp-list button.tx-item{width:100%;text-align:left}
-.sp-list .tx-info span{display:block}
-.sp-list .panel{overflow:hidden}
+:is(.sp-list,.sp-picked) button.tx-item{width:100%;text-align:left}
+:is(.sp-list,.sp-picked) .tx-info span{display:block}
+:is(.sp-list,.sp-picked) .panel{overflow:hidden}
 .sp-day+.sp-day{box-shadow:inset 0 1px var(--line2)}
 .sp-day-top{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s10);padding:var(--s12) var(--s12) var(--s4);font:var(--t-13);color:var(--text2)}
 .sp-day-top h3{font:500 .7188rem/1rem var(--font)}
@@ -214,7 +228,7 @@
   #catMgrList .s-item{padding-inline:var(--s18)}
 }
 @media(hover:hover) and (pointer:fine){
-  .where-row:not([aria-pressed=true]):is(button):hover .where-name{text-decoration:underline;text-decoration-color:var(--text3);text-underline-offset:3px}
+  .past-row:not([aria-pressed=true]):hover .past-name,.where-row:not([aria-pressed=true]):is(button):hover .where-name{text-decoration:underline;text-decoration-color:var(--text3);text-underline-offset:3px}
   .tx-item[data-spend-id]:hover,.sp-bills .tx-item:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}
   .sp-cat:hover,.cat-icon:hover{color:var(--text);background:var(--raised)}
   .sp-acts .second:hover{background:color-mix(in srgb,var(--raised) 88%,var(--text))}

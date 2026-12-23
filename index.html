@@ -422,6 +422,7 @@
               <span class="days-note"></span>
               <div class="days-axis" aria-hidden="true"></div>
             </div>
+            <div class="sp-picked" id="spendPicked" aria-live="polite" hidden></div>
           </section>
           <section class="sp-flow" id="spendFlow" aria-label="Money in and out"></section>
           <section class="sp-list" id="spendListCard">
@@ -439,6 +440,10 @@
               <span class="pick-txt"><span class="pick-name">Set a budget</span><span class="pick-sub">See what is left and whether you are on pace</span></span>
               <svg class="pick-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
+          </section>
+          <section class="sp-past" id="spendPast" hidden>
+            <div class="sec-head"><h2 id="spendPastTtl"></h2><button class="link-btn" id="spendPastAll" onclick="pastAll=!pastAll;haptic('tap');renderPast()"></button></div>
+            <div id="spendPastList"></div>
           </section>
           <section class="sp-bills" id="recurBillCard">
             <div class="sec-head"><h2>Upcoming bills</h2><button class="link-btn" onclick="openAddRecur('bill')">Add bill</button></div>

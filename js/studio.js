@@ -15,7 +15,7 @@ const ST_NAMES={dash:'Home',assets:'Assets',spend:'Spending',debts:'Debts',plan:
 const ST_HOME={needs:'Needs you',alloc:'Where it sits',facts:'At a glance',pnl:'Daily profit and loss',movers:'Biggest movers',recent:'Recent activity'};
 const ST_PARTS=[['Top bar',[['folio','Ask Folio'],['search','Search'],['eye','Hide balances'],['theme','Dark and light switch'],['live','Live price dot']]],
   ['Home',[['ranges','Time range buttons'],['sum','Assets, owed and owe line']]],
-  ['Spending',[['flow','Money in and out'],['bills','Upcoming bills']]],['Plan',[['habits','Habits'],['recur','Recurring']]],
+  ['Spending',[['flow','Money in and out'],['past','Month by month'],['bills','Upcoming bills']]],['Plan',[['habits','Habits'],['recur','Recurring']]],
   ['Reports',[['perf','Performance'],['hindsight','Selling, in hindsight'],['own','What you own'],['target','Targets'],['lent','Money lent'],['ahead','Looking ahead']]],
   ['Settings and account',[['circle','Friends'],['tour','App tour'],['install','Install the app']]]];
 const ST_TYPES={liquidity:'Bank and cash',crypto:'Crypto',stock:'Stocks',commodity:'Gold and metals',property:'Property',other:'Other'};

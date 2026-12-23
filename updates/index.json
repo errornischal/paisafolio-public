@@ -1,4 +1,18 @@
 {
+ "7.12.0": [
+  {
+   "src": "7.12.0/1.webp",
+   "caption": "Tap a bar: what that day went on, right under the chart. Test data."
+  },
+  {
+   "src": "7.12.0/2.webp",
+   "caption": "Month by month: each month split by category. Test data."
+  },
+  {
+   "src": "7.12.0/3.webp",
+   "caption": "One category through the months. Test data."
+  }
+ ],
  "7.11.0": [
   {
    "src": "7.11.0/1.webp",

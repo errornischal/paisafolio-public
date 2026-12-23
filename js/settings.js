@@ -47,7 +47,6 @@ function syncAssetDebtUIFromSettings(){
   const txt=(id,v)=>{const n=el(id);if(n)n.textContent=v;},cls=(id,c,on)=>{const n=el(id);if(n)c.forEach(x=>n.classList.toggle(x,on));};
   txt('assetSortLbl',SORT_LBL[assetSort]||'Value');txt('debtSortLbl',DEBT_SORT_LBL[debtSort]||'Amount');txt('goalSortLbl',GOAL_SORT_LBL[goalSort]||'Progress');
   cls('viewCardsBtn',['on'],assetView==='cards');cls('viewTableBtn',['on'],assetView==='table');
-  cls('dTabOwed',['active','grn'],activeDebtTab==='owed');cls('dTabIOwe',['active','rd'],activeDebtTab==='iowe');
   document.querySelectorAll('.cat-pill').forEach(p=>p.classList.toggle('active',p.dataset.cat===activeCat));
 }
 
