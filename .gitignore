@@ -7,11 +7,6 @@
 .vercel/
 node_modules/
 .DS_Store
-*.log
-
-# sb-config.js is tracked on purpose: its two values are public by design and a fork
-# fills them in. The service_role key is an environment variable, never a file here.
-
 # Android build output and signing keys never go in git.
 android/build/
 android/*.apk

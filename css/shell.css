@@ -1,0 +1,87 @@
+/* The frame around every page: header, seven tabs, sidebar, page grid. */
+#app{min-height:100dvh}
+.hdr{position:sticky;top:0;z-index:var(--z-hdr);height:calc(var(--hdr-h) + var(--safe-t));padding:var(--safe-t) var(--gutter) 0;display:flex;align-items:center;justify-content:space-between;gap:var(--s6)}
+/* The solid ground is its own layer, so only opacity moves. */
+.hdr::before{content:'';position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 1px var(--line);opacity:0;transition:opacity var(--d2) ease}
+.hdr.solid::before{opacity:1}
+.hdr-brand{display:flex;align-items:center;gap:var(--s8);min-width:0;height:44px;border-radius:calc(12px*var(--r))}
+.hdr-brand img{width:32px;height:32px;border-radius:calc(9px*var(--r));flex:none}
+/* The name gives way to the page title, or to net worth on Home, once that has scrolled off. */
+.hdr-text{display:grid;min-width:0;font:600 .9062rem/1.1875rem var(--font);font-stretch:104%}
+.hdr-text>*{grid-area:1/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:transform var(--d3) var(--ease-out),opacity var(--d2) ease}
+.hdr-title{opacity:0;transform:translateY(12px)}
+.hdr.titled .hdr-name{opacity:0;transform:translateY(-12px)}
+.hdr.titled .hdr-title{opacity:1;transform:none}
+.hdr-right{display:flex;align-items:center;flex:none;margin-right:calc(-1*var(--s6))}
+.hdr-btn,.acct-btn{width:40px;height:44px;border-radius:calc(12px*var(--r));color:var(--text2);transition:color var(--d2),transform var(--d1) var(--ease-out)}
+.hdr-btn svg,.acct-btn svg{width:21px;height:21px}
+.hdr-btn:active,.acct-btn:active{transform:scale(.92)}
+.hdr-btn .label,.hdr-btn kbd{display:none}
+#acctBtnInner{position:relative;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--raised);font:600 .7188rem/1 var(--font);color:var(--text)}
+#acctBtnInner>svg{width:17px;height:17px}
+#acctBtnInner img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+.sync-dot{position:absolute;right:-4px;bottom:-4px;width:15px;height:15px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--bg);background:var(--green);color:var(--bg)}
+.sync-dot svg{width:9px!important;height:9px!important}
+.sync-dot.syncing,.sync-dot.pending{background:var(--accent-fill);color:var(--accent-ink)}
+.sync-dot.syncing svg{animation:spin .8s linear infinite}
+.sync-dot.error{background:var(--red)}.sync-dot.offline{background:var(--text3)}
+.live-dot{display:none}
+@media(max-width:374px){.hdr-btn,.acct-btn{width:36px}.hdr-brand{gap:var(--s6)}.hdr-text{font-size:.8125rem}}
+@media(max-width:339px){.hdr-text{display:none}}
+
+/* Pages. Children sit in the middle column; .full runs edge to edge. */
+.pages{outline:none}
+.page{display:none;padding-bottom:calc(var(--nav-h) + var(--safe-b) + calc(77px*var(--d)))}
+.page.active{display:grid;grid-template-columns:[full-start] minmax(var(--gutter),1fr) [main-start] minmax(0,1160px) [main-end] minmax(var(--gutter),1fr) [full-end];align-content:start;animation:pageIn var(--d3) var(--ease-out)}
+.page>*{grid-column:main;min-width:0}
+.page>.full{grid-column:full}
+
+/* Seven tabs. The hairline rises to a peak over the current one. */
+.bnav{position:fixed;inset:auto 0 0;z-index:var(--z-nav);display:flex;height:calc(var(--nav-h) + var(--safe-b));padding:0 max(4px,env(safe-area-inset-left,0px)) var(--safe-b);background:var(--side);box-shadow:0 -1px var(--line2)}
+.nav-brand{display:none}
+.nav-item{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s4);color:var(--text3);transition:color var(--d2)}
+.nav-item svg{width:22px;height:22px;transition:transform var(--d2) var(--ease-out)}
+.nav-item span{font:var(--t-11);font-stretch:90%;letter-spacing:.005em;white-space:nowrap}
+.nav-item.active{color:var(--text)}
+.nav-item.active svg{transform:translateY(-1px)}
+.nav-item:active svg{transform:scale(.9)}
+.nav-ind{position:absolute;left:0;top:-8px;width:34px;height:9px;color:var(--accent-fill);transform:translateX(var(--ind-x,-60px));transition:transform var(--d4) var(--ease-out);pointer-events:none}
+.nav-ind .ground{fill:var(--side)}
+@media(max-width:359px){.nav-item span{font-size:.625rem;font-stretch:88%}}
+html.typing .bnav{transition:none}
+
+/* From 960px the tabs are a sidebar and search becomes a field. */
+@media(min-width:960px){
+  #app{padding-left:var(--side-w)}
+  .hdr{padding-inline:max(var(--gutter),calc((100% - calc(928px*var(--d)))/2))}
+  .hdr-brand{display:none}
+  .hdr-right{flex:1;gap:var(--s4);margin-right:calc(-1*var(--s6))}
+  .hdr-search{order:-1;width:min(360px,40%);margin-right:auto;display:flex;align-items:center;gap:var(--s8);height:40px;padding:0 var(--s6) 0 var(--s10);border-radius:var(--r-full);background:color-mix(in srgb,var(--card) 72%,transparent);box-shadow:inset 0 0 0 1px var(--line2)}
+  .hdr-search svg{width:17px;height:17px}
+  .hdr-search .label{display:block;flex:1;font:400 .7812rem/1.125rem var(--font);text-align:left}
+  .hdr-search kbd{display:block;padding:2px var(--s6);border-radius:calc(7px*var(--r));box-shadow:inset 0 0 0 1px var(--line2);font:500 .6875rem/.9062rem var(--font);color:var(--text3)}
+  .hdr-search:active{transform:scale(.99)}
+  .page{padding-bottom:calc(54px*var(--d))}
+  .bnav{inset:0 auto 0 0;width:var(--side-w);height:auto;flex-direction:column;gap:2px;padding:0 var(--s10) var(--s15);box-shadow:1px 0 var(--line)}
+  .nav-brand{display:flex;align-items:center;gap:var(--s8);height:var(--hdr-h);margin-bottom:var(--s10);padding:0 var(--s8);border-radius:calc(12px*var(--r));font:600 .9688rem/1.2812rem var(--font);font-stretch:106%}
+  .nav-brand img{width:32px;height:32px;border-radius:calc(9px*var(--r))}
+  .nav-item{flex:none;flex-direction:row;justify-content:flex-start;gap:var(--s10);height:42px;padding:0 var(--s10);border-radius:var(--r-ctl);transition:background-color var(--d2),color var(--d2)}
+  .nav-item svg{width:20px;height:20px}
+  .nav-item span{font:500 .8125rem/1.0938rem var(--font);letter-spacing:0}
+  .nav-item.active{background:var(--raised)}
+  .nav-item.active svg{transform:none;color:var(--accent)}
+  .nav-ind{display:none}
+}
+@media(hover:hover) and (pointer:fine){
+  .hdr-btn:hover,.acct-btn:hover,.nav-item:hover{color:var(--text)}
+  .nav-item:hover:not(.active){background:color-mix(in srgb,var(--raised) 55%,transparent)}
+}
+
+/* First paint, before the app is ready. */
+.splash{position:fixed;inset:0;z-index:var(--z-splash);display:grid;place-content:center;justify-items:center;gap:var(--s14);background:linear-gradient(var(--sky1),var(--sky2) 55%,var(--sky3) 100%);transition:opacity var(--d4) ease,visibility 0s var(--d4)}
+.splash img{width:84px;height:84px;border-radius:calc(22px*var(--r))}
+.splash .sname{font:600 1.2188rem/1.4375rem var(--font);font-stretch:112%}
+.splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+.in-app .splash{display:none}
+/* Blur behind a moving page is costly on phones; a near-solid ground looks the same. */
+@media(pointer:coarse){.hdr::before{background:color-mix(in srgb,var(--bg) 97%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}}

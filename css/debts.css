@@ -1,0 +1,269 @@
+/* Debts: a two-sided account. The bar meets in the middle; on wide screens the lists hang
+   under their own half of it, on phones a switch picks the side. */
+.who{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;background:oklch(.31 .045 var(--h));color:oklch(.87 .06 var(--h));font:500 .8125rem/1.0938rem var(--font);letter-spacing:.01em}
+[data-theme=light] .who{background:oklch(.93 .035 var(--h));color:oklch(.42 .085 var(--h))}
+
+.debt-acts{display:flex;gap:var(--s6)}
+.debt-share{display:flex;align-items:center;justify-content:center;gap:var(--s6);min-width:40px;height:40px;border-radius:var(--r-full);background:var(--card);box-shadow:inset 0 0 0 1px var(--line2);font:500 .8125rem/1.0938rem var(--font);transition:transform var(--d1) var(--ease-out),background-color var(--d2)}
+.debt-share:active{transform:scale(.97)}
+.debt-share span{display:none}
+
+.debts{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"net net" "oh ih" "bar bar" "tools tools" "seg seg" "list list"}
+.debt-net{grid-area:net;margin-bottom:var(--s18)}
+.debt-net-lbl{font:500 .8125rem/1.0938rem var(--font);color:var(--text2)}
+.debt-net-amt{margin:2px 0 var(--s4) -1px;font:600 calc(2.125rem*var(--num))/calc(2.4062rem*var(--num)) var(--font-num);font-stretch:116%;letter-spacing:-.02em;white-space:nowrap}
+.debt-net-say{color:var(--text2)}
+
+/* Each side's heading. While the bar is read it names the person instead. */
+.debt-side{min-width:0;display:flex;flex-direction:column;gap:2px}
+.debt-side.owed{grid-area:oh}
+.debt-side.iowe{grid-area:ih;text-align:right}
+.debt-side>div{display:contents}
+.side-lbl{order:0;font:500 .7188rem/1rem var(--font);color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.debt-side b{order:1;font:600 1.0312rem/1.3438rem var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.debt-side small{order:2;display:flex;flex-wrap:wrap;column-gap:var(--s6);min-height:18px;font:var(--t-13);color:var(--text3);white-space:nowrap}
+.debt-side.iowe small{justify-content:flex-end}
+
+.debt-bar{grid-area:bar;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);height:44px;margin:var(--s10) 0 0;touch-action:pan-y;cursor:pointer}
+.debt-bar::before{content:'';position:absolute;left:50%;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text)}
+.debt-bar>div{display:flex;min-width:0;overflow:hidden;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line)}
+.debt-bar>div:first-child{justify-content:flex-end;border-radius:calc(12px*var(--r)) 3px 3px calc(12px*var(--r))}
+.debt-bar>div:last-child{border-radius:3px calc(12px*var(--r)) calc(12px*var(--r)) 3px}
+.debt-half{display:flex;gap:2px;height:100%}
+.debt-half.owed{flex-direction:row-reverse;transform-origin:right;--c:var(--green)}
+.debt-half.iowe{transform-origin:left;--c:var(--red)}
+.debt-half:not(:empty){min-width:4px}
+.sg{flex:1 1 0;min-width:2px;display:grid;place-items:center;overflow:hidden;container-type:inline-size;background:var(--c);transition:opacity var(--d2)}
+.debt-half.owed .sg:last-child{border-radius:calc(12px*var(--r)) 0 0 calc(12px*var(--r))}
+.debt-half.iowe .sg:last-child{border-radius:0 calc(12px*var(--r)) calc(12px*var(--r)) 0}
+.sg b{font:600 .7188rem/.875rem var(--font);color:var(--card)}
+@container(max-width:27px){.sg b{display:none}}
+.debt-bar.reading .sg:not(.on){opacity:.32}
+.debt-bar.draw .debt-half.owed{animation:halfL .7s var(--ease-out) both}
+.debt-bar.draw .debt-half.iowe{animation:halfR .7s var(--ease-out) both}
+@keyframes halfL{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
+@keyframes halfR{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+
+/* Find, filter, sort. With chips beside it the search field waits as an icon. */
+.debt-tools{grid-area:tools;display:flex;align-items:center;gap:var(--s6);margin:var(--s18) 0 var(--s10)}
+.debt-tools .search-box input{padding-right:var(--s30)}
+.debt-search-x{position:absolute;right:0;width:44px;height:44px;display:grid;place-items:center;color:var(--text3)}
+.debt-search-x svg{position:static}
+.debt-chips.scroll-x{flex:1;margin:0;padding:0;gap:var(--s5);overscroll-behavior-x:contain}
+.debt-chips .freq-btn span{font-variant-numeric:tabular-nums;opacity:.72;margin-left:var(--s3)}
+.debt-tools:not(.chips) .debt-chips{display:none}
+.debt-sort{position:relative;flex:none;color:var(--text2)}
+.debt-sort>svg{position:absolute;left:13px;top:13px;z-index:1;pointer-events:none}
+.debt-sort .custom-select-trigger{width:44px;min-height:var(--s38);padding:0;background:var(--card);font:500 .7188rem/1rem var(--font)}
+.debt-sort .custom-select-trigger>*{display:none}
+.debt-sort .custom-select-dropdown{left:auto;width:176px;color:var(--text)}
+@media(max-width:719px){
+  .debt-tools.chips .search-box:not(:focus-within,.typed){flex:none;width:44px}
+  .debt-tools.chips .search-box:not(:focus-within) input:placeholder-shown{padding:0;cursor:pointer}
+  .debt-tools.chips .search-box:not(:focus-within) input::placeholder{color:transparent}
+  .debt-tools.chips .search-box:not(:focus-within,.typed) svg{left:13px}
+  .search-box:focus-within~.debt-chips,.search-box.typed~.debt-chips{display:none}
+}
+.debt-seg{grid-area:seg;margin-bottom:var(--s10)}
+.debt-seg span{color:var(--text3);font-variant-numeric:tabular-nums}
+
+/* People */
+.debt-list{grid-area:list;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--shadow-1)}
+@media(max-width:719px){.debts[data-side=owed] .debt-list.iowe,.debts[data-side=iowe] .debt-list.owed{display:none}}
+.debt-row{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:var(--s10);align-items:center;width:100%;min-height:calc(58px*var(--d));padding:var(--s10) var(--s12);text-align:left;transition:background-color var(--d2)}
+.debt-list>*+*{box-shadow:inset 0 1px var(--line)}
+.debt-row:active,.debt-row.at{background:var(--raised)}
+.debt-row:focus-visible,.debt-done:focus-visible{outline-offset:-3px;border-radius:var(--r-panel)}
+.debt-who,.debt-amt{min-width:0;display:grid;gap:1px}
+.debt-who b,.debt-who small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.debt-who b,.debt-amt b{font:500 .8125rem/1.0938rem var(--font)}
+.debt-amt b{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.debt-row small{font:var(--t-13);color:var(--text3)}
+.debt-who small{display:flex;white-space:pre}
+.debt-who small>*{flex:0 1 auto;min-width:0;font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.debt-who small i+span{flex:none;max-width:calc(100% - 4ch)}
+.debt-amt{text-align:right;white-space:nowrap}
+.debt-row .late,.debt-left-due.late{color:var(--red);font-weight:500}
+.debt-line{grid-column:2/-1;display:flex;align-items:center;gap:var(--s8);margin-top:var(--s5)}
+.debt-line small{color:var(--text2);text-wrap:balance}
+.debt-track~small{text-align:right}
+.debt-line{container-type:inline-size}
+@container(max-width:420px){.debt-track~small .debt-rate{display:none}}
+.debt-track{flex:1 0 32px;display:block;height:4px;border-radius:2px;background:var(--line2);overflow:hidden}
+.debt-track i{display:block;height:100%;border-radius:2px;background:var(--text);transform-origin:left;transition:transform var(--d4) var(--ease-out)}
+.debt-row.done .who{opacity:.6}
+.debt-row.done b{color:var(--text2)}
+.debt-row.fresh::after,.tl.fresh .tl-in::after{content:'';position:absolute;inset:0;background:var(--text);opacity:0;pointer-events:none;animation:freshRow 1.1s ease-out}
+@keyframes freshRow{0%,20%{opacity:.1}}
+.debt-row .unsynced-badge{position:absolute;left:44px;top:40px;width:20px;height:20px;justify-content:center;border-radius:50%;background:var(--card);box-shadow:0 0 0 1px var(--line2)}
+.debt-row .unsynced-badge-lbl{display:none}
+.debt-done{display:flex;align-items:center;gap:var(--s8);width:100%;min-height:var(--s44);padding:0 var(--s12);font:500 .7188rem/1rem var(--font);color:var(--text2)}
+.debt-done svg:first-child{color:var(--green)}
+.debt-done span{flex:1}
+.debt-done svg:last-child{color:var(--text3);transition:transform var(--d2) var(--ease-out)}
+.debt-done[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.debt-none{display:grid;justify-items:center;gap:var(--s6);padding:var(--s28) var(--s15);text-align:center;color:var(--text3)}
+
+#page-debts.none .debt-acts{display:none}
+.debt-empty{display:grid;justify-items:center;padding:14vh var(--s15) var(--s30);text-align:center}
+.debt-empty h2{font:var(--t-24);font-stretch:108%;margin:var(--s12) 0 var(--s6)}
+.debt-empty p{max-width:36ch;margin-bottom:var(--s18);color:var(--text2)}
+.debt-peak{width:96px;height:26px;color:var(--accent-fill)}
+.debt-peak path{stroke-width:.8}
+
+/* From 720px both sides are open: one account book with a spine down the middle. */
+@media(min-width:720px){
+  .debts{grid-template-areas:"net net" "tools tools" "oh ih" "bar bar" "ol il"}
+  .debts::before{grid-row:3/6}
+  .debt-tools{margin:0 0 var(--s15)}
+  .debt-tools .search-box{flex:1 1 200px}.debt-chips.scroll-x{flex:0 1 auto}
+  .debt-share{padding:0 var(--s12) 0 var(--s10)}.debt-share span{display:inline}
+  .debts::before{content:'';grid-column:1/-1;z-index:-1;background:var(--card);border:1px solid var(--line);border-radius:var(--r-panel);box-shadow:var(--shadow-1)}
+  .debt-net-amt{font-size:calc(2.25rem*var(--num));line-height:calc(2.6875rem*var(--num))}
+  .debt-side,.debt-side.iowe{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:var(--s12);padding:var(--s15) var(--s15) 0;text-align:left}
+  .debt-side>div{display:grid;gap:1px;min-width:0}
+  .debt-side.iowe small{justify-content:flex-start}
+  .side-lbl{font:var(--t-17);color:var(--text)}
+  .debt-side b{font-size:1.2188rem;line-height:1.4062rem}
+  .debt-bar{margin:var(--s11) var(--s15) var(--s15)}
+  .debt-bar::before{bottom:-20px}
+  .debt-tools input{font-size:.8125rem}
+  .debt-sort .custom-select-trigger{width:auto;padding:0 var(--s28) 0 var(--s30)}
+  .debt-sort .custom-select-trigger>*{display:block}
+  .debt-sort .cst-label{color:var(--text)}
+  .debt-seg,.debt-none .to-other{display:none}
+  .debt-list{background:none;border:0;box-shadow:inset 0 1px var(--line)}
+  .debt-list.owed{grid-area:ol;border-right:2px solid var(--line2);margin-right:-1px;border-radius:0 0 0 var(--r-panel)}
+  .debt-list.iowe{grid-area:il;border-radius:0 0 var(--r-panel) 0}
+  .debt-row,.debt-done{padding-inline:var(--s15)}
+  .debt-row .unsynced-badge{left:48px}
+}
+@media(min-width:960px){
+  .debts{grid-template-areas:"net tools" "oh ih" "bar bar" "ol il"}
+  .debts::before{grid-row:2/5}
+  .debt-net-amt{font-size:calc(2.625rem*var(--num));line-height:calc(3.0938rem*var(--num))}
+  .debt-bar{height:52px}
+  .debt-tools{display:grid;grid-template-columns:minmax(0,260px) auto;justify-content:end;align-self:end;margin:0 0 var(--s18)}
+  .debt-chips.scroll-x{order:3;grid-column:1/-1;justify-content:flex-end}
+}
+
+/* The person sheet */
+.debt-id{display:flex;align-items:center;gap:var(--s10);min-width:0}
+.debt-id>div{min-width:0}
+.debt-id .modal-title,.debt-id-sub{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.debt-id .modal-title{font-size:.9688rem;line-height:1.0938rem}
+.debt-id-sub{font:var(--t-13);color:var(--text3)}
+.debt-hdr-btns{display:flex;gap:var(--s6);flex:none}
+.debt-left-lbl{display:flex;align-items:center;gap:var(--s5);font:500 .7188rem/1rem var(--font);color:var(--text2);margin-top:var(--s6)}
+.debt-left-lbl svg{color:var(--green)}
+.debt-left-lbl path{stroke-width:2.25;stroke-dasharray:22;animation:debtTick .5s .25s var(--ease-out) backwards}
+@keyframes debtTick{from{stroke-dashoffset:22}}
+.debt-left-amt{margin:2px 0 2px -1px;font:600 calc(1.9375rem*var(--num))/calc(2.2188rem*var(--num)) var(--font-num);font-stretch:114%;letter-spacing:-.02em;white-space:nowrap}
+.debt-left-due{color:var(--text2)}
+.debt-paid{margin-top:var(--s15)}
+.debt-paid .debt-track{height:8px;border-radius:4px}
+.debt-paid .debt-track i{border-radius:4px;background:var(--green)}
+.debt-paid-cap{display:flex;justify-content:space-between;gap:var(--s10);margin-top:var(--s6);font:var(--t-13);color:var(--text2)}
+.debt-int-say{margin-top:var(--s12);padding:var(--s10) var(--s11);border-radius:var(--r-ctl);background:var(--sunk);font:400 .7812rem/1.125rem var(--font);color:var(--text2)}
+.debt-moves{display:flex;gap:var(--s8);margin-top:var(--s15)}
+.debt-moves>*{flex:1;margin:0;padding:0 var(--s10)}
+.debt-move{margin-top:var(--s15);padding:var(--s12);border-radius:var(--r-panel);background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);animation:rise var(--d3) var(--ease-out)}
+.debt-move h3{margin-bottom:var(--s10)}
+.debt-move .form-input,.debt-move .custom-select-trigger,.debt-move .input-ccy-group{background-color:var(--card)}
+.debt-move .input-ccy-group .form-input{background:none}
+[data-theme=light] .debt-move .ghost-btn{background:var(--card);box-shadow:inset 0 0 0 1px var(--line2)}
+.debt-move .debt-moves{margin-top:var(--s4)}
+.debt-move-hint{display:flex;align-items:center;justify-content:space-between;gap:var(--s10);min-height:var(--s32);margin-top:var(--s6)}
+.debt-move-hint .form-hint{margin:0}
+.debt-err{margin-top:var(--s5);font:var(--t-13);color:var(--red)}
+.debt-err:empty{display:none}
+
+/* History, newest first, joined by one line. */
+.debt-hist{margin-top:var(--s20)}
+.debt-hist-hd{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s10);margin-bottom:var(--s4)}
+.debt-hist-hd span{font:500 .7188rem/1rem var(--font);font-variant-numeric:tabular-nums;color:var(--text2);white-space:nowrap}
+.debt-path{--c:var(--green);position:relative;height:92px;margin:var(--s10) 0 var(--s22);touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
+.debt-path[data-side=iowe]{--c:var(--red)}
+.debt-path svg{width:100%;height:100%;overflow:visible}
+.dp-line{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.dp-fill{fill:var(--c);opacity:.1}
+.debt-path.draw svg{animation:debtWipe .7s .12s var(--ease-out) backwards}
+.debt-path.draw .dp-dot{animation:fade .2s .6s ease backwards}
+@keyframes debtWipe{from{clip-path:inset(-8px 100% 0 0)}to{clip-path:inset(-8px -8px 0 0)}}
+.dp-dot,.dp-hair{position:absolute;left:0;top:0;pointer-events:none}
+.dp-dot{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--card)}
+.dp-hair{width:1px;height:100%;background:var(--text);opacity:0;transition:opacity var(--d1)}
+.debt-path.on .dp-hair{opacity:.4}
+.dp-dates{position:absolute;inset:auto 0 -22px;display:flex;justify-content:space-between;font:var(--t-12);color:var(--text3);pointer-events:none}
+.tl{position:relative}
+.tl:not(:last-child)::before{content:'';position:absolute;left:15px;top:46px;bottom:-14px;width:2px;background:var(--line2)}
+.tl-in{position:relative;display:flex;align-items:flex-start;gap:var(--s11);width:100%;padding:var(--s10) 0;text-align:left}
+.tl-in::before{content:'';position:absolute;inset:4px -10px;z-index:-1;border-radius:calc(12px*var(--r));transition:background-color var(--d2)}
+button.tl-in:active::before,.tl.at .tl-in::before{background:var(--raised)}
+.tl{isolation:isolate}
+.tl-in::after{border-radius:calc(12px*var(--r))}
+.tl-dot{width:32px;height:32px;margin-top:var(--s3);flex:none;display:grid;place-items:center;border-radius:50%;background:var(--raised);color:var(--text2)}
+.tl-dot.in{background:var(--green-soft);color:var(--green)}
+.tl-dot.out{background:var(--red-soft);color:var(--red)}
+.tl-main{flex:1;min-width:0;display:grid;gap:1px}
+.tl-amt{flex:none;display:grid;gap:1px;text-align:right}
+.tl b{font:500 .8125rem/1.0938rem var(--font)}
+.tl-amt b{font-family:var(--font-num)}
+.tl small{font:var(--t-13);color:var(--text3);overflow-wrap:anywhere}
+.tl .tl-note{color:var(--text2)}
+@media(min-width:900px){
+  .debt-sheet{max-width:880px}
+  .debt-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:0;overflow:hidden}
+  .debt-sum,.debt-hist{min-height:0;overflow-y:auto;scrollbar-width:none;padding:var(--s4) var(--s18) var(--s18)}
+  .debt-left-lbl{margin-top:var(--s3)}
+  .debt-hist{margin:0;box-shadow:inset 1px 0 var(--line)}
+}
+
+/* The form */
+.debt-ways{display:grid;grid-template-columns:1fr 1fr;gap:var(--s8)}
+.debt-way{display:grid;align-content:start;gap:2px;padding:var(--s11);border-radius:calc(16px*var(--r));background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line2);text-align:left;transition:background-color var(--d2),box-shadow var(--d2),transform var(--d1) var(--ease-out)}
+.debt-way:active{transform:scale(.98)}
+.debt-way svg{margin-bottom:var(--s6);color:var(--text3);transition:color var(--d2)}
+.debt-way b{font:500 .875rem/1.1875rem var(--font)}
+.debt-way small{font:var(--t-13);color:var(--text3)}
+.debt-way.on{background:var(--raised);box-shadow:inset 0 0 0 1.5px var(--text)}
+.debt-way.on svg{color:var(--text)}
+.debt-days,.debt-per{display:flex;flex-wrap:wrap;gap:var(--s5)}
+.debt-days{margin-top:var(--s6)}
+.debt-days .freq-btn{padding:0 var(--s8)}
+.debt-per{min-height:var(--s42);align-items:center}
+.debt-name-mark{position:absolute;left:8px;top:8px;z-index:1;width:32px;height:32px;display:grid;place-items:center;color:var(--text3);pointer-events:none}
+.debt-name-mark .who{width:32px;height:32px;font-size:.6875rem}
+.debt-name .form-input{padding-left:var(--s40)}
+.debt-form .coin-sug-item{width:100%;text-align:left}
+.debt-form .coin-sug-item .who{width:36px;height:36px;font-size:.7188rem}
+.debt-lock{display:flex;align-items:flex-start;gap:var(--s6);margin-top:var(--s6);font:var(--t-13);color:var(--text2)}
+.debt-lock svg{margin-top:1px;color:var(--text3)}
+.debt-lock span{flex:1}
+.debt-int{padding:var(--s4) 0 0;border-top:1px solid var(--line)}
+.debt-switch{display:flex;align-items:center;justify-content:space-between;gap:var(--s12);width:100%;min-height:calc(52px*var(--d));text-align:left}
+.debt-switch>span:first-child{display:grid;gap:1px}
+.debt-switch b{font:500 .8125rem/1.0938rem var(--font)}
+.debt-switch small{font:var(--t-13);color:var(--text3)}
+#interestFields{padding-top:var(--s4);animation:rise var(--d3) var(--ease-out)}
+#interestFields .debt-int-say{margin-top:var(--s6)}
+.debt-unit{display:grid;place-items:center;width:44px;color:var(--text3)}
+.debt-foot{flex:none;display:flex;gap:var(--s8);padding:var(--s10) var(--s15) var(--s12);box-shadow:inset 0 1px var(--line)}
+.debt-foot>*{margin:0}
+.debt-foot .delete-btn{width:auto;padding:0 var(--s15)}
+.debt-foot .submit-btn{flex:1}
+@media(min-width:760px){
+  .debt-form{max-width:760px}
+  .debt-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--s15)}
+  #debtNewAcctRow[hidden]+.form-row{grid-column:1/-1}
+  .debt-foot{padding:var(--s11) var(--s18) var(--s14);justify-content:flex-end}
+  .debt-foot .submit-btn{flex:0 1 240px}
+  .debt-foot .delete-btn{margin-right:auto}
+}
+
+@media(hover:hover) and (pointer:fine){
+  .debt-row:hover,.debt-done:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}
+  button.tl-in:hover::before{background:color-mix(in srgb,var(--raised) 60%,transparent)}
+  .debt-way:hover:not(.on){background:color-mix(in srgb,var(--raised) 55%,var(--sunk))}
+  .debt-share:hover{background:var(--raised)}
+}

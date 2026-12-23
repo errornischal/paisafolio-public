@@ -2,6 +2,150 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.9.0 (Dec 23 2026): Android app 2.6.0
+
+- The app now fills the whole screen: the sky on Home, the lock screen and sign-in runs behind the status bar, with no plain strip above the heading.
+- The opening screen uses the new colours and Anek, or the font you chose.
+- The Android app will offer this update by itself, or use Settings > Check for updates.
+- Tapping a tab answers faster: 4 ms instead of 22 on a slowed-down phone test.
+- Home's "At a glance" no longer repeats a debt that is already under "Needs you".
+- A new picture when the site is shared as a link.
+
+## v7.8.1 (Dec 23 2026): legal pages, lighter fonts
+
+- The privacy policy and terms have the app's new look, and now also cover notifications, saved Folio chats, key backup and the sources of Nepali share prices.
+- Choosing Inter, IBM Plex, Space Grotesk or JetBrains Mono downloads one font file instead of three, about a third of the data. 28 duplicate files are gone.
+- A new README. The separate setup-ai-sync.sql is gone, since schema.sql already has all of it.
+
+## v7.8.0 (Dec 23 2026): cloud sync rebuilt
+
+- Two devices can now change things at the same time, even offline. Each keeps its own additions, edits and deletions, and money added on both to the same account is counted from both.
+- Fixed: accounts with more than 1,000 expenses or entries only received the first 1,000 on a new device.
+- Fixed: something deleted offline could come back, and so could deleted habits.
+- Fixed: a change made while a sync was running could be lost.
+- Fixed: settings changed on one device could be overwritten by another's older ones.
+- Fixed: a restored backup was shown but not saved, so closing the app lost it.
+- Fixed: "Delete everything" while offline now also clears the account once you are back online.
+- If the account does not answer properly, nothing is deleted on this device.
+- Checked with a simulated account and two devices: offline edits, lost replies, 2,350 expenses, an expired session, switching accounts and older copies.
+
+## v7.7.0 (Dec 23 2026): export, backups, sync and sharing
+
+- Sharing a holding or a debt makes a picture in the app's own look: the mountain, your font, dark or light. A holding can also be saved as a spreadsheet or copied as text, from the same sheet.
+- Fixed: in any currency but the base one, those pictures and the text table converted amounts twice. A buy of $4,000 showed as $28.
+- Export, import, backups and sync are redone: one tap instead of three, no fake progress bars, plain words.
+- Import shows what is in the file before anything changes, and says how many were added, updated or unreadable.
+- The last of the old styles is gone. Every page and sheet was compared before and after: nothing else changed.
+- About 900 lines of code less.
+
+## v7.6.0 (Dec 23 2026): new Folio and one search
+
+- Folio has a clean full-height chat: answers read as plain text, entries and charts are tidy cards, and ideas to start with are a simple list.
+- Long answers no longer redraw the whole chat for every word, so they unroll smoothly and leave you where you scrolled.
+- Search and the hidden command box are now one. It finds holdings, people, spending, goals, bills and entries, and runs things too: type "budget", "export" or "add expense".
+- On a computer: Ctrl+K or Ctrl+F opens it, arrows move, Enter opens.
+- Folio understands the unit of a new metal: "2 tola silver" opens as tola.
+- Chats, AI models and the key form are redone in the same style.
+
+## v7.5.0 (Dec 23 2026): new PIN, sign-in and account, and wrong numbers fixed
+
+New screens:
+- PIN: a path climbs the mountains as you type. Sign-in and the welcome share the same scene.
+- Account, photo, circle and the tour are redone in the compact style. The welcome buttons work again after signing in.
+
+Money bugs found in a full check of the forms, all fixed and tested:
+- Adding to a property you already have set its value to zero.
+- Editing the name or note of a sold property brought it back as owned.
+- Changing or removing an account's interest rate lost the interest earned so far.
+- An "Other" asset saved without a quantity could not be sold, and buying more lost its first cost.
+- A sold holding, or an account at zero, could not be renamed or edited.
+- Correcting the amount of a property sale did not update its profit.
+- Crude oil: a litre counted as a barrel.
+- Folio saved gold and silver in the unit used last, not the holding's own, and a new silver holding opened as gold.
+- Income: changing its kind after choosing USD turned the amount into rupees.
+
+Accounts and sync:
+- Signing in to a new account and importing now brings your spending too, not only assets and debts.
+- When a session ended by itself, the account's records replaced this device's own. They stay apart now.
+- Signing out on one device no longer signs out the others, and keeps the right currency and font.
+- The new-password sheet opens above the PIN screen, and sign-in messages are no longer hidden.
+- Closing the import question with Back no longer stops syncing.
+- Your own photo is no longer replaced by the Google one at start.
+- Two quick taps on the circle switches no longer share something you turned off. A friend's net worth past 400 days is current.
+
+Settings, notifications and admin:
+- A notification switch that could not be saved goes back and says so.
+- The admin rows come back when the connection does. A look just published is not replaced by an older copy, and "New visitors start in" works.
+- New exchange rates show at once.
+
+## v7.4.0 (Dec 23 2026): new Settings
+
+- Settings is rebuilt: compact rows in clear groups, no capital headings, and the current choice shown on each row.
+- Dark, light and auto are small pictures of the real scene.
+- Font: every choice is shown on a real amount. Currency has three tabs: shown in, stored in, and rates.
+- Admin and Update history are redone in the same style.
+- Two columns on a computer, one on a phone or tablet.
+- The Folio button starts tucked at the edge, so it does not cover switches.
+- Fixed: the text on the sign-in buttons was pushed to the left.
+
+## v7.3.0 (Dec 23 2026): app fixes and new forms
+
+Fixed in the Android app:
+- The PIN screen was laid out sideways. It is stacked and centred again.
+- The space for the status bar and the bottom bar was counted twice, so every page had an empty strip above the header and under the tabs. Both are gone.
+- The Folio button at the edge shows its mark while tucked, and covers less of the page.
+
+New forms:
+- Add asset shows six types as tiles, then only the fields that type needs.
+- Buy, sell, deposit, move money, price and edit entry share one layout. What will be saved, with the total, always sits above the button.
+- Mistakes are marked on the field itself. A bigger icon list with search.
+- Checked against the old forms: 19 kinds of entry give exactly the same numbers.
+
+Database: the server was given its rights on `site_look`, so published looks load (the first hour of v7.2.0 could not).
+
+## v7.2.0 (Dec 23 2026): the Look studio
+
+Settings > Look studio (admins only). You change the site beside the real app, see it at once, and publish it to everyone when you like it.
+
+- Looks: eight ready ones to start from, and whether new visitors start in dark or light.
+- Colour: accent, page, cards and text for dark and light, gain and loss, and each kind of asset. Text on your colours is kept readable by itself.
+- Size: spacing, all text, big figures, corners and typeface.
+- Motion: on or off, quicker or slower, and which sky Home shows.
+- Pages: the order of the tabs, which pages and sections show, and the order of Home.
+- Words: tap any label, title or button in the app and write your own words.
+- More: every look you published with Bring back, the standard look, and your own css.
+- Until you publish, only you see the changes. Undo steps back, the eye shows the live look while held, and closing keeps a draft.
+- Safe by design: only an admin can publish, the server checks every value, and a look cannot load outside files.
+
+New in the database: the table `site_look`. Only the server reads or writes it.
+
+## v7.1.0 (Dec 23 2026): compact and smooth
+
+The new look kept, at the tight spacing you like, and much lighter to move around in.
+
+- Text, spacing, buttons, rows, header and tab bar are smaller on every page, close to the old density.
+- Scrolling holds 60 frames a second on a slowed-down phone test. The browser was restyling the whole page on every frame; that work fell from 451 to 5 milliseconds.
+- A tab answers the moment you touch it, and a page you come back to appears without being drawn again.
+- All entries: the name and amount of each entry show again. They were hidden since 7.0.0.
+- Upcoming bills: the due date shows again. It said "No due date" since 7.0.0.
+- For later: every size and space now comes from one scale, so the admin panel can control it.
+
+## v7.0.0 (Dec 23 2026): the new Paisafolio, part 1
+
+A redesign from zero, arriving in parts. This one brings the new Home, Assets, Spending, Debts, Plan and Reports.
+
+- Home: your net worth line is a ridge under a sky that follows the time of day. Touch it to read any day.
+- Assets: holdings grouped by type with their share, gain and price line. Cards or table.
+- Spending: one month at a time, with each day, where it went, bills and every entry.
+- Debts: both directions on one bar, so you see who owes what at a glance.
+- Plan: goals drawn as a climb, a habit board, and recurring items in one place.
+- Reports: what you put in against what it is worth, returns, past sales and the outlook.
+- New default typeface (Anek Latin). A font you chose in Settings stays.
+- All seven pages are still one tap away. No figures changed.
+- Server: prices, notifications, snapshots, admin and AI rewritten and checked against the old ones. A notification sent without a valid person no longer goes to everyone. Browser push only contacts real push services.
+- Still in the old style until the next parts: Settings, the add and edit forms, account, Folio, search, backups and export.
+- To go back: the last version before this is v6.20.2 (`fd90f63`).
+
 ## v6.20.2 (Dec 20 2026): Escape closes the Folio chat list first
 
 - In Folio, Escape now closes the chat list, then the model menu, before it closes Folio itself.

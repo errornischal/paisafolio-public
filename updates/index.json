@@ -1,4 +1,118 @@
 {
+ "7.9.0": [
+  {
+   "src": "7.9.0/1.webp",
+   "caption": "The Android app: the sky runs behind the status bar on every screen."
+  }
+ ],
+ "7.7.0": [
+  {
+   "src": "7.7.0/1.webp",
+   "caption": "Export, backups, and the new share picture with the mountain from Home."
+  }
+ ],
+ "7.6.0": [
+  {
+   "src": "7.6.0/1.webp",
+   "caption": "Folio: a clean chat with entries to check and charts. Search: finds records and runs actions."
+  }
+ ],
+ "7.5.0": [
+  {
+   "src": "7.5.0/1.webp",
+   "caption": "The PIN screen, sign-in, the welcome and the account sheet."
+  },
+  {
+   "src": "7.5.0/2.webp",
+   "caption": "Sign-in on a computer."
+  }
+ ],
+ "7.4.0": [
+  {
+   "src": "7.4.0/1.webp",
+   "caption": "New Settings: themes shown as small scenes, clear groups, compact rows. Right: the currency list."
+  },
+  {
+   "src": "7.4.0/2.webp",
+   "caption": "Settings on a computer uses two columns."
+  }
+ ],
+ "7.3.0": [
+  {
+   "src": "7.3.0/1.webp",
+   "caption": "In the Android app: the PIN screen is whole again, and the empty strips above the header and under the tabs are gone."
+  },
+  {
+   "src": "7.3.0/2.webp",
+   "caption": "New forms: add a stock, add a bank account, record a buy, edit an entry."
+  }
+ ],
+ "7.2.0": [
+  {
+   "src": "7.2.0/1.webp",
+   "caption": "Look studio on a computer: pick a look, and the app beside it changes at once."
+  },
+  {
+   "src": "7.2.0/2.webp",
+   "caption": "Size: spacing, text, big figures, corners and typeface."
+  },
+  {
+   "src": "7.2.0/3.webp",
+   "caption": "Pages: order, names and what is shown."
+  },
+  {
+   "src": "7.2.0/4.webp",
+   "caption": "Words: tap any words in the app and write your own."
+  },
+  {
+   "src": "7.2.0/5.webp",
+   "caption": "The same studio on a phone."
+  }
+ ],
+ "7.1.0": [
+  {
+   "src": "7.1.0/1.webp",
+   "caption": "Home fits the price notice, a reminder and the next section on one screen."
+  },
+  {
+   "src": "7.1.0/2.webp",
+   "caption": "Assets: more holdings on the first screen."
+  },
+  {
+   "src": "7.1.0/3.webp",
+   "caption": "Spending: categories start on the first screen."
+  },
+  {
+   "src": "7.1.0/4.webp",
+   "caption": "Debts: the whole page on one screen."
+  }
+ ],
+ "7.0.0": [
+  {
+   "src": "7.0.0/1.webp",
+   "caption": "Home: the net worth ridge."
+  },
+  {
+   "src": "7.0.0/2.webp",
+   "caption": "Assets, grouped by type."
+  },
+  {
+   "src": "7.0.0/3.webp",
+   "caption": "Spending, one month at a time."
+  },
+  {
+   "src": "7.0.0/4.webp",
+   "caption": "Debts: both directions on one bar."
+  },
+  {
+   "src": "7.0.0/5.webp",
+   "caption": "Plan: goals as a climb, habits and recurring items."
+  },
+  {
+   "src": "7.0.0/6.webp",
+   "caption": "Reports: put in against worth now."
+  }
+ ],
  "6.20.0": [
   {
    "src": "6.20.0/1.webp",
@@ -78,7 +192,7 @@
  "6.13.6": [
   {
    "src": "6.13.6/1.webp",
-   "caption": "Record Buy shows \"\u2192 total\" like Add Asset."
+   "caption": "Record Buy shows \"→ total\" like Add Asset."
   }
  ]
 }

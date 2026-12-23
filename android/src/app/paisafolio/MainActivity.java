@@ -78,6 +78,9 @@ public class MainActivity extends Activity {
     static final String HOST = "paisafolio.vercel.app";
     // The JS bridge answers only while the main frame is the app itself.
     volatile boolean trusted = false;
+    volatile boolean edge = false;          // the page draws behind the system bars itself
+    volatile String safe = "";             // their height for the page, "top,bottom" in CSS pixels
+    int barColor;
     static final int PICK_FILE = 1, PICK_ACCOUNT = 2, ASK_NOTIF = 3;
     static final long MIN_SPLASH_MS = 1100;
 
@@ -121,8 +124,8 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        padForSystemBars(root);
-        applyBars(prefs.getInt("bg", light ? 0xFFEEF1F6 : 0xFF0E0E0E), light);
+        watchInsets(root);
+        applyBars(prefs.getInt("bg", light ? 0xFFF4F6F9 : 0xFF0B0D12), light);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -147,7 +150,12 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) { trust(url); }
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                trust(url);
+                // Only the app itself asks for the space behind the bars; other pages stay clear of them.
+                String path = Uri.parse(url == null ? "" : url).getPath();
+                if (edge && !(trusted && (path == null || path.length() < 2))) setEdge(false);
+            }
 
             // Also fires on redirects and in-page navigation, with the committed URL.
             @Override
@@ -197,7 +205,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 31) getSplashScreen().setOnExitAnimationListener(sv -> sv.remove());
         final boolean motion = ValueAnimator.areAnimatorsEnabled();
         final PathInterpolator out = new PathInterpolator(0.16f, 1f, 0.3f, 1f);
-        int bg = light ? 0xFFEEF1F6 : 0xFF0E0E0E, ink = light ? 0xFF10131A : 0xFFF5F5F5;
+        int bg = light ? 0xFFF4F6F9 : 0xFF0B0D12, ink = light ? 0xFF10141C : 0xFFEEF0F4;
         FrameLayout ov = new FrameLayout(this);
         ov.setBackgroundColor(bg);
         ov.setClickable(true);
@@ -246,7 +254,7 @@ public class MainActivity extends Activity {
         track.setClipToOutline(true);
         View seg = new View(this);
         GradientDrawable sg = new GradientDrawable();
-        sg.setColor(0xFFF8A81B);
+        sg.setColor(0xFFF6A421);
         sg.setCornerRadius(dp(2));
         seg.setBackground(sg);
         track.addView(seg, new FrameLayout.LayoutParams(dp(22), -1));
@@ -288,9 +296,9 @@ public class MainActivity extends Activity {
         loader.start();
     }
 
-    // The wordmark follows the typeface picked in Settings (sent by the page); Poppins by default.
+    // The wordmark follows the typeface picked in Settings (sent by the page); Anek by default.
     Typeface brandFont() {
-        String id = prefs.getString("font", "poppins");
+        String id = prefs.getString("font", "anek");
         int res;
         switch (id) {
             case "inter": res = R.font.pf_inter; break;
@@ -298,7 +306,8 @@ public class MainActivity extends Activity {
             case "grotesk": res = R.font.pf_grotesk; break;
             case "mono": res = R.font.pf_mono; break;
             case "system": return Typeface.create("sans-serif", Typeface.BOLD);
-            default: res = R.font.pf_poppins;
+            case "poppins": res = R.font.pf_poppins; break;
+            default: res = R.font.pf_anek;
         }
         try { return getResources().getFont(res); }
         catch (Exception e) { return Typeface.create("sans-serif", Typeface.BOLD); }
@@ -364,7 +373,7 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setPadding(dp(32), 0, dp(32), 0);
-        box.setBackgroundColor(light ? 0xFFEEF1F6 : 0xFF0E0E0E);
+        box.setBackgroundColor(light ? 0xFFF4F6F9 : 0xFF0B0D12);
         box.setClickable(true);
         FrameLayout mark = new FrameLayout(this);
         ImageView lp1 = new ImageView(this);
@@ -464,32 +473,51 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    // Keep the page clear of the status bar, navigation bar and keyboard.
-    void padForSystemBars(View v0) {
+    // Keeps the page clear of the system bars and keyboard. In edge mode the page gets the bars'
+    // height instead and pads itself, so its own background runs behind them.
+    void watchInsets(View v0) {
         v0.setOnApplyWindowInsetsListener((v, in) -> {
-            int l, t, r, b;
+            int l, t, r, b, key = 0;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                android.graphics.Insets ime = in.getInsets(WindowInsets.Type.ime());
-                l = bars.left; t = bars.top; r = bars.right; b = Math.max(bars.bottom, ime.bottom);
+                key = in.getInsets(WindowInsets.Type.ime()).bottom;
+                l = bars.left; t = bars.top; r = bars.right; b = bars.bottom;
             } else {
                 l = in.getSystemWindowInsetLeft(); t = in.getSystemWindowInsetTop();
                 r = in.getSystemWindowInsetRight(); b = in.getSystemWindowInsetBottom();
             }
-            v.setPadding(l, t, r, b);
+            boolean typing = key > b;
+            float d = getResources().getDisplayMetrics().density;
+            String now = Math.round(t / d) + "," + (typing ? 0 : Math.round(b / d));
+            boolean changed = !now.equals(safe);
+            safe = now;
+            if (edge && changed) web.evaluateJavascript("window.pfInsets&&pfInsets('" + now + "')", null);
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) web.getLayoutParams();
+            int top = edge ? 0 : t, bottom = typing ? key : edge ? 0 : b;
+            if (p.leftMargin != l || p.topMargin != top || p.rightMargin != r || p.bottomMargin != bottom) {
+                p.setMargins(l, top, r, bottom);
+                web.setLayoutParams(p);
+            }
             return in;
         });
+    }
+    void setEdge(boolean on) {
+        edge = on;
+        applyBars(barColor, light);
+        root.requestApplyInsets();
     }
 
     // Bars take the page's background; icons go dark on the light theme.
     @SuppressWarnings("deprecation")
     void applyBars(int color, boolean isLight) {
         light = isLight;
+        barColor = color;
         root.setBackgroundColor(color);
         web.setBackgroundColor(color);
         Window w = getWindow();
-        w.setStatusBarColor(color);
-        w.setNavigationBarColor(color);
+        w.setStatusBarColor(edge ? Color.TRANSPARENT : color);
+        w.setNavigationBarColor(edge ? Color.TRANSPARENT : color);
+        if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController ic = w.getInsetsController();
             int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
@@ -724,6 +752,15 @@ public class MainActivity extends Activity {
                     requestPermissions(new String[]{ android.Manifest.permission.POST_NOTIFICATIONS }, ASK_NOTIF);
                 else notifAnswer();
             });
+        }
+
+        // The page asks to draw behind the system bars and gets their height, or "" when it can't.
+        @JavascriptInterface
+        public String edge() {
+            if (!trusted || Build.VERSION.SDK_INT < 30) return "";
+            edge = true;
+            runOnUiThread(() -> setEdge(true));
+            return safe.isEmpty() ? "0,0" : safe;
         }
 
         @JavascriptInterface

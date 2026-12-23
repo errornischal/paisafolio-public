@@ -1,59 +1,50 @@
-// Firebase Cloud Messaging (HTTP v1). Credentials: FIREBASE_SERVICE_ACCOUNT, the service
-// account JSON pasted whole into a Vercel env var. Never logged, never sent to a client.
+// Firebase Cloud Messaging (HTTP v1). FIREBASE_SERVICE_ACCOUNT holds the service account
+// JSON; it is never logged and never leaves the server.
 const crypto = require('crypto');
 
-let account = null, cached = { token: '', exp: 0 };
-function sa() {
-  if (account) return account;
-  try {
-    const a = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '');
-    if (a.client_email && a.private_key && a.project_id) account = a;
-  } catch (e) {}
+let account;
+function serviceAccount() {
+  if (account !== undefined) return account;
+  try { account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || ''); } catch { account = null; }
+  if (!account || !account.client_email || !account.private_key || !account.project_id) account = null;
   return account;
 }
-function configured() { return !!sa(); }
+const configured = () => !!serviceAccount();
 
-const b64u = (b) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-
-async function accessToken() {
-  if (cached.token && Date.now() < cached.exp - 60000) return cached.token;
-  const a = sa(), now = Math.floor(Date.now() / 1000);
-  const head = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claim = b64u(JSON.stringify({
-    iss: a.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
+async function newAccess() {
+  const { client_email, private_key } = serviceAccount(), now = Math.floor(Date.now() / 1000);
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const claim = part({ alg: 'RS256', typ: 'JWT' }) + '.' + part({
+    iss: client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging',
     aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
-  }));
-  const sig = b64u(crypto.createSign('RSA-SHA256').update(head + '.' + claim).sign(a.private_key));
+  });
+  const signature = crypto.sign('RSA-SHA256', Buffer.from(claim), private_key).toString('base64url');
   const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: 'grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=' + head + '.' + claim + '.' + sig,
+    method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: claim + '.' + signature }),
   });
   const j = await r.json();
   if (!r.ok || !j.access_token) throw new Error('fcm auth ' + r.status);
-  cached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
-  return cached.token;
+  return { token: j.access_token, until: Date.now() + ((j.expires_in || 3600) - 60) * 1000 };
+}
+// The promise is kept, so a burst of messages asks Google once.
+let access = null;
+async function accessToken() {
+  const now = access && await access.catch(() => null);
+  if (now && Date.now() < now.until) return now.token;
+  return (await (access = newAccess())).token;
 }
 
-// msg: { title, body, url, tag }. Returns 'ok' | 'gone' (drop the token) | 'error'.
+// 'ok', 'gone' (forget this device) or 'error'.
 async function sendOne(token, msg) {
-  const a = sa();
-  const url = msg.url || '/';
-  const r = await fetch('https://fcm.googleapis.com/v1/projects/' + a.project_id + '/messages:send', {
+  const r = await fetch('https://fcm.googleapis.com/v1/projects/' + serviceAccount().project_id + '/messages:send', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + await accessToken(), 'Content-Type': 'application/json' },
-    // Data only: the app shows it itself, the same way whether it is open or closed.
-    body: JSON.stringify({ message: {
-      token,
-      data: { title: String(msg.title).slice(0, 120), body: String(msg.body || '').slice(0, 500), url, tag: String(msg.tag || '') },
-      android: { priority: 'high', ttl: '86400s' },
-    } }),
+    // Data only, so the app shows it the same way whether it is open or closed.
+    body: JSON.stringify({ message: { token, data: { title: msg.title, body: msg.body, url: msg.url, tag: msg.tag }, android: { priority: 'high', ttl: '86400s' } } }),
   });
   if (r.ok) return 'ok';
-  if (r.status === 404 || r.status === 400) {
-    const t = await r.text();
-    if (/UNREGISTERED|registration-token-not-registered|INVALID_ARGUMENT/.test(t)) return 'gone';
-  }
-  return 'error';
+  const unknown = [400, 404].includes(r.status) && /UNREGISTERED|registration-token-not-registered|INVALID_ARGUMENT/.test(await r.text());
+  return unknown ? 'gone' : 'error';
 }
 
 module.exports = { configured, sendOne };

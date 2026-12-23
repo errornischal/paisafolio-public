@@ -1,0 +1,45 @@
+/* The landscape: sky by the local hour, Machhapuchhre behind, two nearer ranges.
+   data-phase is set on <html> (js/scene.js). Home adds the net worth ridge in front. */
+:root{
+  --sky1:#070a14;--sky2:#101a33;--sky3:#243353;--orb:#e9eefa;--far:#2a3a5e;--far-lit:#5f76a3;--far-rib:#3a4d78;--mid:#17213a;--mid-lit:#263555;--hill:#0f1626;
+}
+[data-phase=dawn]{--sky1:#0b1022;--sky2:#2b284e;--sky3:#94605a;--orb:#ffc27a;--far:#3a3658;--far-lit:#e8a376;--far-rib:#6b4c60;--mid:#241f39;--mid-lit:#5a3f4d;--hill:#151423}
+[data-phase=day]{--sky1:#0a1628;--sky2:#173a57;--sky3:#4a8099;--orb:#fff1cf;--far:#2f5570;--far-lit:#b4d3e2;--far-rib:#4b7b96;--mid:#183248;--mid-lit:#2b506a;--hill:#101f2f}
+[data-phase=dusk]{--sky1:#0d0f22;--sky2:#40274a;--sky3:#b8643f;--orb:#ffab5e;--far:#3b2b4c;--far-lit:#f2a162;--far-rib:#76444c;--mid:#251b33;--mid-lit:#6a3b45;--hill:#161120}
+[data-theme=light]{--sky1:#cfdaec;--sky2:#e2e9f4;--sky3:#f3f2f5;--orb:#fff;--far:#a9bad6;--far-lit:#f7f9fd;--far-rib:#c6d3e7;--mid:#c6d2e4;--mid-lit:#e0e8f3;--hill:#dbe3ee}
+[data-theme=light][data-phase=dawn]{--sky1:#d6e2f5;--sky2:#f6e4dc;--sky3:#ffd3a3;--orb:#ffb347;--far:#b9a7bd;--far-lit:#fff3e6;--far-rib:#d9c3cc;--mid:#d2bdc7;--mid-lit:#f3ddd2;--hill:#e6d8da}
+[data-theme=light][data-phase=day]{--sky1:#a9d0f4;--sky2:#d6e9f9;--sky3:#f3f8fb;--orb:#ffd36b;--far:#7ea5c8;--far-lit:#fff;--far-rib:#a9c4dc;--mid:#aac5dc;--mid-lit:#d5e4f0;--hill:#cddce8}
+[data-theme=light][data-phase=dusk]{--sky1:#d9d5ef;--sky2:#f7d6ca;--sky3:#ffbf85;--orb:#ff9a4a;--far:#a98db0;--far-lit:#ffe9d2;--far-rib:#d0b0bf;--mid:#c6a7ba;--mid-lit:#f5cfb8;--hill:#e2cdd1}
+
+.scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 48%,var(--sky3) 86%);pointer-events:none}
+.scene>div{position:absolute;left:0;right:0;bottom:0;will-change:transform}
+.scene i{display:block;height:100%}
+.scene svg{width:100%;height:100%;overflow:visible}
+.scene .sky{inset:0}
+.scene .stars{position:absolute;inset:0 0 auto;height:62%;fill:#fff;opacity:0}
+[data-phase=night][data-theme=dark] .scene .stars{opacity:.75}
+[data-phase=dawn][data-theme=dark] .scene .stars,[data-phase=dusk][data-theme=dark] .scene .stars{opacity:.28}
+.scene .orb{position:absolute;left:var(--orb-x,82%);top:var(--orb-y,18%);width:34px;height:34px;margin:calc(-1*var(--s13)) 0 0 calc(-1*var(--s13));border-radius:50%;background:var(--orb)}
+[data-phase=night] .scene .orb{width:26px;height:26px;background:none;box-shadow:inset -7px -3px 0 0 var(--orb)}
+.scene .far,.scene .mid,.scene .hill{height:var(--range-h,270px)}
+.scene .far path:nth-child(1){fill:var(--far)}.scene .far path:nth-child(2){fill:var(--far-rib)}.scene .far path:nth-child(3){fill:var(--far-lit)}
+.scene .mid path:nth-child(1){fill:var(--mid)}.scene .mid path:nth-child(2){fill:var(--mid-lit)}
+.scene .hill path{fill:var(--hill)}
+.scene .mist{height:46px;bottom:calc(var(--range-h,270px)*.17);opacity:.5;background:linear-gradient(transparent,var(--sky3),transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 30%,#000 62%,transparent);mask-image:linear-gradient(90deg,transparent,#000 30%,#000 62%,transparent);animation:drift 48s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(-9%)}to{transform:translateX(9%)}}
+body.page-hidden .scene .mist{animation-play-state:paused}
+
+/* Depth on scroll: the further away, the more it stays behind. */
+@supports(animation-timeline:scroll()){
+  .scene-scroll .far,.scene-scroll .mid,.scene-scroll .hill,.scene-scroll .sky{animation:linear both;animation-timeline:scroll(root);animation-range:0 460px}
+  .scene-scroll .sky{animation-name:sink-sky}
+  .scene-scroll .far{animation-name:sink-far}
+  .scene-scroll .mid{animation-name:sink-mid}
+  .scene-scroll .hill{animation-name:sink-hill}
+}
+@keyframes sink-sky{to{transform:translateY(190px)}}
+@keyframes sink-far{to{transform:translateY(140px)}}
+@keyframes sink-mid{to{transform:translateY(84px)}}
+@keyframes sink-hill{to{transform:translateY(40px)}}
+@media(prefers-reduced-motion:reduce){.scene>div{animation:none!important}}
+body.no-anim .scene>div{animation:none!important}

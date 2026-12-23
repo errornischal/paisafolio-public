@@ -4,7 +4,7 @@ A thin native shell around the website (`https://paisafolio.vercel.app/`) in a W
 plus the native pieces a website can't do: splash, Google account sheet, push
 notifications, biometric lock, haptics, home-screen shortcuts.
 
-Almost every feature lives in the website (`app.js`, `index.html`, `styles.css`) and
+Almost every feature lives in the website (`js/`, `css/`, `index.html`) and
 reaches users without a new APK. Build a new APK only when something in `android/`
 changes.
 

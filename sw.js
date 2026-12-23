@@ -1,24 +1,21 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v6.20.2';
+const VERSION = 'paisafolio-v7.9.0';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
 // Network-first so a deploy always wins over the cache.
-const SHELL_PATHS = new Set([
-  '/', '/index.html', '/styles.css', '/app.js', '/supabase.js', '/sb-config.js',
-  '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png',
-]);
-const SHELL_URLS = ['./', './index.html', './styles.css', './app.js', './supabase.js', './sb-config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const SHELL_FILES = [
+  'index.html', 'sb-config.js',
+  ...['fonts', 'base', 'ui', 'scene', 'shell', 'home', 'assets', 'forms', 'spend', 'debts', 'plan', 'reports', 'settings', 'account', 'folio', 'data'].map((f) => `css/${f}.css`),
+  ...['cloud', 'cloudsync', 'core', 'scene', 'dates', 'money', 'market', 'history', 'ui', 'charts', 'shell', 'look', 'search', 'ridge', 'home', 'pnl', 'assets', 'ledger', 'forms', 'candles', 'spend', 'debts', 'plan', 'habits', 'reports', 'settings', 'lock', 'account', 'circle', 'sync', 'backups', 'data', 'share', 'tour', 'notify', 'admin', 'folio', 'boot'].map((f) => `js/${f}.js`),
+  'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
+];
+const SHELL_PATHS = new Set(['/', ...SHELL_FILES.map((f) => '/' + f)]);
+const SHELL_URLS = ['./', ...SHELL_FILES.map((f) => './' + f)];
 
 // Self-hosted, precached and served cache-first: the bytes never change for a given filename.
-const FONT_URLS = [
-  './fonts/poppins-400-latin.woff2', './fonts/poppins-400-latin-ext.woff2',
-  './fonts/poppins-500-latin.woff2', './fonts/poppins-500-latin-ext.woff2',
-  './fonts/poppins-600-latin.woff2', './fonts/poppins-600-latin-ext.woff2',
-  './fonts/poppins-700-latin.woff2', './fonts/poppins-700-latin-ext.woff2',
-  './fonts/poppins-800-latin.woff2', './fonts/poppins-800-latin-ext.woff2',
-];
+const FONT_URLS = ['./fonts/anek-latin.woff2', './fonts/anek-latin-ext.woff2'];
 
 // Vendored so a blocked CDN cannot take out charts or sign-in.
 const VENDOR_URLS = ['./vendor/chart.umd.js', './vendor/supabase-js.umd.js'];

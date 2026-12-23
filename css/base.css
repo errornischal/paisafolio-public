@@ -1,0 +1,108 @@
+/* Tokens, reset, text and motion rules shared by every screen. See DESIGN.md. */
+:root{
+  color-scheme:dark;
+  --bg:#0b0d12;--side:#090b0f;--card:#13161d;--raised:#1b1f28;--sunk:#0f1218;--pop:#191d26;
+  --line:rgba(232,238,250,.08);--line2:rgba(232,238,250,.15);
+  --text:#eef0f4;--text2:#a4abb8;--text3:#828a99;
+  --accent:#f6a421;--accent-fill:#f6a421;--accent-ink:#1c1100;--accent-soft:rgba(246,164,33,.13);
+  --green:#45c994;--green-soft:rgba(69,201,148,.13);
+  --red:#f2707a;--red-soft:rgba(242,112,122,.13);
+  --blue:#6aaefc;--blue-soft:rgba(106,174,252,.13);
+  --c-liquidity:#12a389;--c-crypto:#e8702a;--c-stock:#3b8eed;--c-commodity:#c0920f;--c-property:#9a84ee;--c-other:#7d8696;
+  --scrim:rgba(4,6,10,.62);
+  --shadow-1:none;--shadow-2:0 16px 48px rgba(0,0,0,.5),0 2px 8px rgba(0,0,0,.3);
+
+  --font:'Anek Latin','Anek Fallback',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-num:var(--font);
+  --t-11:500 .6562rem/.8438rem var(--font);--t-12:400 .6875rem/.9062rem var(--font);--t-13:400 .7188rem/1rem var(--font);
+  --t-15:400 .8125rem/1.0938rem var(--font);--t-17:600 .9062rem/1.1875rem var(--font);--t-24:600 1.2188rem/1.4375rem var(--font);
+
+  /* Every space and control height is a step here, times the density the admin sets. */
+  --d:1;--ts:1;--r:1;--mo:1;--num:1;
+  --s3:calc(3px*var(--d));--s4:calc(4px*var(--d));--s5:calc(5px*var(--d));--s6:calc(6px*var(--d));--s8:calc(8px*var(--d));--s10:calc(10px*var(--d));--s11:calc(11px*var(--d));--s12:calc(12px*var(--d));--s13:calc(13px*var(--d));--s14:calc(14px*var(--d));--s15:calc(15px*var(--d));--s16:calc(16px*var(--d));--s18:calc(18px*var(--d));--s20:calc(20px*var(--d));--s22:calc(22px*var(--d));--s24:calc(24px*var(--d));--s26:calc(26px*var(--d));--s28:calc(28px*var(--d));--s30:calc(30px*var(--d));--s32:calc(32px*var(--d));--s34:calc(34px*var(--d));--s36:calc(36px*var(--d));--s38:calc(38px*var(--d));--s40:calc(40px*var(--d));--s42:calc(42px*var(--d));--s44:calc(44px*var(--d));--s46:calc(46px*var(--d));--s48:calc(48px*var(--d));
+
+  --gutter:var(--s12);--gap:var(--s10);--section:var(--s20);
+  --r-ctl:calc(10px*var(--r));--r-panel:calc(14px*var(--r));--r-sheet:calc(22px*var(--r));--r-full:999px;
+  --hdr-h:50px;--nav-h:54px;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+
+  --ease-out:cubic-bezier(.22,1,.36,1);--ease-sheet:cubic-bezier(.32,.72,0,1);--ease-move:cubic-bezier(.65,0,.35,1);
+  --d1:calc(120ms*var(--mo));--d2:calc(180ms*var(--mo));--d3:calc(260ms*var(--mo));--d4:calc(420ms*var(--mo));
+  --z-nav:30;--z-hdr:40;--z-sheet:100;--z-pop:320;--z-toast:500;--z-confirm:600;--z-lock:800;--z-splash:1000;
+}
+:root[data-theme=light]{
+  color-scheme:light;
+  --bg:#f4f6f9;--side:#fbfcfd;--card:#fff;--raised:#eef1f5;--sunk:#f0f3f7;--pop:#fff;
+  --line:rgba(16,24,40,.09);--line2:rgba(16,24,40,.17);
+  --text:#10141c;--text2:#4a5361;--text3:#626b7a;
+  --accent:#8f5700;--accent-soft:rgba(246,164,33,.17);
+  --green:#0a7a52;--green-soft:rgba(10,122,82,.1);
+  --red:#c4314b;--red-soft:rgba(196,49,75,.09);
+  --blue:#1d66c9;--blue-soft:rgba(29,102,201,.09);
+  --c-liquidity:#009e80;--c-crypto:#e8602a;--c-stock:#257de0;--c-commodity:#c98a00;--c-property:#6a4ce2;--c-other:#7b8494;
+  --scrim:rgba(16,22,34,.42);
+  --shadow-1:0 1px 2px rgba(16,24,40,.05);--shadow-2:0 16px 48px rgba(16,24,40,.18),0 2px 8px rgba(16,24,40,.08);
+}
+@media(min-width:600px){:root{--gutter:var(--s18);--hdr-h:52px}}
+@media(min-width:960px){:root{--gutter:var(--s24);--section:var(--s24);--hdr-h:56px;--nav-h:0px;--side-w:208px}}
+
+*,*::before,*::after{box-sizing:border-box}
+*{margin:0;-webkit-tap-highlight-color:transparent}
+/* The Android app already keeps the page clear of the system bars. */
+html.in-app{--safe-t:0px;--safe-b:0px}
+html{overflow-x:clip;font-size:calc(16px*var(--ts));-webkit-text-size-adjust:100%;overscroll-behavior-y:none;scrollbar-gutter:stable;background:var(--bg);scroll-padding-top:calc(var(--hdr-h) + var(--safe-t) + 12px)}
+body{background:var(--bg);color:var(--text);font:var(--t-15);min-height:100dvh;overflow-x:hidden;overflow-x:clip;-webkit-font-smoothing:antialiased;font-variant-ligatures:common-ligatures}
+[hidden]{display:none!important}
+h1,h2,h3{font:var(--t-17);text-wrap:balance}
+p{text-wrap:pretty}
+ul,ol{padding:0;list-style:none}
+b,strong{font-weight:600}
+a{color:var(--accent);text-underline-offset:3px}
+img,svg,canvas{display:block}
+svg{flex:none}
+/* One icon weight everywhere, whatever the markup says. */
+svg[stroke=currentColor]{stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
+button,[role=button],[role=tab],[role=switch],summary,label{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,select,textarea{font:400 .875rem/1.1875rem var(--font);color:inherit}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none}
+input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
+::placeholder{color:var(--text3);opacity:1}
+::selection{background:var(--accent-soft)}
+table{border-collapse:collapse;width:100%}
+.num,.d-stat-val,td{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.green{color:var(--green)}.red{color:var(--red)}.accent{color:var(--accent)}.blue{color:var(--blue)}
+.text2{color:var(--text2)}.text3{color:var(--text3)}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.skip-link{position:fixed;left:12px;top:-60px;z-index:2000;background:var(--accent-fill);color:var(--accent-ink);padding:var(--s8) var(--s12);border-radius:var(--r-ctl);font-weight:600;text-decoration:none}
+.skip-link:focus{top:12px}
+
+/* Sheets lock the page behind them. */
+html.modal-open{overflow:hidden}
+body.modal-open,body.tour-open{overflow:hidden}
+
+/* Named motion. Everything here has a still version at the end of the file. */
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.94)}}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes undoCountdown{to{transform:scaleX(0)}}
+@keyframes pageIn{from{opacity:0;transform:translateX(var(--page-dx,0))}}
+.spinning{animation:spin .8s linear infinite}
+
+/* Theme change: the new theme opens as a circle from the button (js/core.js). */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+body.no-anim *,body.no-anim *::before,body.no-anim *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+/* The undo countdown is information, so it keeps running. */
+body .toast-undo-bar{animation-duration:var(--undo-ms,8000ms)!important}
+/* Phones zoom into a field set smaller than this. */
+@media(pointer:coarse){input:not(.spend-amt-input,.sp-amt *,.bud-field *),select,textarea{font-size:max(16px,.875rem)!important}}

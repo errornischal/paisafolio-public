@@ -1146,7 +1146,7 @@ create index if not exists ai_chats_user_updated on public.ai_chats(user_id, upd
 alter table public.ai_chats enable row level security;
 drop policy if exists ai_chats_own on public.ai_chats;
 create policy ai_chats_own on public.ai_chats
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 revoke all on public.ai_chats from anon;
 grant select, insert, update, delete on public.ai_chats to authenticated;
 
@@ -1160,6 +1160,21 @@ create table if not exists public.ai_vault (
 alter table public.ai_vault enable row level security;
 drop policy if exists ai_vault_own on public.ai_vault;
 create policy ai_vault_own on public.ai_vault
-  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 revoke all on public.ai_vault from anon;
 grant select, insert, update, delete on public.ai_vault to authenticated;
+
+-- SITE LOOK: every look the admin published; the newest row is live. Server only.
+create table if not exists public.site_look (
+  id bigint generated always as identity primary key,
+  look jsonb not null default '{}'::jsonb,
+  note text not null default '',
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  constraint site_look_size check (pg_column_size(look) < 65536)
+);
+alter table public.site_look enable row level security;
+revoke all on public.site_look from anon, authenticated;
+create index if not exists site_look_created_by_idx on public.site_look (created_by);
+-- This project gives the server no rights on a new table by itself.
+grant select, insert on public.site_look to service_role;
