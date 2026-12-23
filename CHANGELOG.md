@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.13.1 (Dec 23 2026): Header stays put when the theme changes
+
+- Switching between light and dark on a scrolled page no longer makes the header jump up on Android. It is now pinned to the screen like the bottom bar.
+- On phones, Plan and Reports change theme at once, without the circle, because their own pinned rows could jump the same way.
+
 ## v7.13.0 (Dec 23 2026): Spending in clear sections
 
 - Money in and out, "Where it went" and "Month by month" each sit in their own box, like bills and activity already did, so it is easy to see where one part ends.

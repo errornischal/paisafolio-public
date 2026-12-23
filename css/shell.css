@@ -1,6 +1,7 @@
 /* The frame around every page: header, seven tabs, sidebar, page grid. */
-#app{min-height:100dvh}
-.hdr{position:sticky;top:0;z-index:var(--z-hdr);height:calc(var(--hdr-h) + var(--safe-t));padding:var(--safe-t) var(--gutter) 0;display:flex;align-items:center;justify-content:space-between;gap:var(--s6)}
+/* The header is fixed, not sticky: Android draws a sticky one out of place while the theme changes. */
+#app{min-height:100dvh;padding-top:calc(var(--hdr-h) + var(--safe-t))}
+.hdr{position:fixed;inset:0 0 auto;z-index:var(--z-hdr);height:calc(var(--hdr-h) + var(--safe-t));padding:var(--safe-t) var(--gutter) 0;display:flex;align-items:center;justify-content:space-between;gap:var(--s6)}
 /* The solid ground is its own layer, so only opacity moves. */
 .hdr::before{content:'';position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 1px var(--line);opacity:0;transition:opacity var(--d2) ease}
 .hdr.solid::before{opacity:1}
@@ -53,7 +54,7 @@ html.typing .bnav{transition:none}
 /* From 960px the tabs are a sidebar and search becomes a field. */
 @media(min-width:960px){
   #app{padding-left:var(--side-w)}
-  .hdr{padding-inline:max(var(--gutter),calc((100% - calc(928px*var(--d)))/2))}
+  .hdr{left:var(--side-w);padding-inline:max(var(--gutter),calc((100% - var(--side-w) - 928px*var(--d))/2))}
   .hdr-brand{display:none}
   .hdr-right{flex:1;gap:var(--s4);margin-right:calc(-1*var(--s6))}
   .hdr-search{order:-1;width:min(360px,40%);margin-right:auto;display:flex;align-items:center;gap:var(--s8);height:40px;padding:0 var(--s6) 0 var(--s10);border-radius:var(--r-full);background:color-mix(in srgb,var(--card) 72%,transparent);box-shadow:inset 0 0 0 1px var(--line2)}

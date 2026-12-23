@@ -351,8 +351,10 @@ function setTheme(t,from){
   state.settings.theme=t;state.settings.themePicked=true;saveState();haptic('tap');
   const paint=()=>{applyTheme(t);invalidateCharts();renderSettings();if(!document.hidden)renderAllNow();};
   const turns=resolveTheme(t)!==document.documentElement.dataset.theme;
-  // The new theme opens as a circle from the button that asked for it.
-  if(turns&&document.startViewTransition&&!motionOff()){
+  // The new theme opens as a circle from the button that asked for it. Not where a phone has a
+  // sticky row on screen (Reports, Plan): Android draws those out of place meanwhile.
+  const slips=['analytics','plan'].includes(currentPage)&&matchMedia('(pointer:coarse)').matches;
+  if(turns&&!slips&&document.startViewTransition&&!motionOff()){
     const r=(from||el('themeToggle')).getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
     document.startViewTransition(paint).ready.then(()=>document.documentElement.animate(
       {clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${R}px at ${x}px ${y}px)`]},
