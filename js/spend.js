@@ -727,7 +727,7 @@ function onSpendNoteInput(){
     _catSettled=true;showSpendCat(id);learnCategory(note,id,kind);saveState();
   },CAT_AI_WAIT);
 }
-function canReadNote(note){return note.length>=3&&navigator.onLine!==false&&!!aiByok();}
+function canReadNote(note){return note.length>=3&&navigator.onLine!==false&&aiReady();}
 // A reply is a known id, or a name for a new category.
 function catFromReply(reply,kind){
   if(typeof reply==='string')return catsOfKind(kind).some(c=>c.id===reply)?reply:null;
@@ -737,8 +737,8 @@ function catFromReply(reply,kind){
 }
 async function askCatAi(note,kind){
   try{
-    const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({task:'categorise',note,kind,categories:catsOfKind(kind).map(c=>({id:c.id,label:c.label})),byok:aiByok()})});
+    const byok=aiByok(),res=await fetch('/api/ai',{method:'POST',headers:byok?{'Content-Type':'application/json'}:await signedHeaders(),
+      body:JSON.stringify({task:'categorise',note,kind,categories:catsOfKind(kind).map(c=>({id:c.id,label:c.label})),byok})});
     const data=await res.json();if(!res.ok)return null;
     const reply=data&&(data.category||(data.propose?{propose:data.propose}:null));
     _catAiCache.set(catReadKey(kind,note),reply);

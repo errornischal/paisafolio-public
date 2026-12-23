@@ -62,9 +62,12 @@ value and the exact price behind it. Every two hours `api/snapshot.js` reads the
 and scales the value by it. It never sees names, notes or entries, and its reply holds only
 counts.
 
-**Folio.** The assistant runs on AI keys each person adds in Settings. A key stays on the
-device and passes through `api/ai.js` without being stored. A backup in the account is
-optional and is encrypted with a passphrase before it leaves the device.
+**Folio.** Answers come from the keys an admin adds in Settings, Admin, Folio: several, from
+any provider, tried in order. `api/_pool.js` locks them (AES-256-GCM, with a key made from the
+server's own) before they reach the database, rests one that fails and counts each person's
+questions. Changing `SUPABASE_SERVICE_ROLE_KEY` means entering them again. Anyone may add their
+own key instead; it stays on the device and passes through `api/ai.js` without being stored.
+A backup in the account is optional and is encrypted with a passphrase first.
 
 **Sharing.** Another person can read something only after a Circle request is accepted
 and the owner chooses what to share. That access is read-only.

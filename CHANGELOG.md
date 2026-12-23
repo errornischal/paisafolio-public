@@ -2,6 +2,31 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.11.0 (Dec 23 2026): go back to an earlier version
+
+- New: Settings > Update history > Go back to an earlier version. Pick any version since 6.7.1 and the whole site returns to it in about a minute, for everyone. "Back to the newest" undoes it.
+- It needs one thing from you, once: a GitHub token for this repository. The page shows the four steps. The token is locked on the server and never shown again.
+- Going back changes files only. Records stay as they are, nothing is removed from the history, and the update history, the Android app and this page always stay the newest.
+- On an earlier version, admins see a small "Change version" button, so there is always a way forward again.
+- Versions from before the present database are left out, since they would open the old one.
+- Looks (colours, sizes, words) have their own history in the look studio, under More.
+- Checked against a copy of the repository: to 6.20.2, to 7.8.0 and back to the newest, which came out identical.
+- Database: new table site_secrets, readable only by the server.
+
+## v7.10.0 (Dec 23 2026): Folio for everyone, with a face
+
+- New: Settings > Admin > Folio. Add your own AI keys there and everyone can use Folio without a key of their own. As many keys and providers as you like.
+- They are tried from the top. When one is refused, out of credit, over its limit or not answering, the next one takes over, even halfway through an answer. The one that failed rests and is tried again later. You see how each is doing, can test it, reorder it or turn it off.
+- The keys are locked on the server and never shown again, to anyone. Only the last four characters come back.
+- You set how many questions a day each signed-in person, each visitor and everyone together can ask (40, 10 and 1,500 to start), and whether people may add their own keys.
+- Answers now appear live, as the AI writes them. You choose live, typed out or all at once, the typing speed, short or long answers, and extra instructions for Folio. "Answer speed" is gone from everyone's Settings.
+- A stop button while Folio answers. Entries and charts say "Filling it in" while they are made.
+- People with several keys of their own: when one fails, their others stand in.
+- Folio has a face. It blinks, looks where you touch, rolls while it thinks, hops when it is done and peeks from the edge of the screen. A green dot means an answer came while the chat was closed.
+- The privacy policy and terms say how the built-in AI works.
+- Database: new tables ai_keys, ai_settings and ai_usage, and three functions, readable only by the server.
+- Not yet checked with a real provider: the tests used pretend ones, since no key has been added yet.
+
 ## v7.9.0 (Dec 23 2026): Android app 2.6.0
 
 - The app now fills the whole screen: the sky on Home, the lock screen and sign-in runs behind the status bar, with no plain strip above the heading.

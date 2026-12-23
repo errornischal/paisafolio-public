@@ -120,6 +120,8 @@
 <script defer src="js/tour.js"></script>
 <script defer src="js/notify.js"></script>
 <script defer src="js/admin.js"></script>
+<script defer src="js/adminai.js"></script>
+<script defer src="js/face.js"></script>
 <script defer src="js/folio.js"></script>
 <script defer src="js/boot.js"></script>
 <link rel="stylesheet" href="css/fonts.css"/>
@@ -217,7 +219,7 @@
     </button>
     <div class="hdr-right">
       <span class="live-dot" aria-hidden="true"></span>
-      <button class="hdr-btn" id="aiHdrBtn" onclick="openAI()" aria-label="Ask Folio" title="Ask Folio" data-testid="ai-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v5M16.5 18.5h5"/></svg></button>
+      <button class="hdr-btn" id="aiHdrBtn" onclick="openAI()" aria-label="Ask Folio" title="Ask Folio" data-testid="ai-btn"><svg class="fo" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path class="fo-b" d="M12 1.2c1.8 0 2.5 1.5 3.2 3 .9 2.1 2.5 3.7 4.6 4.6 1.5.7 3 1.4 3 3.2s-1.5 2.5-3 3.2c-2.1.9-3.7 2.5-4.6 4.6-.7 1.5-1.4 3-3.2 3s-2.5-1.5-3.2-3c-.9-2.1-2.5-3.7-4.6-4.6-1.5-.7-3-1.4-3-3.2s1.5-2.5 3-3.2c2.1-.9 3.7-2.5 4.6-4.6.7-1.5 1.4-3 3.2-3z"/><g class="fo-e"><rect x="8" y="9.5" width="2.6" height="5" rx="1.3"/><rect x="13.4" y="9.5" width="2.6" height="5" rx="1.3"/></g></svg></button>
       <button class="hdr-btn hdr-search" onclick="openGlobalSearch()" aria-label="Search everything" title="Search" data-testid="global-search-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="label">Search</span><kbd>/</kbd></button>
       <button class="hdr-btn" id="privacyBtn" onclick="quickToggleBalance()" aria-label="Hide balances" title="Hide balances" data-testid="privacy-toggle"><svg id="privacyIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="hdr-btn" id="themeToggle" onclick="toggleTheme()" aria-label="Switch theme" title="Switch theme" data-testid="theme-toggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
@@ -562,7 +564,7 @@
               </div>
               <button class="s-item go" onclick="openSyncCenter()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M17.5 19H7a5 5 0 1 1 1-9.9 6 6 0 0 1 11.5 2 4 4 0 0 1-2 7.9z"/></svg><span class="s-item-name">Sync center</span></button>
               <button class="s-item go" id="verifySettingsRow" style="display:none" onclick="resendVerifyEmail(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><span class="s-item-info"><span class="s-item-name">Verify your email</span><span class="s-item-sub" id="verifySettingsSub">Not verified yet. Tap to send the link again</span></span></button>
-              <button class="s-item go" id="adminRow" style="display:none" onclick="openAdmin()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span class="s-item-name">Admin</span><span class="s-val">People, news, versions</span></button>
+              <button class="s-item go" id="adminRow" style="display:none" onclick="openAdmin()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span class="s-item-name">Admin</span><span class="s-val">People, news, Folio, versions</span></button>
               <button class="s-item go" id="studioRow" style="display:none" onclick="openStudio()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8h8M12 13h9M12 18h6"/></svg><span class="s-item-name">Look studio</span><span class="s-val">Colours, size, pages, words</span></button>
             </div>
           </section>
@@ -608,10 +610,9 @@
             <h2>Folio</h2>
             <div class="panel">
               <button class="s-item go" onclick="openAI()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v5M16.5 18.5h5"/></svg><span class="s-item-info"><span class="s-item-name">Ask Folio</span><span class="s-item-sub" id="aiStatusSub">Ask about your money</span></span></button>
-              <button class="s-item go" onclick="openAiProfiles()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3"/></svg><span class="s-item-info"><span class="s-item-name">AI models and keys</span><span class="s-item-sub" id="aiKeySub">Not set</span></span></button>
+              <button class="s-item go" id="aiKeyRow" onclick="openAiProfiles()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3M16 7l3 3"/></svg><span class="s-item-info"><span class="s-item-name">AI models and keys</span><span class="s-item-sub" id="aiKeySub">Not set</span></span></button>
               <button class="s-item" onclick="toggleAiPref('bubble')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg><span class="s-item-info"><span class="s-item-name">Floating bubble</span><span class="s-item-sub">Drag it anywhere, it sticks to the nearest edge</span></span><span class="toggle" id="tog-aiBubble" role="switch" aria-checked="false"></span></button>
-              <button class="s-item" onclick="toggleAiPref('header')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M3.5 9.5h17"/></svg><span class="s-item-info"><span class="s-item-name">Header button</span><span class="s-item-sub">The sparkle beside search</span></span><span class="toggle" id="tog-aiHeader" role="switch" aria-checked="false"></span></button>
-              <div class="s-item s-item-static s-seg wide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg><span class="s-item-name">Answer speed</span><span class="seg" id="aiSpeedSeg" role="group" aria-label="Answer speed"></span></div>
+              <button class="s-item" onclick="toggleAiPref('header')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M3.5 9.5h17"/></svg><span class="s-item-info"><span class="s-item-name">Header button</span><span class="s-item-sub">Folio, beside search</span></span><span class="toggle" id="tog-aiHeader" role="switch" aria-checked="false"></span></button>
             </div>
           </section>
           <section class="set-group">
@@ -958,11 +959,13 @@
         <button class="seg-3-btn" id="admTabOverview" role="tab" aria-controls="admOverview" onclick="adminTab('overview')">Overview</button>
         <button class="seg-3-btn" id="admTabUsers" role="tab" aria-controls="admUsers" onclick="adminTab('users')">People</button>
         <button class="seg-3-btn" id="admTabNews" role="tab" aria-controls="admNews" onclick="adminTab('news')">News</button>
+        <button class="seg-3-btn" id="admTabAi" role="tab" aria-controls="admAi" onclick="adminTab('ai')">Folio</button>
       </div>
     </div>
     <div class="modal-body">
       <p class="set-msg" id="admMsg" role="status"></p>
       <div id="admOverview" role="tabpanel" aria-labelledby="admTabOverview"></div>
+      <div id="admAi" role="tabpanel" aria-labelledby="admTabAi" hidden></div>
       <div id="admUsers" role="tabpanel" aria-labelledby="admTabUsers" hidden>
         <div class="search-box"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="admSearch" type="search" maxlength="60" placeholder="Search name or email" aria-label="Search name or email" autocomplete="off" oninput="renderAdminUsers()"/></div>
         <p class="set-hint" id="admUserCount"></p>
@@ -991,14 +994,14 @@
     <div class="modal-handle" data-drag></div>
     <div class="modal-hdr"><div class="modal-title">AI models</div><button class="modal-close" onclick="closeModal('aiProfilesModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
     <div class="modal-body">
-      <div class="bk-note">Add as many AIs as you like and pick the one Folio uses. Each chat remembers its own pick. Keys stay on this device unless you back them up below.</div>
+      <div class="bk-note">Add as many AIs as you like and pick the one Folio uses. If it stops working, the others stand in. Each chat remembers its own pick, and keys stay on this device unless you back them up below.</div>
       <div id="aiProfList"></div>
       <button class="submit-btn" onclick="openAiKey()">Add an AI</button>
-      <div class="sheet-section-lbl">Back up keys to your account</div>
+      <div id="aiVaultBox"><div class="sheet-section-lbl">Back up keys to your account</div>
       <div class="bk-note">Optional. Your keys are locked on this device with a passphrase before they leave it, so Paisafolio and its host only ever hold scrambled text. Forget the passphrase and the backup cannot be opened; just add the keys again.</div>
       <div class="form-row"><label class="form-lbl" for="aiVaultPass">Passphrase</label><input class="form-input" id="aiVaultPass" type="password" autocomplete="off" spellcheck="false" maxlength="100" placeholder="At least 8 characters"/></div>
       <div class="ai-vault-btns"><button class="ghost-btn" id="aiVaultBack" onclick="aiVaultBackup()">Back up keys</button><button class="ghost-btn" id="aiVaultRest" onclick="aiVaultRestore()">Restore keys</button></div>
-      <div class="aik-msg" id="aiVaultMsg" role="status"></div>
+      <div class="aik-msg" id="aiVaultMsg" role="status"></div></div>
     </div>
   </div>
 </div>
@@ -1007,7 +1010,7 @@
     <div class="modal-handle" data-drag></div>
     <div class="modal-hdr"><div class="modal-title" id="aiKeyTitle">Add an AI</div><button class="modal-close" onclick="closeModal('aiKeyModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
     <div class="modal-body">
-      <div class="bk-note">Folio answers with your own key from any AI provider, free or paid. The key stays on this device unless you back it up (encrypted) from AI models. Each question passes it to the provider through Paisafolio's server, which never saves it.</div>
+      <div class="bk-note" id="aiKeyAbout"></div>
       <div class="form-row"><label class="form-lbl" for="aiKeyName">Name</label><input class="form-input" id="aiKeyName" maxlength="30" autocomplete="off" placeholder="Optional, like Work"/></div>
       <div class="form-row"><label class="form-lbl" for="aiKeyProvider">Provider</label><select class="form-input" id="aiKeyProvider" onchange="aiKeyProviderChanged()"></select>
         <a class="aik-link" id="aiKeyGet" href="#" target="_blank" rel="noopener noreferrer">Get a key</a><span class="aik-note" id="aiKeyNote"></span></div>
@@ -1067,7 +1070,7 @@
       <input type="file" id="aiImgFile" accept="image/*" hidden onchange="aiImageChosen(this)"/>
       <button type="button" class="ai-attach" onclick="aiPickImage()" aria-label="Attach a photo"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></button>
       <textarea id="aiInput" maxlength="2000" rows="1" placeholder="Ask, or say what you spent" oninput="autoGrowAI()" onkeydown="onAIKey(event)" onpaste="aiPaste(event)" aria-label="Your question"></textarea>
-      <button class="ai-send" id="aiSendBtn" onclick="sendAI()" aria-label="Send"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
+      <button class="ai-send" id="aiSendBtn" onclick="sendAI()" aria-label="Send"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg><i aria-hidden="true"></i></button>
     </div>
   </div>
 </div>
@@ -1173,7 +1176,7 @@
 </div>
 <!-- ASSISTANT BUBBLE -->
 <button class="ai-bubble" id="aiBubble" aria-label="Ask Folio" title="Ask Folio">
-  <svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8L16.5 18.5l1.8-.7L19 16z"/></svg>
+  <svg class="fo" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path class="fo-b" d="M12 1.2c1.8 0 2.5 1.5 3.2 3 .9 2.1 2.5 3.7 4.6 4.6 1.5.7 3 1.4 3 3.2s-1.5 2.5-3 3.2c-2.1.9-3.7 2.5-4.6 4.6-.7 1.5-1.4 3-3.2 3s-2.5-1.5-3.2-3c-.9-2.1-2.5-3.7-4.6-4.6-1.5-.7-3-1.4-3-3.2s1.5-2.5 3-3.2c2.1-.9 3.7-2.5 4.6-4.6.7-1.5 1.4-3 3.2-3z"/><g class="fo-e"><rect x="8" y="9.5" width="2.6" height="5" rx="1.3"/><rect x="13.4" y="9.5" width="2.6" height="5" rx="1.3"/></g></svg>
 </button>
 <!-- KEYBOARD SHORTCUTS HELP -->
 <div class="modal-overlay" id="shortcutsHelp" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" aria-hidden="true">
@@ -1661,6 +1664,7 @@
     <div class="modal-hdr"><div class="modal-title">Update history</div><button class="modal-close" onclick="closeModal('updatesModal')" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div class="set-tools">
       <p class="set-hint" id="updSummary">Loading</p>
+      <a class="ghost-btn upd-back" href="/versions.html">Go back to an earlier version</a>
       <div class="search-box"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="updSearch" type="search" maxlength="60" placeholder="Search updates" aria-label="Search updates" autocomplete="off" oninput="renderUpdates()"/></div>
     </div>
     <div class="modal-body">

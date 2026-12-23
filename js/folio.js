@@ -6,8 +6,26 @@ function toggleAiPref(k){
   const now=aiPrefs();
   if(!now.bubble&&!now.header)toast('Folio is still in Settings and search','success');
 }
-function setAiSpeed(v){setAiPref('speed',v);haptic('tap');renderAiSettings();}
-// YOUR AI KEYS: several can be saved, one is active. They live on this device (not in state, so
+// HOW THE ADMIN SET FOLIO UP: whether it answers without a key, whether people may add their
+// own, and how answers appear. The last reply is kept, so the app knows before it has asked.
+const AI_SETUP_KEY='pf_ai_setup';
+let _aiSetup=null,_aiSetupAt=0,_aiSetupWait=null;
+function aiSetup(){
+  if(!_aiSetup)try{_aiSetup=JSON.parse(lsGet(AI_SETUP_KEY)||'null');}catch(e){}
+  return _aiSetup||{providers:[],shared:'',own:true,reply:'live',speed:'normal'};
+}
+// Asks again after a minute, or sooner with `now`.
+function loadAiSetup(now){
+  if(!now&&_aiSetupAt&&Date.now()-_aiSetupAt<6e4)return Promise.resolve(aiSetup());
+  return _aiSetupWait=_aiSetupWait||fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"task":"providers"}'})
+    .then(async r=>{const d=await r.json();if(!r.ok||!Array.isArray(d.providers))throw new Error('providers');
+      _aiSetup=d;_aiSetupAt=Date.now();lsSet(AI_SETUP_KEY,JSON.stringify(d));aiSyncHeader();renderAiSettings();return d;})
+    .finally(()=>{_aiSetupWait=null;});
+}
+// The built-in AI answers this person: 'all', or 'signed' for people with an account.
+function aiShared(){const s=aiSetup().shared;return s==='all'||(s==='signed'&&!!window.supabaseUser);}
+function aiReady(){return !!aiActiveProfile()||aiShared();}
+// YOUR OWN AI KEYS: several can be saved, one is active and the others stand in when it fails. They live on this device (not in state, so
 // never synced, exported or backed up), and can be backed up to the account locked with a passphrase.
 const AI_PROF_KEY='pf_ai_profiles',AI_ACT_KEY='pf_ai_active',AI_KEY_STORE='pf_ai_byok';
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
@@ -23,85 +41,111 @@ function aiProfiles(){
   return l.filter(p=>p&&p.id&&p.provider&&p.key&&p.model);
 }
 function aiProfSave(l){return lsSet(AI_PROF_KEY,JSON.stringify(l));}
-function aiActiveProfile(){const l=aiProfiles(),id=lsGet(AI_ACT_KEY);return l.find(p=>p.id===id)||l[0]||null;}
-function aiByok(){const p=aiActiveProfile();return p?{provider:p.provider,key:p.key,model:p.model}:null;}
-let _aiProviders=null,_aiKeyModels=null,_aiKeyEdit=null;
-function aiProvLabel(id){const p=(_aiProviders||[]).find(x=>x.id===id);return p?p.label:String(id||'').replace(/^./,c=>c.toUpperCase());}
+const AI_BUILT_IN='folio';   // the pick that means the built-in AI
+function aiActiveProfile(){
+  if(aiSetup().own===false)return null;
+  const l=aiProfiles(),id=lsGet(AI_ACT_KEY);
+  return id===AI_BUILT_IN&&aiShared()?null:l.find(p=>p.id===id)||l[0]||null;
+}
+function aiByok(){
+  const on=aiActiveProfile();
+  return on?[on,...aiProfiles().filter(p=>p.id!==on.id)].slice(0,5).map(p=>({provider:p.provider,key:p.key,model:p.model})):undefined;
+}
+// Proves who is asking, for the built-in AI's daily allowance.
+async function signedHeaders(){
+  let token='';try{const {data}=await sbClient.auth.getSession();token=data.session.access_token;}catch(e){}
+  return {'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};
+}
+let _aiKeyModels=null,_aiKeyEdit=null;
+function aiProvLabel(id){const p=aiSetup().providers.find(x=>x.id===id);return p?p.label:String(id||'').replace(/^./,c=>c.toUpperCase());}
 function aiProfName(p){return p.name||aiProvLabel(p.provider);}
 function aiProfLabel(p){return aiProfName(p)+' · '+p.model;}
 function aiKeyMask(k){return '••••'+String(k).slice(-4);}
-async function loadAiProviders(){
-  if(_aiProviders)return _aiProviders;
-  const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'providers'})});
-  const d=await res.json();if(!res.ok||!d||!Array.isArray(d.providers))throw new Error('providers');
-  return(_aiProviders=d.providers);
-}
 function aiKeyMsg(t,bad){const m=el('aiKeyMsg');if(m){m.textContent=t||'';m.classList.toggle('bad',!!bad);}}
 function openAiProfiles(){
   openModal('aiProfilesModal');renderAiProfiles();aiVaultMsg('');
-  loadAiProviders().then(()=>{renderAiProfiles();renderAiSettings();}).catch(()=>{});
+  loadAiSetup().then(renderAiProfiles).catch(()=>{});
 }
 function renderAiProfiles(){
   const host=el('aiProfList');if(!host)return;
   const l=aiProfiles(),act=aiActiveProfile();
-  host.innerHTML=l.length?l.map(p=>`<div class="aip${act&&act.id===p.id?' on':''}"><button class="aip-main" onclick="aiUseProfile('${jsAttr(p.id)}')" aria-pressed="${act&&act.id===p.id}"><span class="aip-dot"></span><span class="aip-txt"><b>${esc(aiProfName(p))}</b><span>${esc(p.model)} · ${esc(aiKeyMask(p.key))}</span></span></button><button class="link-btn" onclick="openAiKey('${jsAttr(p.id)}')">Edit</button></div>`).join('')
-    :`<div class="aip-empty">No AI added yet. Add one to start using Folio.</div>`;
+  const built=aiShared()?`<div class="aip${act?'':' on'}"><button class="aip-main" onclick="aiUseProfile('${AI_BUILT_IN}')" aria-pressed="${!act}"><span class="aip-dot"></span><span class="aip-txt"><b>Built in</b><span>Nothing to set up</span></span></button></div>`:'';
+  host.innerHTML=built+(l.length?l.map(p=>`<div class="aip${act&&act.id===p.id?' on':''}"><button class="aip-main" onclick="aiUseProfile('${jsAttr(p.id)}')" aria-pressed="${act&&act.id===p.id}"><span class="aip-dot"></span><span class="aip-txt"><b>${esc(aiProfName(p))}</b><span>${esc(p.model)} · ${esc(aiKeyMask(p.key))}</span></span></button><button class="link-btn" onclick="openAiKey('${jsAttr(p.id)}')">Edit</button></div>`).join('')
+    :built?'':`<div class="aip-empty">No AI added yet. Add one to start using Folio.</div>`);
+  el('aiVaultBox').hidden=!l.length&&!window.supabaseUser;
 }
 function aiUseProfile(id){
-  if(!aiProfiles().some(p=>p.id===id))return;
+  if(id!==AI_BUILT_IN&&!aiProfiles().some(p=>p.id===id))return;
   lsSet(AI_ACT_KEY,id);
   if(aiChatId){const c=aiChatById(aiChatId);if(c){c.pid=id;aiChatDirty(c.id);aiChatsStore();}}
   haptic('tap');renderAiProfiles();renderAiSettings();aiSyncHeader();
 }
-async function openAiKey(id){
-  _aiKeyEdit=id||null;
-  const cur=id?aiProfiles().find(p=>p.id===id):null;
+// The same sheet adds a person's own key and, from the admin panel, a key for everyone
+// (`site` is that saved key, or {} for a new one). Those are checked and kept by the server.
+let _aiKeySite=null;
+async function openAiKey(id,site){
+  _aiKeyEdit=id||null;_aiKeySite=site||null;
+  const cur=site?(site.id?site:null):id?aiProfiles().find(p=>p.id===id):null;
   openModal('aiKeyModal');
   el('aiKeyTitle').textContent=cur?'Edit AI':'Add an AI';
+  el('aiKeyAbout').textContent=site?'Folio uses this key for everyone who has not added their own. It is locked on the server and never shown again, to you or anyone.'
+    :'Folio answers with your own key from any AI provider, free or paid. The key stays on this device unless you back it up, locked, from AI models. Each question passes it to the provider through Paisafolio\u2019s server, which never saves it.';
   el('aiKeyName').value=cur&&cur.name||'';
-  el('aiKeyInput').value=cur?cur.key:'';
+  el('aiKeyInput').value=cur&&cur.key||'';
+  el('aiKeyInput').placeholder=site&&cur?'Saved, ends in '+cur.tail+'. Leave empty to keep it':'Paste your key';
   el('aiKeyRemove').style.display=cur?'':'none';
   _aiKeyModels=null;el('aiKeyModelRow').style.display='none';el('aiKeySave').style.display='none';aiKeyMsg('');
   const sel=el('aiKeyProvider');
   try{
-    const list=await loadAiProviders();
+    const list=(await loadAiSetup()).providers,have=site?_adminAi?_adminAi.keys:[]:aiProfiles();
     sel.innerHTML=list.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('');
-    sel.value=cur?cur.provider:(list.find(p=>!aiProfiles().some(x=>x.provider===p.id))||list[0]).id;
+    sel.value=cur?cur.provider:(list.find(p=>p.id==='gemini'&&!have.length)||list.find(p=>!have.some(x=>x.provider===p.id))||list[0]).id;
     aiKeyProviderChanged(true);
     if(cur)checkAiKey(cur.model);
   }catch(e){aiKeyMsg('Could not load the provider list. Check your connection.',true);}
 }
 function aiKeyProviderChanged(keep){
-  const p=(_aiProviders||[]).find(x=>x.id===el('aiKeyProvider').value);
-  const a=el('aiKeyGet');if(a){a.href=p&&p.console||'#';a.style.display=p&&p.console?'':'none';}
-  const n=el('aiKeyNote');if(n)n.textContent=p&&p.note||'';
+  const p=aiSetup().providers.find(x=>x.id===el('aiKeyProvider').value),a=el('aiKeyGet');
+  a.href=p&&p.console||'#';a.style.display=p&&p.console?'':'none';
+  el('aiKeyNote').textContent=p&&p.note||'';
   if(!keep)aiKeyEdited();
 }
 function aiKeyEdited(){_aiKeyModels=null;el('aiKeyModelRow').style.display='none';el('aiKeySave').style.display='none';aiKeyMsg('');}
+async function aiModelsOf(provider,key){
+  if(_aiKeySite)return (await adminApi('aiModels',key?{provider,key}:{id:_aiKeySite.id})).models;
+  let r,d=null;
+  try{r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'models',byok:{provider,key}})});d=await r.json();}
+  catch(e){throw new Error('Could not reach the server. Check your connection.');}
+  if(!r.ok||!Array.isArray(d.models))throw new Error(d.error||'Could not check that key.');
+  return d.models;
+}
 async function checkAiKey(want){
-  const provider=el('aiKeyProvider').value,key=(el('aiKeyInput').value||'').trim();
-  if(key.length<8){aiKeyMsg('Paste your API key first.',true);return;}
-  const btn=el('aiKeyCheck');btn.disabled=true;aiKeyMsg('Checking…');
+  const provider=el('aiKeyProvider').value,key=el('aiKeyInput').value.trim(),kept=_aiKeySite&&_aiKeySite.id&&_aiKeySite.provider===provider&&!key;
+  if(!kept&&key.length<8){aiKeyMsg('Paste your API key first.',true);return;}
+  const btn=el('aiKeyCheck');btn.disabled=true;aiKeyMsg('Checking');
   try{
-    const res=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'models',byok:{provider,key}})});
-    let d=null;try{d=await res.json();}catch(e){}
-    if(!res.ok||!d||!Array.isArray(d.models)){aiKeyMsg((d&&d.error)||'Could not check that key.',true);return;}
-    if(!d.models.length){aiKeyMsg('That key works, but it has no chat models.',true);return;}
-    _aiKeyModels=d.models;
-    const p=(_aiProviders||[]).find(x=>x.id===provider)||{};
-    const ids=d.models.map(m=>m.id);
-    const pick=(want&&ids.includes(want)&&want)||(p.suggest||[]).find(x=>ids.includes(x))||(d.models.find(m=>m.free)||d.models[0]).id;
-    el('aiKeyModel').innerHTML=d.models.map(m=>`<option value="${esc(m.id)}">${esc(m.label&&m.label!==m.id?m.label+' ('+m.id+')':m.id)}${m.free?' · free':''}</option>`).join('');
+    const list=await aiModelsOf(provider,key);
+    if(!list.length){aiKeyMsg('That key works, but it has no chat models.',true);return;}
+    _aiKeyModels=list;
+    const p=aiSetup().providers.find(x=>x.id===provider)||{},ids=list.map(m=>m.id);
+    const pick=(want&&ids.includes(want)&&want)||(p.suggest||[]).find(x=>ids.includes(x))||(list.find(m=>m.free)||list[0]).id;
+    el('aiKeyModel').innerHTML=list.map(m=>`<option value="${esc(m.id)}">${esc(m.label&&m.label!==m.id?m.label+' ('+m.id+')':m.id)}${m.free?', free':''}</option>`).join('');
     el('aiKeyModel').value=pick;
     el('aiKeyModelRow').style.display='';el('aiKeySave').style.display='';
-    aiKeyMsg('Key works. '+d.models.length+' model'+(d.models.length===1?'':'s')+' available.');
-  }catch(e){aiKeyMsg('Could not reach the server. Check your connection.',true);}
+    aiKeyMsg('Key works. '+plural(list.length,'model')+' to choose from.');
+  }catch(e){aiKeyMsg(e.message,true);}
   finally{btn.disabled=false;}
 }
-function saveAiKey(){
-  const provider=el('aiKeyProvider').value,key=(el('aiKeyInput').value||'').trim(),model=el('aiKeyModel').value;
-  const name=(el('aiKeyName').value||'').trim().slice(0,30);
+async function saveAiKey(){
+  const provider=el('aiKeyProvider').value,key=el('aiKeyInput').value.trim(),model=el('aiKeyModel').value,name=el('aiKeyName').value.trim().slice(0,30);
   if(!_aiKeyModels||!model){aiKeyMsg('Check the key first.',true);return;}
+  if(_aiKeySite){
+    const b=el('aiKeySave');b.disabled=true;
+    const ok=await adminDo('saveAiKey',{id:_aiKeySite.id,provider,key,model,name});
+    b.disabled=false;el('aiKeyInput').value=ok?'':key;
+    if(ok){haptic('success');closeModal('aiKeyModal');toast('AI saved for everyone','success');loadAdminAi();loadAiSetup(true).catch(()=>{});}
+    return;
+  }
   const l=aiProfiles();let p=_aiKeyEdit&&l.find(x=>x.id===_aiKeyEdit);
   if(p)Object.assign(p,{provider,key,model,name:name||undefined});
   else{p={id:uid(),provider,key,model};if(name)p.name=name;l.push(p);}
@@ -111,6 +155,7 @@ function saveAiKey(){
   haptic('success');closeModal('aiKeyModal');renderAiProfiles();renderAiSettings();aiSyncHeader();toast('AI saved','success');
 }
 async function removeAiKey(){
+  if(_aiKeySite){adminRemoveAi(_aiKeySite.id);return;}
   const p=aiProfiles().find(x=>x.id===_aiKeyEdit);if(!p)return;
   if(!await askConfirm({title:'Delete this AI?',message:'The key is removed from this device. Past chats stay.',confirmText:'Delete'}))return;
   aiProfSave(aiProfiles().filter(x=>x.id!==p.id));
@@ -187,12 +232,8 @@ function renderAiSettings(){
   if(tb){tb.className='toggle'+(p.bubble?' on':'');tb.setAttribute('aria-checked',p.bubble?'true':'false');}
   const th=el('tog-aiHeader');
   if(th){th.className='toggle'+(p.header?' on':'');th.setAttribute('aria-checked',p.header?'true':'false');}
-  const seg=el('aiSpeedSeg');
-  if(seg){
-    seg.innerHTML=[['instant','Instant'],['fast','Fast'],['normal','Normal'],['slow','Slow']]
-      .map(([v,l])=>`<button class="seg-3-btn${p.speed===v?' on':''}" onclick="event.stopPropagation();setAiSpeed('${jsAttr(v)}')">${l}</button>`).join('');
-  }
-  const ks=el('aiKeySub');if(ks)ks.textContent=aiByok()?aiKeyLabel():'Not set. Folio needs a key from any AI provider';
+  el('aiKeyRow').style.display=aiSetup().own===false?'none':'';
+  el('aiKeySub').textContent=aiActiveProfile()?aiKeyLabel():aiShared()?'Folio is ready. Your own key is optional':'Not set. Folio needs a key from any AI provider';
   const sub=el('aiStatusSub');
   if(sub){aiChatsInit();sub.textContent=aiChats.length?aiChats.length+' saved conversation'+(aiChats.length===1?'':'s'):'Ask about anything in the app';}
 }
@@ -205,7 +246,6 @@ function aiPrefs(){
   return {
     bubble: p.bubble !== false,          // shown unless turned off
     header: p.header !== false,
-    speed:  p.speed || 'normal',
     side:   p.side === 'left' ? 'left' : 'right',
     y:      typeof p.y === 'number' ? p.y : 0.62,   // fraction of the viewport
   };
@@ -239,7 +279,7 @@ function bubbleAnchor(side, yFrac){
 }
 // How far a tucked bubble sits past the edge.
 function tuckOffset(){
-  return bubbleSize().w * 0.66 * (aiPrefs().side === 'left' ? -1 : 1);
+  return bubbleSize().w * 0.5 * (aiPrefs().side === 'left' ? -1 : 1);
 }
 function paintBubble(){
   const b = el('aiBubble'); if (!b) return;
@@ -299,11 +339,11 @@ function untuckBubble(){
 function setupAiBubble(){
   const b = el('aiBubble'); if (!b || b._wired) return;
   b._wired = true;
-  let grabX = 0, grabY = 0, baseX = 0, baseY = 0, moved = false, id = null;
+  let lastX = 0, grabX = 0, grabY = 0, baseX = 0, baseY = 0, moved = false, id = null;
   const onDown = (e) => {
     id = e.pointerId;
     b.setPointerCapture(id);
-    grabX = e.clientX; grabY = e.clientY;
+    lastX = grabX = e.clientX; grabY = e.clientY;
     baseX = _bubX; baseY = _bubY;
     moved = false;
     clearTimeout(_aiTuckTimer);
@@ -319,6 +359,8 @@ function setupAiBubble(){
     if (!moved && Math.hypot(dx, dy) < 6) return;
     moved = true;
     const { w, h } = bubbleSize();
+    if (!motionOff()) b.style.setProperty('--tilt', Math.max(-22, Math.min(22, (e.clientX - lastX) * 1.6)).toFixed(1) + 'deg');
+    lastX = e.clientX;
     _bubX = Math.max(-w * 0.35, Math.min(window.innerWidth - w * 0.65, baseX + dx));
     _bubY = Math.max(60, Math.min(window.innerHeight - h - 70, baseY + dy));
     paintBubble();
@@ -328,6 +370,7 @@ function setupAiBubble(){
     try { b.releasePointerCapture(id); } catch (err) {}
     id = null;
     b.classList.remove('dragging');
+    b.style.setProperty('--tilt', '0deg');
     // Open on click, not pointerup: the synthetic click would land on the new overlay and close it.
     if (!moved) { scheduleAiTuck(); return; }
     // Magnet: whichever side the middle of the bubble ended up nearest.
@@ -644,9 +687,10 @@ function fitSnapshot(snap){
 }
 
 function openAI(){
+  document.documentElement.classList.remove('fo-new');
   aiChatsInit();aiCloseDrawer();aiCloseModelMenu();
   renderAIThread();aiSyncHeader();
-  loadAiProviders().then(aiSyncHeader).catch(()=>{});
+  loadAiSetup().then(()=>{if(!aiThread.length)renderAIThread();}).catch(()=>{});
   aiPullSoon();
   openModal('aiModal');
   // No auto-focus: the keyboard would cover the suggestions.
@@ -661,51 +705,84 @@ function aiAsk(q){
   if(inp)inp.value=q;
   sendAI();
 }
+// Set while an answer is on its way; stopping keeps what has been written.
+let _aiStop=null;
+function stopAI(){if(_aiStop)_aiStop.abort();finishAiReveal();}
+const aiTell=t=>aiThread.push({role:'model',error:true,...t});
 async function sendAI(){
-  if(aiBusy)return;
-  const inp=el('aiInput');
-  const q=(inp.value||'').trim();
-  const img=aiImage;
+  if(aiBusy){stopAI();return;}
+  const inp=el('aiInput'),q=inp.value.trim(),img=aiImage;
   if(!q&&!img)return;
   inp.value='';autoGrowAI();aiImage=null;syncAiImageRow();
   aiThread.push({role:'user',text:q,img:img?img.thumb:null});
-  const byok=aiByok();
-  if(!byok){aiThread.push({role:'model',text:'Folio needs your AI key.',error:true,setup:true,detail:'Add a key from any AI provider (Google Gemini, OpenAI, Claude, Groq and more). Free keys work.'});renderAIThread();return;}
-  aiBusy=true;
+  const byok=aiByok(),set=aiSetup();
+  if(!byok&&!set.shared&&_aiSetupAt){
+    aiTell(set.own===false?{text:'Folio is not available right now.'}:{text:'Folio needs an AI key.',setup:true,detail:'Add a key from any AI provider (Google Gemini, OpenAI, Claude, Groq and more). Free keys work.'});
+    renderAIThread();return;
+  }
+  aiBusy=true;_aiStop=new AbortController();folioBusy(true);
   renderAIThread(true);
+  let msg=null;
   try{
     const res=await fetch('/api/ai',{
-      method:'POST',headers:{'Content-Type':'application/json'},
+      method:'POST',headers:byok?{'Content-Type':'application/json'}:await signedHeaders(),signal:_aiStop.signal,
       body:JSON.stringify({
         message:q,
         image:img?{mime:img.mime,data:img.data}:undefined,
         snapshot:fitSnapshot(aiSnapshot()),
         // Everything before this turn, so follow-ups have something to attach to.
         history:aiThread.slice(0,-1).slice(-12).map(t=>({role:t.role,text:(t.img?'[sent a photo] ':'')+aiHistoryText(t)})).filter(t=>t.text.trim()),
-        byok,
+        byok,live:set.reply==='live',
       }),
     });
-    let data=null;try{data=await res.json();}catch(e){}
-    if(!res.ok||!data||data.error){
-      aiThread.push({role:'model',text:(data&&data.error)||'Could not reach Folio.',
-                     error:true,setup:!!(data&&data.setup),detail:data&&data.detail});
+    if(res.ok&&/ndjson/.test(res.headers.get('content-type')||'')){
+      aiThread.push(msg={role:'model',text:'',shown:0});
+      await readLiveAnswer(res,msg);
     }else{
-      const pb=parseAiBlocks(data.text||'');
-      aiThread.push({role:'model',text:pb.text||(pb.blocks.length?'':'No answer came back.'),blocks:pb.blocks,shown:0});
-      aiBusy=false;
-      await revealAnswer(aiThread[aiThread.length-1]);
-      renderAIThread();
-      haptic('tap');
-      return;
+      const d=await res.json().catch(()=>({}));
+      if(!res.ok||d.error)aiTell({text:d.error||'Could not reach Folio.',setup:!!d.setup,signIn:!!d.signIn,detail:d.detail});
+      else{aiThread.push(msg={role:'model',text:'',shown:0});aiFinish(msg,d.text);await revealAnswer(msg);}
     }
   }catch(e){
-    aiThread.push({role:'model',
-      text:navigator.onLine?'Could not reach Folio.':'You are offline. Folio needs a connection.',
-      error:true});
+    if(msg&&msg.text)aiFinish(msg,msg.text);
+    else{if(msg)aiThread.splice(aiThread.indexOf(msg),1);
+      aiTell({text:e.name==='AbortError'?'Stopped.':e.said||(navigator.onLine?'Could not reach Folio.':'You are offline. Folio needs a connection.')});}
   }
-  aiBusy=false;
-  renderAIThread();
-  haptic('tap');
+  aiBusy=false;_aiStop=null;
+  if(msg){delete msg.shown;delete msg.filling;}
+  renderAIThread();haptic('tap');folioDone();
+}
+// The whole reply, split into its words and the entries and charts it proposes.
+function aiFinish(msg,text){
+  const pb=parseAiBlocks(text);
+  msg.text=pb.text||(pb.blocks.length?'':'No answer came back.');msg.blocks=pb.blocks;
+}
+// What can be shown of an answer still being written: entries and charts wait until it is whole.
+function aiSoFar(raw){return raw.replace(/```[ \t]*folio-(?:action|chart)[\s\S]*?(?:```|$)/g,'').replace(/`{1,3}[ \t]*[a-z-]*$/,'').trimEnd();}
+// One JSON object per line: {t} more words, {again} starts over, {done,text} the whole, {error}.
+async function readLiveAnswer(res,msg){
+  const from=res.body.getReader(),read=new TextDecoder();
+  let left='',raw='',whole=null,ended=false;
+  const drawn=revealLive(msg,()=>ended);
+  try{
+    for(;;){
+      const {done,value}=await from.read();if(done)break;
+      const lines=(left+read.decode(value,{stream:true})).split('\n');left=lines.pop();
+      for(const l of lines){
+        if(!l)continue;
+        const o=JSON.parse(l);
+        if(o.t){raw+=o.t;msg.text=aiSoFar(raw);const filling=(raw.match(/```/g)||[]).length%2===1&&/```[ \t]*folio-[^`]*$/.test(raw);if(filling!==!!msg.filling){msg.filling=filling;renderAIThread();}}
+        else if(o.again){raw='';msg.text='';msg.shown=0;}
+        else if(o.done)whole=o.text;
+        else if(o.error)throw Object.assign(new Error(o.error),{said:o.error});
+      }
+    }
+    if(whole==null&&!raw)throw new Error('cut off');
+    const pb=parseAiBlocks(whole==null?raw:whole);
+    msg.text=pb.text;msg.blocks=pb.blocks;
+    ended=true;await drawn;
+    if(!pb.text&&!pb.blocks.length)msg.text='No answer came back.';
+  }finally{ended=true;}
 }
 // FOLIO CONVERSATIONS
 // Every chat is kept on this device (per account) and, when the account has the ai_chats table,
@@ -752,7 +829,7 @@ function aiChatPersist(){
   let c=aiChatId&&aiChatById(aiChatId);
   if(!c){
     const p=aiActiveProfile();
-    c={id:uid(),title:aiAutoTitle(aiThread),pinned:false,created:Date.now(),updated:Date.now(),pid:p&&p.id||null,msgs:aiThread};
+    c={id:uid(),title:aiAutoTitle(aiThread),pinned:false,created:Date.now(),updated:Date.now(),pid:p?p.id:AI_BUILT_IN,msgs:aiThread};
     aiChats.unshift(c);aiChatId=c.id;
   }
   c.msgs=aiThread;c.updated=Date.now();
@@ -770,7 +847,7 @@ function aiOpenChat(id){
   const c=aiChatById(id);if(!c)return;
   clearTimeout(_aiSaveT);aiChatPersist();
   aiChatId=c.id;aiThread=c.msgs;_aiMenuId=null;_aiRenId=null;
-  if(c.pid&&aiProfiles().some(p=>p.id===c.pid))lsSet(AI_ACT_KEY,c.pid);
+  if(c.pid&&(c.pid===AI_BUILT_IN?aiShared():aiProfiles().some(p=>p.id===c.pid)))lsSet(AI_ACT_KEY,c.pid);
   aiCloseDrawer();renderAIThread();haptic('tap');
 }
 function aiRenameCurrent(){
@@ -857,8 +934,9 @@ function aiStartRename(id){_aiRenId=id;_aiMenuId=null;aiRenderDrawer();}
 function aiSyncHeader(){
   const c=aiChatId&&aiChatById(aiChatId),t=el('aiTitle');
   if(t){t.textContent=c?c.title:'Folio';t.disabled=!c;}
-  const p=aiActiveProfile(),m=el('aiModelPill');
-  if(m){m.textContent=p?aiProfLabel(p):'Add an AI';m.classList.toggle('none',!p);}
+  const p=aiActiveProfile(),m=el('aiModelPill'),fixed=aiSetup().own===false;
+  m.textContent=p?aiProfLabel(p):aiShared()?'Built in':fixed?'':aiSetup().shared?'Sign in to use it':'Add an AI';
+  m.classList.toggle('none',!aiReady());m.disabled=fixed;
 }
 function aiToggleModelMenu(e){
   if(e)e.stopPropagation();
@@ -866,7 +944,8 @@ function aiToggleModelMenu(e){
   if(!m.hidden){aiCloseModelMenu();return;}
   aiCloseDrawer();
   const act=aiActiveProfile();
-  m.innerHTML=aiProfiles().map(p=>`<button class="${act&&act.id===p.id?'on':''}" onclick="aiPickModel('${jsAttr(p.id)}')"><b>${esc(aiProfName(p))}</b><span>${esc(p.model)}</span></button>`).join('')
+  m.innerHTML=(aiShared()?`<button class="${act?'':'on'}" onclick="aiPickModel('${AI_BUILT_IN}')"><b>Built in</b><span>Nothing to set up</span></button>`:'')
+    +aiProfiles().map(p=>`<button class="${act&&act.id===p.id?'on':''}" onclick="aiPickModel('${jsAttr(p.id)}')"><b>${esc(aiProfName(p))}</b><span>${esc(p.model)}</span></button>`).join('')
     +`<button class="more" onclick="aiCloseModelMenu();openAiProfiles()">Manage AIs…</button>`;
   m.hidden=false;el('aiModelPill').setAttribute('aria-expanded','true');
   setTimeout(()=>document.addEventListener('click',aiCloseModelMenu,{once:true}),0);
@@ -928,56 +1007,69 @@ function autoGrowAI(){
 function onAIKey(e){
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAI();}
 }
-// Reveal speed for a whole answer (not real streaming); Instant skips it.
-const AI_SPEEDS={instant:0,fast:9,normal:20,slow:38};   // ms between chunks
-function aiRevealDelay(){
-  const s=aiPrefs().speed;
-  return AI_SPEEDS[s]!==undefined?AI_SPEEDS[s]:AI_SPEEDS.normal;
-}
+// HOW ANSWERS APPEAR. The admin picks: live as they are written, typed out, or all at once.
+const AI_SPEEDS={fast:9,normal:20,slow:38};   // ms between words when typed out
 let _aiRevealStop=false;
+// Cut mid-way, bold text is closed early rather than showing its stars.
+function aiCut(m){const t=m.text.slice(0,m.shown).replace(/\*$/,'');return (t.match(/\*\*/g)||[]).length%2?/\*\*$/.test(t)?t.slice(0,-2):t+'**':t;}
+// Redraws only the last message, so a long chat stays smooth.
+function drawReveal(msg){
+  const host=el('aiThread'),last=host.querySelector('.revealing');
+  if(!last){renderAIThread();return;}
+  const low=host.scrollHeight-host.scrollTop-host.clientHeight<60;
+  last.innerHTML=mdLite(aiCut(msg));if(low)host.scrollTop=host.scrollHeight;
+}
 function revealAnswer(msg){
-  const delay=aiRevealDelay();
-  if(delay===0||motionOff()){msg.shown=msg.text.length;return Promise.resolve();}
+  const {reply,speed}=aiSetup();
+  if(reply==='once'||motionOff()){msg.shown=msg.text.length;return Promise.resolve();}
   _aiRevealStop=false;
-  return new Promise(resolve=>{
-    const total=msg.text.length;
-    // Whole words per step. Only the last message is redrawn, so a long chat stays smooth.
+  return new Promise(done=>{
     const step=()=>{
-      if(_aiRevealStop){msg.shown=total;renderAIThread();resolve();return;}
-      let next=msg.text.indexOf(' ',msg.shown+1);
-      if(next===-1)next=total;
-      msg.shown=Math.min(total,next+1);
-      const host=el('aiThread'),last=host&&host.lastElementChild;
-      if(msg.shown<total&&last&&last.classList.contains('revealing')){const low=host.scrollHeight-host.scrollTop-host.clientHeight<60;last.innerHTML=mdLite(msg.text.slice(0,msg.shown));if(low)host.scrollTop=host.scrollHeight;}
-      else renderAIThread();
-      if(msg.shown>=total){resolve();return;}
-      setTimeout(step,delay);
+      const total=msg.text.length,next=msg.text.indexOf(' ',msg.shown+1);
+      msg.shown=_aiRevealStop||next<0?total:next+1;
+      if(msg.shown>=total){done();return;}
+      drawReveal(msg);setTimeout(step,AI_SPEEDS[speed]||AI_SPEEDS.normal);
     };
-    setTimeout(step,delay);
+    step();
+  });
+}
+// Words arrive in lumps; this lets them out evenly, faster the further behind it is.
+function revealLive(msg,ended){
+  _aiRevealStop=motionOff();
+  return new Promise(done=>{
+    const step=()=>{
+      const total=msg.text.length,behind=total-msg.shown;
+      if(ended()&&(behind<=0||_aiRevealStop)){msg.shown=total;done();return;}
+      if(behind>0){msg.shown=_aiRevealStop?total:Math.min(total,msg.shown+Math.max(3,Math.ceil(behind/9)));drawReveal(msg);}
+      setTimeout(step,33);
+    };
+    step();
   });
 }
 // Tapping the thread while it unrolls shows the rest at once.
 function finishAiReveal(){_aiRevealStop=true;}
 function renderAIThread(thinking){
   const host=el('aiThread');if(!host)return;
-  const send=el('aiSendBtn');if(send)send.disabled=aiBusy;
+  const send=el('aiSendBtn');send.classList.toggle('stop',aiBusy);send.setAttribute('aria-label',aiBusy?'Stop':'Send');
   if(!aiThread.length&&!thinking){
-    host.innerHTML=`<div class="ai-intro"><div class="ai-scene"><div class="scene" aria-hidden="true"></div><div class="front-ridge" aria-hidden="true"></div><h3>Ask about your money, or tell me what happened</h3></div>`
+    host.innerHTML=`<div class="ai-intro"><div class="ai-scene"><div class="scene" aria-hidden="true"></div><div class="front-ridge" aria-hidden="true"></div>${folioMark(44)}<h3>Ask about your money, or tell me what happened</h3></div>`
       +`<p>Say what you spent, lent, bought or sold, or send a photo of a receipt. I fill in the entry and you check it before it is saved.</p>`
       +`<div class="ai-chips">${AI_SUGGESTIONS.map(s=>`<button class="ai-chip" onclick="aiAsk(${JSON.stringify(s).replace(/"/g,'&quot;')})">${esc(s)}</button>`).join('')}</div>`
-      +`<p class="ai-privacy">To answer, a summary of your figures goes to the AI service you chose, through this app\u2019s server. The app does not keep it there.</p></div>`;
+      +`<p class="ai-privacy">To answer, a summary of your figures goes to ${aiActiveProfile()?'the AI service you chose':'an outside AI service'}, through this app\u2019s server. The app does not keep it there.</p></div>`;
     fillScenes();
     return;
   }
   let html=aiThread.map((t,mi)=>{
     if(t.role==='user')return (t.img?`<img class="ai-msg-img" src="${t.img}" alt="Your photo"/>`:'')+(t.text?`<div class="ai-msg user">${esc(t.text)}</div>`:'');
-    if(t.error)return `<div class="ai-msg err">${esc(t.text)}${t.detail?`<span class="ai-err-detail">${esc(t.detail)}</span>`:''}${t.setup?`<button class="ai-open" onclick="closeModal('aiModal');openAiKey()">Add your AI key${svgIcon('chevron',14)}</button>`:''}</div>`;
-    const revealing=t.shown!==undefined&&t.shown<t.text.length;
-    const body=revealing?t.text.slice(0,t.shown):t.text;
+    if(t.error)return `<div class="ai-msg err">${esc(t.text)}${t.detail?`<span class="ai-err-detail">${esc(t.detail)}</span>`:''}${t.setup?`<button class="ai-open" onclick="closeModal('aiModal');openAiKey()">Add your AI key${svgIcon('chevron',14)}</button>`:''}${t.signIn&&!window.supabaseUser?`<button class="ai-open" onclick="closeModal('aiModal');openAuthModal()">Sign in${svgIcon('chevron',14)}</button>`:''}</div>`;
+    // `shown` is there while an answer is still coming in.
+    const revealing=t.shown!==undefined;
+    const body=revealing?aiCut(t):t.text;
     const extra=!revealing&&t.blocks&&t.blocks.length?aiBlocksHtml(mi,t):'';
     return (body.trim()?`<div class="ai-msg model${revealing?' revealing':''}">${mdLite(body)}</div>`:'')+extra;
   }).join('');
-  if(thinking)html+=`<div class="ai-msg model thinking"><span></span><span></span><span></span></div>`;
+  const at=aiThread[aiThread.length-1];
+  if(thinking||(aiBusy&&(!at.text||at.filling)))html+=`<div class="ai-msg model thinking" role="status">${folioMark(24)}<span>${at.filling?'Filling it in':'Reading your figures'}</span></div>`;
   host.innerHTML=html;
   mountAiCharts(host);
   host.scrollTop=host.scrollHeight;

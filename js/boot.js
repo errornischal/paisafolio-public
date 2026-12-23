@@ -99,7 +99,7 @@ async function init(){
   try{pruneCustomCats();}catch(e){}
     restorePage();
   updateCurrLabels();renderAll();renderCurrGrid();renderSettings();updateSyncLabel();
-  bindRangeRow();setupRidge();setupSceneParallax(el('hero'));bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();setupPullRefresh();watchSwitchRows();setupModalDrag();setupAiBubble();syncAiEntryPoints();setupAuthKeyListeners();
+  bindRangeRow();setupRidge();setupSceneParallax(el('hero'));bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();setupPullRefresh();watchSwitchRows();setupModalDrag();setupAiBubble();setupFace();syncAiEntryPoints();setupFace();setTimeout(()=>loadAiSetup().catch(()=>{}),4000);setupAuthKeyListeners();
   document.addEventListener('click',()=>{document.querySelectorAll('.custom-select-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.custom-select-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.ccy-sel-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.ccy-sel-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.coin-suggestions').forEach(s=>s.style.display='none');},{passive:true});
   // In the Android app the native splash covers boot; tell it we're painted.
   if(NATIVE){const sp=el('splash');if(sp)sp.remove();requestAnimationFrame(()=>nativeCall('ready'));syncAppUpdRow();setTimeout(()=>checkAppUpdate(false),5000);}

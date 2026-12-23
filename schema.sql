@@ -1178,3 +1178,85 @@ revoke all on public.site_look from anon, authenticated;
 create index if not exists site_look_created_by_idx on public.site_look (created_by);
 -- This project gives the server no rights on a new table by itself.
 grant select, insert on public.site_look to service_role;
+
+-- FOLIO'S BUILT-IN AI. Keys the admin adds in the app, tried in order. `secret` is locked by
+-- the server (AES-256-GCM) before it gets here. All three tables are for the server only.
+create table if not exists public.ai_keys (
+  id bigint generated always as identity primary key,
+  provider text not null check (char_length(provider) <= 40),
+  name text not null default '' check (char_length(name) <= 30),
+  model text not null check (char_length(model) between 1 and 160),
+  secret text not null check (char_length(secret) <= 1200),
+  tail text not null default '' check (char_length(tail) <= 4),
+  position integer not null default 0,
+  active boolean not null default true,
+  uses bigint not null default 0,
+  fails integer not null default 0,
+  last_ok timestamptz,
+  last_error text not null default '',
+  last_error_at timestamptz,
+  rest_until timestamptz,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.ai_settings (
+  id boolean primary key default true check (id),
+  data jsonb not null default '{}'::jsonb check (pg_column_size(data) < 16384),
+  updated_at timestamptz not null default now()
+);
+-- Questions per person per day; `who` is an account id, a hashed address, or 'all'.
+create table if not exists public.ai_usage (
+  day date not null,
+  who text not null check (char_length(who) <= 80),
+  n integer not null default 0,
+  primary key (day, who)
+);
+alter table public.ai_keys enable row level security;
+alter table public.ai_settings enable row level security;
+alter table public.ai_usage enable row level security;
+revoke all on public.ai_keys, public.ai_settings, public.ai_usage from anon, authenticated;
+grant select, insert, update, delete on public.ai_keys, public.ai_settings, public.ai_usage to service_role;
+
+-- Takes one question from today's allowance: 'ok', or who has run out ('you' or 'all').
+create or replace function public.ai_take(p_who text, p_max integer, p_all integer) returns text
+language plpgsql set search_path = '' as $$
+declare d date := (now() at time zone 'Asia/Kathmandu')::date;
+begin
+  delete from public.ai_usage where day < d - 60;
+  if coalesce((select n from public.ai_usage where day = d and who = 'all'), 0) >= p_all then return 'all'; end if;
+  insert into public.ai_usage as u (day, who, n) select d, p_who, 1 where p_max > 0
+    on conflict (day, who) do update set n = u.n + 1 where u.n < p_max;
+  if not found then return 'you'; end if;
+  insert into public.ai_usage as u (day, who, n) values (d, 'all', 1) on conflict (day, who) do update set n = u.n + 1;
+  return 'ok';
+end $$;
+-- A question nobody could answer does not count.
+create or replace function public.ai_give_back(p_who text) returns void
+language sql set search_path = '' as $$
+  update public.ai_usage set n = greatest(n - 1, 0)
+  where day = (now() at time zone 'Asia/Kathmandu')::date and who in (p_who, 'all');
+$$;
+-- How a key did. Each failure in a row doubles its rest, up to six hours.
+create or replace function public.ai_key_result(p_id bigint, p_ok boolean, p_error text default '', p_rest integer default 0) returns void
+language sql set search_path = '' as $$
+  update public.ai_keys set
+    uses = uses + p_ok::int,
+    last_ok = case when p_ok then now() else last_ok end,
+    fails = case when p_ok then 0 when p_rest > 0 then least(fails + 1, 12) else fails end,
+    last_error = case when p_ok then '' else left(p_error, 200) end,
+    last_error_at = case when p_ok then null else now() end,
+    rest_until = case when p_ok then null when p_rest > 0 then now() + make_interval(secs => least(p_rest * power(2, least(fails, 10)), 21600)) else rest_until end
+  where id = p_id;
+$$;
+revoke execute on function public.ai_take(text, integer, integer), public.ai_give_back(text), public.ai_key_result(bigint, boolean, text, integer) from public, anon, authenticated;
+grant execute on function public.ai_take(text, integer, integer), public.ai_give_back(text), public.ai_key_result(bigint, boolean, text, integer) to service_role;
+
+-- Things only the server may read, locked before they get here: the GitHub token that lets
+-- an admin go back to an earlier version (api/versions.js).
+create table if not exists public.site_secrets (
+  name text primary key check (char_length(name) <= 40),
+  secret text not null check (char_length(secret) <= 2000),
+  updated_at timestamptz not null default now()
+);
+alter table public.site_secrets enable row level security;
+revoke all on public.site_secrets from anon, authenticated;
+grant select, insert, update, delete on public.site_secrets to service_role;

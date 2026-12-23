@@ -1,5 +1,5 @@
-// AI providers behind one interface. Each user brings their own key; it arrives with the
-// request and is never stored. Model ids come from each provider's own list.
+// AI providers behind one interface, for people's own keys and the admin's.
+// Model ids come from each provider's own list.
 // OpenAI's reasoning models accept only their own temperature.
 const NO_TEMPERATURE = /^(openai\/)?(gpt-5|o\d)/;
 
@@ -10,6 +10,7 @@ const SHAPES = {
     headers: (key) => ({ Authorization: 'Bearer ' + key }),
     body: (model, q, limit = 'max_tokens') => ({ model, messages: chat(q), [limit]: q.maxTokens, ...(NO_TEMPERATURE.test(model) ? {} : { temperature: q.temperature }) }),
     text: (d) => d.choices?.[0]?.message?.content,
+    piece: (d) => d.choices?.[0]?.delta?.content,
     models: (d) => d.data,
   },
   anthropic: {
@@ -23,6 +24,7 @@ const SHAPES = {
         : t.text })),
     }),
     text: (d) => joinText(d.content),
+    piece: (d) => d.delta?.text,
     models: (d) => d.data,
   },
   google: {
@@ -34,7 +36,9 @@ const SHAPES = {
       contents: q.turns.map((t) => ({ role: t.role, parts: [...(t.image ? [{ inline_data: { mime_type: t.image.mime, data: t.image.data } }] : []), { text: t.text }] })),
       generationConfig: { temperature: q.temperature, maxOutputTokens: q.maxTokens },
     }),
+    askLive: (base, model) => base + '/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse',
     text: (d) => joinText(d.candidates?.[0]?.content?.parts),
+    piece: (d) => joinText(d.candidates?.[0]?.content?.parts),
     models: (d) => (d.models || []).filter((m) => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent')),
   },
   cohere: {
@@ -43,6 +47,7 @@ const SHAPES = {
     headers: (key) => ({ Authorization: 'Bearer ' + key }),
     body: (model, q) => ({ model, messages: chat(q), max_tokens: q.maxTokens, temperature: q.temperature }),
     text: (d) => joinText(d.message?.content),
+    piece: (d) => (d.type === 'content-delta' ? d.delta?.message?.content?.text : ''),
     models: (d) => (d.models || []).filter((m) => !m.endpoints || !m.endpoints.length || m.endpoints.includes('chat')),
   },
 };
@@ -104,15 +109,19 @@ const PROVIDERS = {
   },
 };
 
-const failure = (status, message) => Object.assign(new Error(message), { status });
+// Provider errors sometimes echo part of the key; that must not reach the logs.
+const redact = (s) => String(s || '').replace(/\b(sk|gsk|csk|pk|rk)[-_][\w-]{6,}|\bAIza[\w-]{10,}|\bAQ\.[\w-]{10,}|\bBearer\s+\S+/g, '[redacted]').slice(0, 200);
+// Google answers a bad key with 400; everyone else with 401.
+const failure = (status, message) => Object.assign(new Error(message), { status: status === 400 && /api.?key/i.test(message) ? 401 : status });
 
+const call = (provider, key, url, body, signal) => fetch(url, {
+  method: body ? 'POST' : 'GET', signal, body: body && JSON.stringify(body),
+  headers: { 'Content-Type': 'application/json', ...SHAPES[provider.shape].headers(key), ...provider.headers },
+});
 async function request(provider, key, url, body, ms) {
   let r;
   try {
-    r = await fetch(url, {
-      method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(ms), body: body && JSON.stringify(body),
-      headers: { 'Content-Type': 'application/json', ...SHAPES[provider.shape].headers(key), ...provider.headers },
-    });
+    r = await call(provider, key, url, body, AbortSignal.timeout(ms));
     if (r.ok) return await r.json();
   } catch (e) { throw failure(e.name === 'TimeoutError' ? 408 : 502, e.message); }
   throw failure(r.status, (await r.text().catch(() => '')).slice(0, 300));
@@ -125,6 +134,34 @@ async function ask(id, key, model, question, ms) {
   const text = String(shape.text(data) || '').trim();
   if (!text) throw failure(502, 'Empty reply');
   return text;
+}
+
+// The same, handing over each piece as it is written. `ms` is the longest silence allowed.
+async function askLive(id, key, model, question, ms, onPiece) {
+  const provider = PROVIDERS[id], shape = SHAPES[provider.shape], stop = new AbortController();
+  let quiet = setTimeout(() => stop.abort(), ms), text = '', left = '';
+  const heard = () => { clearTimeout(quiet); quiet = setTimeout(() => stop.abort(), ms); };
+  const line = (l) => {
+    if (!l.startsWith('data:')) return;
+    let d; try { d = JSON.parse(l.slice(5)); } catch { return; }   // "[DONE]" and the like
+    if (d.error) throw failure(Number(d.error.code) || 502, String(d.error.message || 'Stopped'));
+    const piece = shape.piece(d);
+    if (piece) { heard(); text += piece; onPiece(piece); }
+  };
+  try {
+    const url = (shape.askLive || shape.ask)(provider.base, model), body = shape.body(model, question, provider.limit);
+    const r = await call(provider, key, url, shape.askLive ? body : { ...body, stream: true }, stop.signal);
+    if (!r.ok) throw failure(r.status, (await r.text().catch(() => '')).slice(0, 300));
+    const read = new TextDecoder();
+    for await (const chunk of r.body) {
+      const lines = (left + read.decode(chunk, { stream: true })).split(/\r?\n/);
+      left = lines.pop();
+      lines.forEach(line);
+    }
+    line(left);
+  } catch (e) { throw e.status ? e : failure(stop.signal.aborted ? 408 : 502, e.message); } finally { clearTimeout(quiet); }
+  if (!text.trim()) throw failure(502, 'Empty reply');
+  return text.trim();
 }
 
 // The models this key can chat with: [{ id, label, context?, free? }].
@@ -144,4 +181,4 @@ async function listModels(id, key) {
   }).sort((a, b) => a.id.localeCompare(b.id));
 }
 
-module.exports = { PROVIDERS, ask, listModels };
+module.exports = { PROVIDERS, ask, askLive, listModels, redact };

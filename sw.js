@@ -1,6 +1,6 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v7.9.0';
+const VERSION = 'paisafolio-v7.11.0';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
@@ -8,7 +8,7 @@ const RUNTIME = VERSION + '-runtime';
 const SHELL_FILES = [
   'index.html', 'sb-config.js',
   ...['fonts', 'base', 'ui', 'scene', 'shell', 'home', 'assets', 'forms', 'spend', 'debts', 'plan', 'reports', 'settings', 'account', 'folio', 'data'].map((f) => `css/${f}.css`),
-  ...['cloud', 'cloudsync', 'core', 'scene', 'dates', 'money', 'market', 'history', 'ui', 'charts', 'shell', 'look', 'search', 'ridge', 'home', 'pnl', 'assets', 'ledger', 'forms', 'candles', 'spend', 'debts', 'plan', 'habits', 'reports', 'settings', 'lock', 'account', 'circle', 'sync', 'backups', 'data', 'share', 'tour', 'notify', 'admin', 'folio', 'boot'].map((f) => `js/${f}.js`),
+  ...['cloud', 'cloudsync', 'core', 'scene', 'dates', 'money', 'market', 'history', 'ui', 'charts', 'shell', 'look', 'search', 'ridge', 'home', 'pnl', 'assets', 'ledger', 'forms', 'candles', 'spend', 'debts', 'plan', 'habits', 'reports', 'settings', 'lock', 'account', 'circle', 'sync', 'backups', 'data', 'share', 'tour', 'notify', 'admin', 'adminai', 'face', 'folio', 'boot'].map((f) => `js/${f}.js`),
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
 ];
 const SHELL_PATHS = new Set(['/', ...SHELL_FILES.map((f) => '/' + f)]);

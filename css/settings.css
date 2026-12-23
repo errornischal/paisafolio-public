@@ -205,12 +205,25 @@
 .adm-post p{margin-top:2px;color:var(--text2);overflow-wrap:anywhere}
 .adm-post small{display:block;margin:var(--s4) 0 var(--s10);font:var(--t-13);color:var(--text3)}
 .adm-post.off b,.adm-post.off p{color:var(--text3)}
+.adm-ai .s-item-info{display:grid}
+.adm-ai-state{display:flex;align-items:center;gap:var(--s6);margin-top:2px;font:var(--t-13);color:var(--text2)}
+.adm-ai-state::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--text3)}
+.adm-ai-state.ok::before{background:var(--green)}.adm-ai-state.bad::before{background:var(--red)}.adm-ai-state.warn::before{background:var(--accent-fill)}
+.adm-more>.adm-ai-err{margin:var(--s8) 0 var(--s10)}
+.adm-more .facts+.adm-acts{margin-top:var(--s10)}
+.adm-cols section>.submit-btn{margin-top:var(--s10)}
+.adm .panel>*+*{box-shadow:inset 0 1px var(--line)}
+.adm-cols .panel+h3,.adm-cols textarea+h3{margin-top:var(--s18)}
+.adm-ai-extra{display:block;margin-top:var(--s12)}
+.adm .s-seg>.s-item-name{padding-left:0;margin-right:auto}
+.adm-num{justify-content:space-between}
+.adm-num .form-input{width:92px;height:var(--s36);min-height:0;text-align:right}
 @media(max-width:599px){.adm-more{padding-left:var(--s11)}}
 @media(min-width:900px){
   .adm .seg-3{max-width:380px}
   .modal-sheet.adm{max-width:920px;height:min(860px,calc(100dvh - 48px))}
   .adm-cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--s24)}
-  .adm-more .facts{grid-template-columns:repeat(5,1fr)}
+  .adm-user:not(.adm-ai) .facts{grid-template-columns:repeat(5,1fr)}
   .adm-more .facts div:last-child:nth-child(odd){grid-column:auto}
   #admNews:not([hidden]){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 var(--s24)}
   #admNews>h3,#admNewsList{grid-column:1/-1}
@@ -218,6 +231,7 @@
 }
 
 /* UPDATE HISTORY: days down a line, newest first */
+.upd-back{display:grid;place-items:center;margin:0 0 var(--s10);text-decoration:none}
 .upd-day{position:relative;padding-left:var(--s16)}
 .upd-day::before{content:'';position:absolute;left:4px;top:10px;bottom:-10px;width:1px;background:var(--line2)}
 .upd-day:last-child::before{bottom:0}

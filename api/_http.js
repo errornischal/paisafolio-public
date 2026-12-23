@@ -112,4 +112,4 @@ const bodyOf = (req) => {
   return b && typeof b === 'object' ? b : null;
 };
 
-module.exports = { open, foreignOrigin, limited, cronOnly, cronSecret, getText, getJson, bodyOf };
+module.exports = { open, originAllowed, foreignOrigin, clientIp, limited, cronOnly, cronSecret, getText, getJson, bodyOf };

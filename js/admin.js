@@ -28,9 +28,9 @@ async function adminDo(action,extra){
 function openAdmin(){openModal('adminModal');adminTab(_adminTab);}
 function adminTab(t){
   _adminTab=t;
-  [['overview','Overview'],['users','Users'],['news','News']].forEach(([k,n])=>{const b=el('admTab'+n);b.classList.toggle('on',k===t);b.setAttribute('aria-selected',k===t);el('adm'+n).hidden=k!==t;});
+  [['overview','Overview'],['users','Users'],['news','News'],['ai','Ai']].forEach(([k,n])=>{const b=el('admTab'+n);b.classList.toggle('on',k===t);b.setAttribute('aria-selected',k===t);el('adm'+n).hidden=k!==t;});
   el('adminModal').querySelector('.modal-body').scrollTop=0;
-  ({overview:loadAdminOverview,users:loadAdminUsers,news:loadAdminNews})[t]();
+  ({overview:loadAdminOverview,users:loadAdminUsers,news:loadAdminNews,ai:loadAdminAi})[t]();
 }
 // Fills a pane: a waiting line first time, then the content, or what went wrong and a way to retry.
 async function adminLoad(id,again,fn){

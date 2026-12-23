@@ -1,10 +1,12 @@
 // Admin actions. Every call proves the caller is signed in and has profiles.role = 'admin'.
 const { foreignOrigin, limited, bodyOf } = require('./_http.js');
-const { configured, sb, sbJson, select, write, remove, caller } = require('./_sb.js');
+const { configured, sb, sbJson, select, write, remove, upsert, caller } = require('./_sb.js');
 const { pushTo } = require('./_push.js');
 const web = require('./_webpush.js');
 const fcm = require('./_fcm.js');
 const { cleanLook } = require('./_look.js');
+const { PROVIDERS, ask, listModels, redact } = require('./_providers.js');
+const { seal, unseal, cleanSettings, forget, report } = require('./_pool.js');
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
@@ -30,6 +32,16 @@ async function installedApps() {
   const android = devices.filter((d) => d.platform === 'android');
   for (const d of android) versions[d.app_version || 'older'] = (versions[d.app_version || 'older'] || 0) + 1;
   return { web: devices.length - android.length, android: android.length, versions, latest: require('../apk.json').versionName };
+}
+
+const AI_COLUMNS = 'id,provider,name,model,tail,active,uses,last_ok,last_error,last_error_at,rest_until';
+const aiId = (body) => (Number.isSafeInteger(Number(body.id)) && Number(body.id) > 0 ? Number(body.id) : refuse(400, 'Bad key.'));
+const aiProvider = (body) => (Object.hasOwn(PROVIDERS, String(body.provider)) ? String(body.provider) : refuse(400, 'Pick a provider.'));
+const aiSecret = (body) => (/^\S{8,400}$/.test(String(body.key).trim()) ? String(body.key).trim() : refuse(400, 'That does not look like an API key.'));
+async function savedKey(body) {
+  const [k] = await select('ai_keys', 'id,provider,model,secret', 'id=eq.' + aiId(body));
+  const key = k && unseal(k.secret, k.provider);
+  return key ? { id: k.id, provider: k.provider, model: k.model, key } : refuse(400, k ? 'The server can no longer open this key. Enter it again.' : 'That key is gone.');
 }
 
 const ACTIONS = {
@@ -106,6 +118,76 @@ const ACTIONS = {
     if (error) refuse(400, error);
     const [row] = await write('POST', 'site_look', '', { look, note: clean(body.note, 80), created_by: me.id }, 'return=representation');
     return { ok: true, id: row.id, look: row.look };
+  },
+
+  // FOLIO'S BUILT-IN AI. A saved key never comes back: only its last four characters do.
+  async ai() {
+    const day = new Date(Date.now() + 345 * 60_000).toISOString().slice(0, 10);   // Nepal's day, as in ai_take
+    const [[row], keys, used] = await Promise.all([
+      select('ai_settings', 'data'), select('ai_keys', AI_COLUMNS, 'order=position,id'),
+      select('ai_usage', 'day,who,n', 'day=gte.' + new Date(Date.parse(day) - 6 * 864e5).toISOString().slice(0, 10) + '&limit=5000'),
+    ]);
+    const today = used.filter((u) => u.day === day), asked = today.filter((u) => u.who !== 'all' && !u.who.startsWith('cat:') && u.n);
+    return {
+      settings: cleanSettings(row && row.data), keys,
+      today: { answers: asked.reduce((n, u) => n + u.n, 0), people: asked.length, all: (today.find((u) => u.who === 'all') || { n: 0 }).n },
+      week: used.filter((u) => u.who === 'all').reduce((n, u) => n + u.n, 0),
+    };
+  },
+  async saveAiSettings(body) {
+    const data = cleanSettings(body.settings);
+    await upsert('ai_settings', 'id', { id: true, data, updated_at: new Date().toISOString() });
+    forget();
+    return { settings: data };
+  },
+  // The models a key can use, for a new key or a saved one.
+  async aiModels(body) {
+    const k = body.key ? { provider: aiProvider(body), key: aiSecret(body) } : await savedKey(body);
+    try { return { models: (await listModels(k.provider, k.key)).slice(0, 400) }; } catch (e) {
+      return refuse(400, e.status === 401 || e.status === 403 || e.status === 400 ? 'That key was refused. Check it and try again.' : e.status === 429 ? 'That key has reached its limit for now. Try again later.' : 'Could not reach that provider. Try again.');
+    }
+  },
+  async saveAiKey(body) {
+    const provider = aiProvider(body), model = String(body.model || '').trim(), fresh = body.key ? aiSecret(body) : null;
+    if (!/^[\w.:/@+-]{1,160}$/.test(model)) refuse(400, 'Pick a model.');
+    const row = { provider, model, name: clean(body.name, 30), ...(fresh ? { secret: seal(fresh, provider), tail: fresh.slice(-4), fails: 0, last_error: '', last_error_at: null, rest_until: null } : {}) };
+    if (body.id) {
+      // The lock is tied to the provider, so a saved key cannot move to another one.
+      if (!fresh && (await savedKey(body)).provider !== provider) refuse(400, 'Paste the key for that provider.');
+      await write('PATCH', 'ai_keys', 'id=eq.' + aiId(body), row);
+    } else {
+      if (!fresh) refuse(400, 'Paste an API key.');
+      const all = await select('ai_keys', 'position', 'order=position.desc&limit=30');
+      if (all.length >= 30) refuse(400, 'That is 30 keys already. Remove one first.');
+      await write('POST', 'ai_keys', '', { ...row, position: all.length ? all[0].position + 1 : 0 });
+    }
+    forget();
+    return { ok: true };
+  },
+  async setAiKey(body) {
+    const id = 'id=eq.' + aiId(body);
+    await (body.remove ? remove('ai_keys', id) : write('PATCH', 'ai_keys', id, { active: !!body.active, fails: 0, rest_until: null }));
+    forget();
+    return { ok: true };
+  },
+  // The order they are tried in.
+  async orderAiKeys(body) {
+    const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 30).map((id) => aiId({ id }));
+    await Promise.all(ids.map((id, i) => write('PATCH', 'ai_keys', 'id=eq.' + id, { position: i })));
+    forget();
+    return { ok: true };
+  },
+  async testAiKey(body) {
+    const k = await savedKey(body), started = Date.now();
+    try {
+      await ask(k.provider, k.key, k.model, { system: 'Reply with the single word ok.', turns: [{ role: 'user', text: 'ok?' }], maxTokens: 400, temperature: 0 }, 20_000);
+      await report(k.id);
+      return { ok: true, ms: Date.now() - started };
+    } catch (e) {
+      e.said = e.status + ' ' + redact(e.message);
+      await report(k.id, e);
+      return { ok: false, status: e.status };
+    }
   },
 
   // To one user, to 'me', or with 'all' to everyone.

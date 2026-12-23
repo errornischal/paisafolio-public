@@ -101,6 +101,12 @@ All seven pages stay one tap away: seven tabs at the bottom on phones and tablet
 seven rows in the sidebar from 960px. The header keeps Folio, search, hide balance,
 theme and account. No hidden menu.
 
+## Folio's face
+
+A soft star with two eyes (`js/face.js`), the same in the header, at the screen edge and in the
+chat. It blinks, looks where you touch, rolls while it thinks, hops when an answer is ready and
+peeks from the edge when tucked away. Moves are short and started on demand; none with motion off.
+
 ## Compact scale (owner, 23 Dec 2026)
 
 - Type is in `rem`: 11.5 small, 13 body, 14.5 heading, 19.5 title. The admin's text size moves `--ts`.

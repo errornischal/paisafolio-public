@@ -33,10 +33,7 @@
 .ai-tbl :is(th,td){padding:var(--s6) var(--s10);text-align:left;white-space:nowrap}
 .ai-tbl th{font-weight:500;color:var(--text3)}
 .ai-tbl tbody tr{box-shadow:inset 0 1px var(--line)}
-.ai-msg.thinking{display:flex;gap:4px;padding:var(--s6) 0}
-.ai-msg.thinking span{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:ai-dot 1.1s var(--ease-out) infinite}
-.ai-msg.thinking span:nth-child(2){animation-delay:.16s}.ai-msg.thinking span:nth-child(3){animation-delay:.32s}
-@keyframes ai-dot{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.ai-msg.thinking{display:flex;align-items:center;gap:var(--s8);color:var(--text3)}
 .ai-msg.revealing>:last-child::after{content:'';display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-2px;background:var(--accent-fill)}
 .ai-msg-img{align-self:flex-end;max-width:160px;max-height:200px;border-radius:var(--r-panel);object-fit:cover}
 
@@ -57,7 +54,8 @@
 .ai-composer textarea:focus{border-color:var(--accent-fill)}
 .ai-send,.ai-attach{flex:none;display:grid;place-items:center;width:var(--s42);height:var(--s42);border-radius:50%;transition:transform var(--d1) var(--ease-out),opacity var(--d2)}
 .ai-send{background:var(--accent-fill);color:var(--accent-ink)}
-.ai-send:disabled{opacity:.45;cursor:default}
+.ai-send i{display:none;width:12px;height:12px;border-radius:3px;background:currentColor}
+.ai-send.stop svg{display:none}.ai-send.stop i{display:block}
 .ai-attach{background:var(--raised);color:var(--text2)}
 .ai-img-row{flex:none;display:flex;align-items:center;gap:var(--s10);padding:var(--s10) var(--s15) 0;font:var(--t-13);color:var(--text3)}
 .ai-img-chip{position:relative;width:52px;height:52px}
@@ -130,17 +128,39 @@
 .aik-note{display:block;margin-top:var(--s3);font:var(--t-13);color:var(--text3)}
 .aik-msg{margin-top:var(--s10);font:var(--t-13);color:var(--green)}.aik-msg:empty{display:none}.aik-msg.bad{color:var(--red)}
 
-/* The button at the edge. Tucked, its mark moves into the part that still shows. */
-.ai-bubble{position:fixed;left:0;top:0;z-index:45;display:grid;place-items:center;width:50px;height:50px;border-radius:calc(16px*var(--r)) 5px 5px calc(16px*var(--r));background:var(--accent-fill);color:var(--accent-ink);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:grab;touch-action:none;will-change:transform;transition:opacity var(--d3) ease}
-.ai-bubble.left{border-radius:5px calc(16px*var(--r)) calc(16px*var(--r)) 5px}
+/* Folio's face (js/face.js). The eyes stay upright while the star rolls around them. */
+.fo{flex:none;overflow:visible}
+.fo-b,.fo-e,.fo-e rect{transform-box:fill-box;transform-origin:center}
+.fo-b{fill:var(--accent-fill);stroke:none}
+.fo-e{fill:var(--accent-ink);stroke:none;transform:translate(calc(var(--ex,0)*1.7px),calc(var(--ey,0)*1.5px));transition:transform var(--d3) var(--ease-out)}
+.fo.blink .fo-e rect{animation:fo-blink .19s ease-in-out}
+.fo.hop{animation:fo-hop .6s var(--ease-out)}
+.fo.hop .fo-e rect{animation:fo-glad .6s var(--ease-out)}
+.thinking .fo-b,.fo-busy :is(#aiHdrBtn,.ai-bubble) .fo-b{animation:fo-roll 1.5s cubic-bezier(.6,0,.2,1) infinite}
+.thinking .fo-e,.fo-busy :is(#aiHdrBtn,.ai-bubble:not(.tucked)) .fo-e{animation:fo-read 3s ease-in-out infinite}
+@keyframes fo-blink{50%{transform:scaleY(.1)}}
+@keyframes fo-hop{0%{transform:none}25%{transform:translateY(8%) scale(1.1,.86)}55%{transform:translateY(-18%) scale(.96,1.06)}100%{transform:none}}
+@keyframes fo-glad{20%,75%{transform:scaleY(.4)}}
+@keyframes fo-roll{70%,100%{transform:rotate(90deg)}}
+@keyframes fo-read{0%,100%{transform:translate(-1.6px,.6px)}50%{transform:translate(1.6px,.6px)}}
+.hdr-btn .fo{width:27px;height:27px;transition:transform var(--d2) var(--ease-out)}
+.hdr-btn:active .fo{transform:scale(.88,.8)}
+/* An answer came while its sheet was closed. */
+.fo-new :is(#aiHdrBtn,.ai-bubble)::after{content:'';position:absolute;right:5px;top:8px;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px var(--bg)}
+.fo-new .ai-bubble::after{right:auto;left:7px;top:5px}.fo-new .ai-bubble.left::after{left:auto;right:7px}
+.ai-scene .fo{position:absolute;right:15%;bottom:34px;z-index:1}
+
+/* The button at the edge is Folio itself. */
+.ai-bubble{position:fixed;left:0;top:0;z-index:45;display:grid;place-items:center;width:50px;height:50px;cursor:grab;touch-action:none;will-change:transform}
 .ai-bubble.dragging{cursor:grabbing;transition:none}
-.ai-bubble.settling{transition:transform var(--bub-dur,.5s) cubic-bezier(.22,1.18,.36,1),opacity var(--d3) ease}
-.ai-bubble.tucking{transition:transform .46s cubic-bezier(.33,0,.2,1),opacity .4s ease}
-.ai-bubble.tucked{opacity:.88}
+.ai-bubble.settling{transition:transform var(--bub-dur,.5s) cubic-bezier(.22,1.18,.36,1)}
+.ai-bubble.tucking{transition:transform .46s cubic-bezier(.33,0,.2,1)}
 .ai-bubble.no-anim-once{transition:none!important}
-.ai-bubble svg{transition:transform var(--d3) var(--ease-out)}
-.ai-bubble.tucked svg{transform:translateX(-16px) scale(.62)}
-.ai-bubble.tucked.left svg{transform:translateX(16px) scale(.62)}
+.ai-bubble .fo{width:48px;height:48px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35));transform:rotate(var(--tilt,0deg));transition:transform var(--d3) var(--ease-out)}
+.ai-bubble:active .fo{transform:rotate(var(--tilt,0deg)) scale(1.08,.92)}
+/* Tucked, it peeks out from behind the edge. */
+.ai-bubble.tucked .fo-e{transform:translate(-3.4px,calc(var(--ey,0)*1.5px))}
+.ai-bubble.tucked.left .fo-e{transform:translate(3.4px,calc(var(--ey,0)*1.5px))}
 
 /* Search */
 .find{height:calc(100dvh - var(--safe-t) - 24px)}
