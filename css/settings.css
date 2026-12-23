@@ -115,7 +115,7 @@
 @media(min-width:700px){.set-tools{padding:var(--s4) var(--s18) var(--s10)}}
 
 /* Currency */
-#currencyModal .modal-sheet,#updatesModal .modal-sheet{height:calc(100dvh - var(--safe-t) - 24px)}
+#currencyModal .modal-sheet,#updatesModal .modal-sheet{height:calc(100dvh - var(--sheet-top))}
 @media(min-width:700px){#currencyModal .modal-sheet{height:min(760px,calc(100dvh - 48px))}#updatesModal .modal-sheet{height:min(860px,calc(100dvh - 48px))}}
 .curr{display:flex;align-items:center;gap:var(--s11);width:100%;min-height:calc(50px*var(--d));padding:var(--s6) var(--s11);transition:background-color var(--d2)}
 .curr:active,.curr.on{background:var(--raised)}
@@ -255,7 +255,7 @@
 .upd-shots button{flex:none;height:128px;border-radius:10px;overflow:hidden;border:1px solid var(--line2);background:var(--sunk);cursor:zoom-in;transition:transform var(--d1) var(--ease-out)}
 .upd-shots button:active{transform:scale(.97)}
 .upd-shots img{height:100%;width:auto;max-width:180px;object-fit:cover;object-position:top}
-#updShotModal .modal-sheet{height:calc(100dvh - var(--safe-t) - 24px)}
+#updShotModal .modal-sheet{height:calc(100dvh - var(--sheet-top))}
 #updShotModal .modal-body{display:flex;flex-direction:column;padding-inline:0;padding-bottom:var(--s10);overflow:hidden}
 .shots{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .shots figure{flex:0 0 100%;min-width:0;padding:0 var(--s15);overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;scrollbar-width:none}

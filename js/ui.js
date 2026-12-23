@@ -15,8 +15,8 @@ function syncFront(){document.documentElement.classList.toggle('front-on',!!docu
 function syncBodyScrollLock(){
   const anyOpen=modalStack.length>0||
     (el('lockScreen')&&el('lockScreen').classList.contains('open'))||
+    (el('confirmDialog')&&el('confirmDialog').classList.contains('open'))||
     (el('authModal')&&el('authModal').classList.contains('open'));
-  // Both html and body: html has overflow-x:clip, so the viewport ignores body overflow.
   document.body.classList.toggle('modal-open',!!anyOpen);syncFront();
   document.documentElement.classList.toggle('modal-open',!!anyOpen);
 }
@@ -272,7 +272,7 @@ function askConfirm(opts){
     _confirmPrevFocus=document.activeElement;
     _confirmResolve=resolve;
     ov.classList.add('open');
-    document.body.classList.add('modal-open');
+    syncBodyScrollLock();
     setTimeout(()=>{const b=el('confirmDialogNo');if(b)b.focus();},40);
     haptic('tap');
   });
@@ -280,8 +280,7 @@ function askConfirm(opts){
 function closeConfirm(result){
   const ov=el('confirmDialog');
   if(ov){ov.classList.remove('open');}
-  if(!el('confirmDialog')||!document.querySelector('.modal.open,.confirm-overlay.open'))
-    document.body.classList.remove('modal-open');
+  syncBodyScrollLock();
   try{if(_confirmPrevFocus&&_confirmPrevFocus.focus)_confirmPrevFocus.focus();}catch(e){}
   _confirmPrevFocus=null;
   const r=_confirmResolve;_confirmResolve=null;

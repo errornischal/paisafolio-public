@@ -1,5 +1,5 @@
 /* Folio: the chat, its cards, the AI models, the button at the edge. Then search. */
-.ai-overlay .modal-sheet{height:calc(100dvh - var(--safe-t) - 24px);overflow:hidden}
+.ai-overlay .modal-sheet{height:calc(100dvh - var(--sheet-top));overflow:hidden}
 .ai-hdr{gap:var(--s8)}
 .ai-hl{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s10)}
 .ai-hr{flex:none;display:flex;align-items:center;gap:var(--s6)}
@@ -163,7 +163,7 @@
 .ai-bubble.tucked.left .fo-e{transform:translate(3.4px,calc(var(--ey,0)*1.5px))}
 
 /* Search */
-.find{height:calc(100dvh - var(--safe-t) - 24px)}
+.find{height:calc(100dvh - var(--sheet-top))}
 .find-bar{flex:none;display:flex;align-items:center;gap:var(--s10);padding:var(--s4) var(--s15) var(--s10)}
 .find .sheet-section-lbl:first-child{margin-top:var(--s4)}
 .find-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s6)}

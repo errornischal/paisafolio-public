@@ -84,4 +84,4 @@ html.typing .bnav{transition:none}
 .splash.hide{opacity:0;visibility:hidden;pointer-events:none}
 .in-app .splash{display:none}
 /* Blur behind a moving page is costly on phones; a near-solid ground looks the same. */
-@media(pointer:coarse){.hdr::before{background:color-mix(in srgb,var(--bg) 97%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(pointer:coarse){.hdr::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}

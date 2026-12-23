@@ -140,7 +140,7 @@ textarea.form-input{min-height:calc(70px*var(--d));resize:vertical}
 .modal-overlay{position:fixed;inset:0;z-index:var(--z-sheet);display:flex;align-items:flex-end;justify-content:center;background:var(--scrim);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--d3) ease,visibility 0s var(--d3)}
 .modal-overlay.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity var(--d3) ease,visibility 0s}
 .modal-overlay.covered{pointer-events:none;z-index:calc(var(--z-sheet) - 1)}
-.modal-sheet{position:relative;display:flex;flex-direction:column;width:100%;max-height:calc(100dvh - var(--safe-t) - 24px);background:var(--card);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--shadow-2);padding-bottom:var(--safe-b);transform:translateY(100%);transition:transform var(--d4) var(--ease-sheet),opacity var(--d3) ease}
+.modal-sheet{position:relative;display:flex;flex-direction:column;width:100%;max-height:calc(100dvh - var(--sheet-top));background:var(--card);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:var(--shadow-2);padding-bottom:var(--safe-b);transform:translateY(100%);transition:transform var(--d4) var(--ease-sheet),opacity var(--d3) ease}
 .modal-sheet:focus,.modal-sheet:focus-visible{outline:none}
 .modal-overlay.open .modal-sheet{transform:none}
 .modal-overlay.open.covered .modal-sheet{opacity:0}

@@ -22,7 +22,7 @@ function startTour(welcome){
   _tourOn=true;tourSteps=TOUR.filter(tourTarget);tourStep=welcome===true?-1:0;
   const o=el('tourOverlay');
   o.classList.toggle('welcoming',tourStep<0);o.classList.add('open');o.setAttribute('aria-hidden','false');syncFront();
-  document.body.classList.add('tour-open');el('app').inert=true;
+  [document.body,document.documentElement].forEach(n=>n.classList.add('tour-open'));el('app').inert=true;
   // Folio stays out while it may be pointed at.
   if(el('aiBubble')){clearTimeout(_aiTuckTimer);untuckBubble();}
   pushModalHistory();
@@ -33,7 +33,7 @@ function endTour(){
   if(!_tourOn)return;
   _tourOn=false;cancelAnimationFrame(_tourRaf);
   const o=el('tourOverlay');o.classList.remove('open');o.setAttribute('aria-hidden','true');
-  document.body.classList.remove('tour-open');el('app').inert=false;
+  [document.body,document.documentElement].forEach(n=>n.classList.remove('tour-open'));el('app').inert=false;
   state.settings.onboarded=true;saveState();
   popModalHistoryIfNeeded();syncBodyScrollLock();scheduleAiTuck();
 }

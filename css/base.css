@@ -23,7 +23,7 @@
 
   --gutter:var(--s12);--gap:var(--s10);--section:var(--s20);
   --r-ctl:calc(10px*var(--r));--r-panel:calc(14px*var(--r));--r-sheet:calc(22px*var(--r));--r-full:999px;
-  --hdr-h:50px;--nav-h:54px;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  --hdr-h:50px;--nav-h:54px;--sheet-top:calc(var(--safe-t) + var(--hdr-h) + 6px);--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
 
   --ease-out:cubic-bezier(.22,1,.36,1);--ease-sheet:cubic-bezier(.32,.72,0,1);--ease-move:cubic-bezier(.65,0,.35,1);
   --d1:calc(120ms*var(--mo));--d2:calc(180ms*var(--mo));--d3:calc(260ms*var(--mo));--d4:calc(420ms*var(--mo));
@@ -81,8 +81,8 @@ table{border-collapse:collapse;width:100%}
 .skip-link:focus{top:12px}
 
 /* Sheets lock the page behind them. */
-html.modal-open{overflow:hidden}
-body.modal-open,body.tour-open{overflow:hidden}
+/* On html only: on body too, it becomes its own scroller and the sticky header slides away. */
+html.modal-open,html.tour-open{overflow:hidden}
 
 /* Named motion. Everything here has a still version at the end of the file. */
 @keyframes spin{to{transform:rotate(1turn)}}

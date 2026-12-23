@@ -1,7 +1,7 @@
 /* Forms: add and edit an asset, an entry, the forms inside a holding, the icon picker.
    One column, only the fields the chosen type needs, and what will be saved above the button. */
 .form-sheet>form{display:flex;flex-direction:column;flex:1;min-height:0}
-.form-sheet.tall{height:calc(100dvh - var(--safe-t) - 24px)}
+.form-sheet.tall{height:calc(100dvh - var(--sheet-top))}
 .form-sheet .modal-body{padding-bottom:var(--s8)}
 .hdr-id{display:flex;align-items:center;gap:var(--s10);min-width:0}
 .hdr-id>div{min-width:0}

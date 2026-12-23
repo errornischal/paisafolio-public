@@ -398,7 +398,7 @@ function updateSyncDot(status){
   syncStatus=status;
   const dot=el('syncDot');
   if(dot){
-    dot.style.display=supabaseUser?'flex':'none';
+    dot.style.display=supabaseUser?'':'none';
     const look=status==='syncing'?status:!navigator.onLine?'offline':status==='synced'&&pendingSyncCount()?'pending':status;
     const [icon,title]=SYNC_LOOK[look];
     dot.className='sync-dot '+look;dot.innerHTML=icon;dot.title=title;dot.setAttribute('aria-label',title);

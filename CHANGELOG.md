@@ -2,6 +2,13 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.12.2 (Dec 23 2026): a header that stays put
+
+- Opening Account or any other sheet no longer pushes the header up under the status bar. The same goes for confirm boxes and the app tour.
+- On phones, tall sheets now stop just below the header, so it is never cut in half.
+- The tick in the small green dot on your profile photo is centred, and so are its other icons (syncing, waiting, offline, failed).
+- On phones the header is fully solid once you scroll, so page text no longer shows faintly through it.
+
 ## v7.12.1 (Dec 23 2026): quicker Folio backup, chart lines in your colour
 
 - Folio: with more than one AI key, one that stays silent for 12 seconds is skipped and the next key answers. It could take 36 seconds before.
