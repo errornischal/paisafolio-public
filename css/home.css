@@ -146,7 +146,7 @@
 .pnl-cal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s10);margin-bottom:var(--s11)}
 .pnl-cal-date{font:var(--t-13);color:var(--text3)}
 .pnl-cal-val{font:600 1.2188rem/1.5312rem var(--font-num);font-stretch:108%;font-variant-numeric:tabular-nums}
-.pnl-scopes{margin:0 calc(-1*var(--s12)) var(--s11);padding:0 var(--s12)}
+.pnl-scopes{margin:-4px calc(-1*var(--s12)) calc(var(--s11) - 4px);padding:4px var(--s12)}
 .pnl-cal-empty{padding:var(--s15) 0;font:var(--t-13);color:var(--text3);text-align:center;text-wrap:balance}
 .pnl-cal-nav{display:flex;align-items:center;gap:var(--s6)}
 .pnl-cal-month{font:500 .8125rem/1.0938rem var(--font)}

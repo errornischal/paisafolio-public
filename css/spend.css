@@ -53,6 +53,10 @@
 
 /* The chosen day's entries */
 .sp-picked{margin-top:var(--s10)}
+.sp-hint{margin-top:var(--s6);font:var(--t-13);color:var(--text3);text-align:center}
+/* Notes are read here, so they are not cut: all of it for the chosen day, two lines in the activity. */
+:is(.sp-list,.sp-picked) .tx-info .tx-name{white-space:normal;overflow-wrap:anywhere}
+.sp-list .tx-info .tx-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 
 /* In, out and kept */
 .flow-in,.flow-legs{display:flex;justify-content:space-between;gap:var(--s12)}

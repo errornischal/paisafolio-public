@@ -6,7 +6,7 @@
 .assets-facts{margin-top:2px;font:var(--t-13);color:var(--text3)}
 .assets-top>.search-row{margin:var(--s15) 0 var(--s10)}
 .assets-top .hero-change:empty{display:none}
-#catBar{margin-bottom:var(--s12)}
+#catBar{margin-bottom:calc(var(--s12) - 4px)}
 .gain{font:500 .7188rem/1rem var(--font-num);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text3)}
 .gain.up{color:var(--green)}.gain.dn{color:var(--red)}
 .gain:empty{display:none}
@@ -191,7 +191,7 @@
 
 /* Every entry */
 .ledger-tools{flex:none;padding:0 var(--s15) var(--s10)}
-.ledger-filter-row{display:flex;gap:var(--s6);margin:var(--s10) calc(-1*var(--s15)) 0;padding:0 var(--s15);overflow-x:auto;scrollbar-width:none;scroll-padding-inline:20px}
+.ledger-filter-row{display:flex;gap:var(--s6);margin:calc(var(--s10) - 4px) calc(-1*var(--s15)) -4px;padding:4px var(--s15);overflow:auto hidden;scrollbar-width:none;scroll-padding-inline:20px}
 .ledger-filter-row::-webkit-scrollbar{display:none}
 .figs{display:flex;flex-wrap:wrap;gap:var(--s10) var(--s20);padding:var(--s4) 0 var(--s12)}
 .figs:empty{display:none}

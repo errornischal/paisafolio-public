@@ -2,6 +2,13 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.12.3 (Dec 23 2026): whole tabs, whole notes
+
+- The tabs above Daily profit and loss could be nudged up by a finger, which sliced off their tops. They now only move sideways.
+- Spending: long notes are shown in full for the day you tap, and on two lines in Activity. They used to be cut after one line.
+- Spending: a small "Tap a day to see what it went on" under the chart, until you have done it once.
+- The same tab fix on Assets, Debts and All entries. Their tap area is also 4px bigger above and below, and nothing else moved.
+
 ## v7.12.2 (Dec 23 2026): a header that stays put
 
 - Opening Account or any other sheet no longer pushes the header up under the status bar. The same goes for confirm boxes and the app tour.

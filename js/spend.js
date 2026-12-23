@@ -440,6 +440,9 @@ function readDay(d,run){
 function pinDay(d){spendDay=d&&d!==spendDay?d:0;haptic('tap');days.at=-1;readDay(spendDay);renderSpendList();}
 const PICKED_MAX=6;
 function renderPicked(rows){
+  // The hint stays until a day has been tapped once on this device.
+  if(spendDay)try{localStorage.setItem('paisafolio_day_tapped','1');}catch(e){}
+  el('spendHint').hidden=!!spendDay||!days.vals.some(v=>v>0)||!!localStorage.getItem('paisafolio_day_tapped');
   const box=el('spendPicked'),was=box.dataset.day,day=spendDay?currentSpendMonth()+'-'+spendDay:'';
   box.hidden=!day||!rows.length;box.dataset.day=day;
   if(box.hidden){box.innerHTML='';return;}

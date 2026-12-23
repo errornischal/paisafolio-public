@@ -49,7 +49,7 @@
 .debt-tools .search-box input{padding-right:var(--s30)}
 .debt-search-x{position:absolute;right:0;width:44px;height:44px;display:grid;place-items:center;color:var(--text3)}
 .debt-search-x svg{position:static}
-.debt-chips.scroll-x{flex:1;margin:0;padding:0;gap:var(--s5);overscroll-behavior-x:contain}
+.debt-chips.scroll-x{flex:1;margin:-4px 0;padding:4px 0;gap:var(--s5);overscroll-behavior-x:contain}
 .debt-chips .freq-btn span{font-variant-numeric:tabular-nums;opacity:.72;margin-left:var(--s3)}
 .debt-tools:not(.chips) .debt-chips{display:none}
 .debt-sort{position:relative;flex:none;color:var(--text2)}
