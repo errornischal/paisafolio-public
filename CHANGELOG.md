@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.13.0 (Dec 23 2026): Spending in clear sections
+
+- Money in and out, "Where it went" and "Month by month" each sit in their own box, like bills and activity already did, so it is easy to see where one part ends.
+
 ## v7.12.3 (Dec 23 2026): whole tabs, whole notes
 
 - The tabs above Daily profit and loss could be nudged up by a finger, which sliced off their tops. They now only move sideways.

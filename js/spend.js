@@ -484,7 +484,7 @@ function setupDays(box,plot){
 // IN, OUT AND KEPT: one bar.
 function renderFlow(k,sum){
   const box=el('spendFlow'),{income,spent,saved}=sum;
-  box.hidden=!income&&!spent;
+  box.hidden=!income&&!spent;box.classList.toggle('boxed',!!income);
   if(!income){box.innerHTML=`<p class="spend-none">No income recorded in ${esc(monthName(k))}${isCurrentMonth(k)?' yet':''}</p>`;return;}
   const leg=(l,v,c)=>`<div><span>${l}</span><b class="num${c?' '+c:''}">${esc(fmt(v))}</b></div>`,part=(v,c)=>`<i class="${c}" style="flex-grow:${(v/Math.max(income,spent)*1000).toFixed(1)}"></i>`;
   box.innerHTML=`<div class="flow-in">${leg('In',income)}</div>`

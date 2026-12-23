@@ -237,3 +237,14 @@
   .sp-cat:hover,.cat-icon:hover{color:var(--text);background:var(--raised)}
   .sp-acts .second:hover{background:color-mix(in srgb,var(--raised) 88%,var(--text))}
 }
+
+/* Every section sits in its own box, like bills and activity. */
+.sp-flow.boxed,#whereList,#spendPastList{background:var(--card);border:1px solid var(--line);border-radius:var(--r-panel)}
+.sp-flow.boxed{padding:var(--s12)}
+#whereList .meter u{box-shadow:-2px 0 var(--card)}
+#whereList .meter s{box-shadow:0 0 0 2px var(--card)}
+#whereList,#spendPastList{padding:var(--s4) var(--s12)}
+.bud:not([hidden])~#whereList{margin-top:var(--s10)}
+#whereList>.bgrp:first-child{padding-top:var(--s10)}
+@media(min-width:600px) and (max-width:1099px){#whereList.grouped{padding-block:0}#whereList>.bgrp:first-child{padding-top:var(--s12);box-shadow:none}}
+#whereList>.spend-none{padding:var(--s8) 0}
