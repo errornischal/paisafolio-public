@@ -107,9 +107,14 @@
 .ai-row-main{flex:1;min-width:0;min-height:var(--s42);padding:0 var(--s4) 0 var(--s10);text-align:left}
 .ai-row-t{display:block;font:500 .8125rem/1.0938rem var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-row-more{display:grid;place-items:center;width:42px;height:42px;color:var(--text3)}
-.ai-row-acts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:var(--s4);padding:0 var(--s8) var(--s8)}
-.ai-row-acts button{flex:1;min-height:var(--s34);padding:0 var(--s8);border-radius:var(--r-full);background:var(--card);font:500 .7188rem/1rem var(--font)}
-.ai-row-acts .del{color:var(--red)}
+.ai-pop-bg{position:absolute;inset:0;z-index:1}
+.ai-pop{position:absolute;z-index:2;right:var(--s12);width:max-content;min-width:calc(156px*var(--d));padding:var(--s4);border-radius:var(--r-panel);background:var(--card);border:1px solid var(--line2);box-shadow:0 16px 40px rgba(0,0,0,.35);transform-origin:top right;animation:ai-pop var(--d2) var(--ease-out)}
+.ai-pop.up{transform-origin:bottom right}
+.ai-pop button{display:flex;align-items:center;gap:var(--s10);width:100%;min-height:var(--s40);padding:0 var(--s11);border-radius:var(--r-ctl);font:500 .8125rem/1.0938rem var(--font);text-align:left}
+.ai-pop svg{flex:none;color:var(--text3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ai-pop button:active{background:var(--raised)}
+.ai-pop .del,.ai-pop .del svg{color:var(--red)}
+@keyframes ai-pop{from{opacity:0;transform:scale(.95)}}
 .ai-ren{flex:1;min-width:0}
 .ai-dr-empty{padding:var(--s20) var(--s10);text-align:center;font:var(--t-13);color:var(--text3)}
 .ai-dr-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--s8);font:var(--t-13);color:var(--text3)}
@@ -183,6 +188,6 @@
   .find{height:min(640px,calc(100dvh - 80px))}
 }
 @media(hover:hover){
-  .find-row.sel,.find-row:hover,.ai-chip:hover,.ai-row:hover,.ai-menu button:hover{background:var(--raised)}
+  .find-row.sel,.find-row:hover,.ai-chip:hover,.ai-row:hover,.ai-menu button:hover,.ai-pop button:hover{background:var(--raised)}
   .find-quick button:hover{background:var(--raised)}
 }

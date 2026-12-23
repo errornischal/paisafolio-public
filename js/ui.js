@@ -189,17 +189,20 @@ function setupGestures(){const pagesEl=document.querySelector('.pages');let sx=0
 // LONG-PRESS / RIGHT-CLICK CONTEXT MENUS
 function attachContextMenu(containerEl,itemSelector,onTrigger){
   if(!containerEl||containerEl._ctxBound)return;containerEl._ctxBound=true;
-  let pressTimer=null,pressTarget=null,moved=false;
+  let pressTimer=null,pressTarget=null,moved=false,held=false;
   const LONG_MS=480,MOVE_TOL=10;
   const clear=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}pressTarget=null;};
+  // Letting go after a hold is not a tap. Listens on the touched node, which may be redrawn meanwhile.
+  const release=e=>{if(held&&e.cancelable)e.preventDefault();held=false;};
   containerEl.addEventListener('touchstart',e=>{const item=e.target.closest(itemSelector);if(!item){clear();return;}
-    const t=e.touches[0];pressTarget={x:t.clientX,y:t.clientY,item};moved=false;
-    pressTimer=setTimeout(()=>{if(moved||!pressTarget)return;haptic('success');onTrigger(item);clear();},LONG_MS);
+    e.target.addEventListener('touchend',release,{once:true});
+    const t=e.touches[0];pressTarget={x:t.clientX,y:t.clientY,item};moved=held=false;
+    pressTimer=setTimeout(()=>{if(moved||!pressTarget)return;held=true;haptic('success');onTrigger(item);clear();},LONG_MS);
   },{passive:true});
   containerEl.addEventListener('touchmove',e=>{if(!pressTarget)return;const t=e.touches[0];if(Math.abs(t.clientX-pressTarget.x)>MOVE_TOL||Math.abs(t.clientY-pressTarget.y)>MOVE_TOL){moved=true;clear();}},{passive:true});
   containerEl.addEventListener('touchend',clear,{passive:true});
   containerEl.addEventListener('touchcancel',clear,{passive:true});
-  containerEl.addEventListener('contextmenu',e=>{const item=e.target.closest(itemSelector);if(!item)return;e.preventDefault();haptic('tap');onTrigger(item);});
+  containerEl.addEventListener('contextmenu',e=>{const item=e.target.closest(itemSelector);if(!item)return;e.preventDefault();if(!held){haptic('tap');onTrigger(item);}});
 }
 function setupModalDrag(){document.querySelectorAll('.modal-sheet').forEach(sheet=>{const handle=sheet.querySelector('.modal-handle[data-drag]');if(!handle)return;const hdr=sheet.querySelector('.modal-hdr');const overlay=sheet.parentElement;let sy=0,cur=0,drag=false,vy=0,lastT=0,lastY=0;
   const start=e=>{sy=e.touches[0].clientY;lastY=sy;lastT=Date.now();drag=true;vy=0;sheet.style.transition='none';};

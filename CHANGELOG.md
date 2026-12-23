@@ -2,6 +2,12 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.13.2 (Dec 23 2026): Smooth theme circle, tidy chat options
+
+- The light and dark circle opens at a steady speed to the end. It used to crawl over the last corner, while saving ran at the same moment.
+- Tapping the theme button twice quickly no longer crashes the page.
+- Folio chats: hold a chat, or tap its dots, for a small menu with Rename, Pin, Copy and Delete.
+
 ## v7.13.1 (Dec 23 2026): Header stays put when the theme changes
 
 - Switching between light and dark on a scrolled page no longer makes the header jump up on Android. It is now pinned to the screen like the bottom bar.

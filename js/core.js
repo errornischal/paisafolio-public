@@ -347,19 +347,23 @@ function applyTheme(t){
   syncBarColor();
   ['Auto','Dark','Light'].forEach(n=>{const o=el('themeOpt'+n);if(o)o.classList.toggle('active',t===n.toLowerCase());});
 }
+let _turning=false;
 function setTheme(t,from){
-  state.settings.theme=t;state.settings.themePicked=true;saveState();haptic('tap');
-  const paint=()=>{applyTheme(t);invalidateCharts();renderSettings();if(!document.hidden)renderAllNow();};
+  state.settings.theme=t;state.settings.themePicked=true;haptic('tap');
+  const paint=()=>{applyTheme(state.settings.theme);invalidateCharts();renderSettings();if(!document.hidden)renderAllNow();};
   const turns=resolveTheme(t)!==document.documentElement.dataset.theme;
   // The new theme opens as a circle from the button that asked for it. Not where a phone has a
   // sticky row on screen (Reports, Plan): Android draws those out of place meanwhile.
+  // It keeps its speed, is full before it ends, and saving waits, so it never hangs near the end.
   const slips=['analytics','plan'].includes(currentPage)&&matchMedia('(pointer:coarse)').matches;
-  if(turns&&!slips&&document.startViewTransition&&!motionOff()){
+  // A second circle over a running one crashes Chrome, so a quick second tap just repaints.
+  if(turns&&!_turning&&!slips&&document.startViewTransition&&!motionOff()){
     const r=(from||el('themeToggle')).getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
-    document.startViewTransition(paint).ready.then(()=>document.documentElement.animate(
-      {clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${R}px at ${x}px ${y}px)`]},
-      {duration:520,easing:'cubic-bezier(.22,1,.36,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
-  }else paint();
+    _savePending=_turning=true;const v=document.startViewTransition(paint);v.finished.finally(()=>{_turning=false;saveState();}).catch(()=>{});
+    v.ready.then(()=>document.documentElement.animate(
+      {clipPath:[0,R,R].map(r=>`circle(${r}px at ${x}px ${y}px)`),offset:[0,.8,1],easing:'cubic-bezier(.3,.3,.7,.8)'},
+      {duration:500,pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
+  }else{paint();saveState();}
   announce(t==='auto'?'Auto theme':t==='dark'?'Dark theme':'Light theme');
 }
 function toggleTheme(){setTheme(resolveTheme(state.settings.theme)==='dark'?'light':'dark');}

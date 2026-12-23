@@ -1068,6 +1068,8 @@
         <input class="ai-dr-search" id="aiChatSearch" type="search" maxlength="60" placeholder="Search chats" oninput="aiRenderDrawer()" autocomplete="off" aria-label="Search chats"/>
         <div class="ai-dr-list" id="aiChatList"></div>
         <div class="ai-dr-foot"><span id="aiSyncState"></span><button class="link-btn" id="aiDelAll" onclick="aiDeleteAllChats()">Delete all</button></div>
+        <div class="ai-pop-bg" id="aiRowPopBg" onclick="aiCloseRowMenu()" hidden></div>
+        <div class="ai-pop" id="aiRowPop" role="menu" aria-label="Chat options" hidden></div>
       </aside>
     </div>
     <div class="ai-thread" id="aiThread" aria-live="polite" onclick="finishAiReveal()"></div>

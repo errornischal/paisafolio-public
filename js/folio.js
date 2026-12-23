@@ -858,6 +858,7 @@ function aiPinChat(id){
 }
 async function aiDeleteChat(id){
   const c=aiChatById(id);if(!c)return;
+  aiCloseRowMenu();
   if(id===aiChatId&&aiBusyGuard())return;
   if(!await askConfirm({title:'Delete this chat?',message:'"'+c.title+'" is removed from all your devices.',confirmText:'Delete'}))return;
   aiChats=aiChats.filter(x=>x.id!==id);
@@ -888,7 +889,7 @@ function aiOpenDrawer(){
 }
 function aiCloseDrawer(){
   const d=el('aiDrawer');if(!d||d.hidden)return;
-  d.classList.remove('open');_aiMenuId=null;_aiRenId=null;
+  d.classList.remove('open');aiCloseRowMenu();_aiRenId=null;
   el('aiDrawerBtn').setAttribute('aria-expanded','false');
   setTimeout(()=>{if(!d.classList.contains('open'))d.hidden=true;},motionOff()?0:240);
 }
@@ -908,19 +909,33 @@ function aiRenderDrawer(){
   ['Today','Yesterday','Previous 7 days','Previous 30 days','Older'].forEach(g=>put(g,rest.filter(c=>aiGroupOf(c.updated)===g)));
   const row=c=>{
     const cur=c.id===aiChatId,ren=_aiRenId===c.id,open=_aiMenuId===c.id,jid=jsAttr(c.id);
-    return `<div class="ai-row${cur?' cur':''}${open?' menu':''}">`+
+    return `<div class="ai-row${cur?' cur':''}${open?' menu':''}" data-id="${esc(c.id)}">`+
       (ren?`<input class="ai-ren" id="aiRenIn" maxlength="80" value="${esc(c.title)}" aria-label="Chat name" onkeydown="if(event.key==='Enter')this.blur();if(event.key==='Escape'){this.dataset.x=1;this.blur();}" onblur="aiRenameCommit('${jid}',this.dataset.x?null:this.value)"/>`
         :`<button class="ai-row-main" onclick="aiOpenChat('${jid}')"><span class="ai-row-t">${esc(c.title)}</span></button>`+
-         `<button class="ai-row-more" onclick="aiRowMenu('${jid}')" aria-label="Chat options" aria-expanded="${open}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`)+
-      (open?`<div class="ai-row-acts"><button onclick="aiStartRename('${jid}')">Rename</button><button onclick="aiPinChat('${jid}')">${c.pinned?'Unpin':'Pin'}</button><button onclick="aiCopyChat('${jid}')">Copy</button><button class="del" onclick="aiDeleteChat('${jid}')">Delete</button></div>`:'')+`</div>`;
+         `<button class="ai-row-more" onclick="aiRowMenu('${jid}')" aria-label="Chat options" aria-haspopup="menu" aria-expanded="${open}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`)+
+`</div>`;
   };
   host.innerHTML=groups.length?groups.map(([n,items])=>`<div class="ai-grp">${esc(n)}</div>`+items.map(row).join('')).join('')
     :`<div class="ai-dr-empty">${q?'No chats match.':'Your conversations will show up here.'}</div>`;
   el('aiDelAll').style.display=aiChats.length?'':'none';
   const st=el('aiSyncState');if(st)st.textContent=!window.supabaseUser?'Saved on this device':_aiSyncOff?'Saved on this device only':'Synced to your account';
   const ri=el('aiRenIn');if(ri&&document.activeElement!==ri){ri.focus();ri.select();}
+  aiPlaceRowMenu();
+  attachContextMenu(host,'.ai-row-main',n=>{_aiMenuId=n.parentElement.dataset.id;aiRenderDrawer();});
 }
 function aiRowMenu(id){_aiMenuId=_aiMenuId===id?null:id;aiRenderDrawer();}
+function aiCloseRowMenu(){if(!_aiMenuId)return false;_aiMenuId=null;aiRenderDrawer();return true;}
+// The options of one chat, floating by its row: from the dots, or by holding the chat.
+const AI_ROW_ICONS={ren:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>',pin:'<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5"/>',copy:'<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'};
+function aiPlaceRowMenu(){
+  const pop=el('aiRowPop'),c=_aiMenuId&&aiChatById(_aiMenuId),row=c&&el('aiChatList').querySelector('.ai-row.menu');
+  pop.hidden=el('aiRowPopBg').hidden=!row;if(!row)return;
+  const id=jsAttr(c.id),item=(k,t,f)=>`<button role="menuitem" class="${k}" onclick="${f}('${id}')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true">${AI_ROW_ICONS[k]}</svg>${t}</button>`;
+  pop.innerHTML=item('ren','Rename','aiStartRename')+item('pin',c.pinned?'Unpin':'Pin','aiPinChat')+item('copy','Copy','aiCopyChat')+item('del','Delete','aiDeleteChat');
+  // Under the row, or above it when there is no room below.
+  const panel=pop.parentElement,p=panel.getBoundingClientRect(),r=row.getBoundingClientRect(),h=pop.offsetHeight,up=r.bottom+h+8>p.bottom;
+  pop.classList.toggle('up',up);pop.style.top=Math.max(8,up?r.top-p.top-h-2:r.bottom-p.top+2)+'px';
+}
 function aiStartRename(id){_aiRenId=id;_aiMenuId=null;aiRenderDrawer();}
 // HEADER: chat name and the AI in use
 function aiSyncHeader(){
@@ -1440,7 +1455,7 @@ function syncAiImageRow(){const row=el('aiImgRow');if(!row)return;
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
   const d=el('aiDrawer'),m=el('aiModelMenu');
-  if(d&&!d.hidden){aiCloseDrawer();e.stopImmediatePropagation();e.preventDefault();}
+  if(d&&!d.hidden){aiCloseRowMenu()||aiCloseDrawer();e.stopImmediatePropagation();e.preventDefault();}
   else if(m&&!m.hidden){aiCloseModelMenu();e.stopImmediatePropagation();e.preventDefault();}
 },true);
 // Chats are written a moment after each change; leaving the page flushes them.
