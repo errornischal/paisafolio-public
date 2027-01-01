@@ -166,7 +166,7 @@ function renderAssetsList(list,assets){
 // Columns of the table: header, cell, total. Unless all of them fit, value and gain come first.
 const NONE='<span class="muted">-</span>';
 const ASSET_COLS={
-  name:{th:'Holding',sort:'name',td:a=>`<button type="button" class="at-name">${assetIcon(a)}<span><b>${esc(a.name)}</b><small>${esc(catLabel(a.category)+(isNepseListed(a)?', NEPSE':''))}</small></span></button>`,sum:(s,n)=>'Total of '+n},
+  name:{th:'Holding',sort:'name',td:a=>`<button type="button" class="at-name">${assetIcon(a)}<span><b>${esc(a.name)}</b><small>${esc(catLabel(a.category)+marketTag(a))}</small></span></button>`,sum:(s,n)=>'Total of '+n},
   trend:{th:'30 days',td:sparkSvg},
   qty:{th:'Quantity',td:a=>assetNoQty(a)||!a.qty?NONE:esc(qtyWithUnit(a))},
   avg:{th:'Average cost',td:a=>assetNoQty(a)||!a.buyPrice?NONE:esc(fmt(a.buyPrice))},

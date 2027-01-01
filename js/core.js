@@ -67,7 +67,7 @@ let activeDebtTab='owed',activeCat='all';
 let selectedAssetType='crypto',selectedGoalIcon='target',selGoalColor='acc';
 let selectedCoinId=null,selectedCoinName=null,selectedCoinImage=null;
 let selectedCommodityId='gold',selectedCommodityUnit='gram';
-let selectedStockSym=null,selectedStockName=null,selectedStockIsNepse=false,selectedPropertyType='house';
+let selectedStockSym=null,selectedStockName=null,selectedStockUs=null,selectedPropertyType='house';
 let selectedLiquidityType='savings';
 let recurFreqValue='monthly',recurCatValue='crypto';
 let editingRecurId=null,recurCoinId=null,recurCoinName=null,recurCoinImage=null,recurActiveVal=true;

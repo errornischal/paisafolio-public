@@ -184,7 +184,28 @@ async function fetchNepse(force){
     }
   }catch(e){ if(isVercelUnreachable(e))_nepseOff=true; }
 }
-async function fetchPrices(manual){const ids=new Set(['bitcoin','ethereum','binancecoin','solana','tether-gold','silver','kinesis-silver','kinesis-gold','ripple','cardano','platinum','polkadot']);state.assets.forEach(a=>{if(a.coinId)ids.add(a.coinId);});
+// US SHARES. Priced in dollars like a coin, so one is kept as a coin id: 'us.AAPL'.
+const US_PROXY='/api/stocks';
+const usSym=id=>/^us\.[A-Z.]{1,8}$/.test(id||'')?id.slice(3):null;
+const marketTag=a=>isNepseListed(a)?', NEPSE':a.category==='stock'&&usSym(a.coinId)?', US':'';
+function keepUsQuote(sym,q){if(q&&q.usd>0)livePrices['us.'+sym]={usd:q.usd,change24h:num(q.change24h)};}
+async function fetchUsQuotes(syms){
+  for(let i=0;i<syms.length;i+=40)try{
+    const d=await fetchJSON(`${US_PROXY}?action=quotes&symbols=${syms.slice(i,i+40).sort().join(',')}`,1);
+    Object.entries(d||{}).forEach(([s,q])=>keepUsQuote(s,q));
+  }catch(e){}
+}
+async function searchUsShares(q){
+  try{const d=await fetchJSON(`${US_PROXY}?action=search&query=${encodeURIComponent(q)}`,1);return Array.isArray(d)?d:[];}catch(e){return [];}
+}
+// Candles of one size. A day of minutes, or ten years of days.
+async function fetchUsBars(sym,size){
+  const key='us_'+sym+'_'+size;if(csCache[key])return csCache[key];
+  const d=await fetchJSON(`${US_PROXY}?action=bars&symbol=${sym}&size=${size}`,1).catch(()=>null);
+  if(Array.isArray(d)&&d.length)csCache[key]=d;
+  return csCache[key]||[];
+}
+async function fetchPrices(manual){const ids=new Set(['bitcoin','ethereum','binancecoin','solana','tether-gold','silver','kinesis-silver','kinesis-gold','ripple','cardano','platinum','polkadot']);const us=new Set();state.assets.forEach(a=>{const s=usSym(a.coinId);if(s)us.add(s);else if(a.coinId)ids.add(a.coinId);});
   let cgOk=false;
   let data=null;
   if(!_vercelApiDown){
@@ -196,8 +217,7 @@ async function fetchPrices(manual){const ids=new Set(['bitcoin','ethereum','bina
   }
   if(data&&Object.keys(data).length){Object.entries(data).forEach(([id,v])=>{if(v&&typeof v.usd==='number')livePrices[id]={usd:v.usd,change24h:v.usd_24h_change||0};});cgOk=true;}
   // Always overlay accurate metal spot prices (works even if CoinGecko is down)
-  await fetchMetals();
-  await fetchNepse();
+  await Promise.all([fetchMetals(),fetchNepse(),fetchUsQuotes([...us])]);
   if(cgOk||Object.keys(livePrices).length){state.lastUpdated=new Date().toISOString();lastPriceTs=Date.now();priceFailCount=0;persistPrices();trackPnLHistory();savePriceState();renderAll();updateSyncLabel();if(manual)toast('Prices updated','success');}
   else{priceFailCount++;updateSyncLabel();if(manual){toast('Price service busy, will retry shortly','error');}else if(priceFailCount<=4){clearTimeout(window._priceRetry);window._priceRetry=setTimeout(()=>fetchPrices(false),Math.min(30000,4000*priceFailCount));}}}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
@@ -255,10 +275,11 @@ async function searchCryptoWithImages(q){
     let d;
     if(!_vercelApiDown){ try{ d=await fetchJSON(`${CG_PROXY}?action=search&query=${encodeURIComponent(q)}`,1); }catch(e){ if(isVercelUnreachable(e)) _vercelApiDown=true; else throw e; } }
     if(!d && _vercelApiDown) d=await directCryptoSearch(q);
-    return(d.coins||[]).slice(0,7).map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:proxyImg(c.thumb||c.large||'')}));
+    return(d.coins||[]).slice(0,12).map(c=>({id:c.id,name:c.name,symbol:c.symbol,image:proxyImg(c.thumb||c.large||'')}));
   }catch(e){return[];}
 }
 async function fetchCoinPrice(id){
+  const us=usSym(id);if(us){await fetchUsQuotes([us]);persistPrices();return livePrices[id]?livePrices[id].usd:null;}
   try{
     let d;
     if(!_vercelApiDown){ try{ d=await fetchJSON(`${CG_PROXY}?action=coin&id=${id}`,1); }catch(e){ if(isVercelUnreachable(e)) _vercelApiDown=true; else throw e; } }

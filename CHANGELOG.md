@@ -2,6 +2,13 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.18.0 (Jan 1 2027): US stocks and Binance stocks
+
+- Add asset, Stocks: search any US share or fund by name or symbol, next to NEPSE. Live price, day change, price line, candles and net worth history all follow it. Prices come from Nasdaq's public tables.
+- A US share typed by hand before: open it, Edit, and pick it from the list to give it a live price.
+- Add asset, Crypto: the 131 stocks Binance sells (NVDAB, TSLAB, CRCLB and the rest) are built in, so they are always found, by name or symbol, and priced straight from Binance. Before, they were missing whenever CoinGecko was busy.
+- The crypto search shows up to 12 results, not 7.
+
 ## v7.17.0 (Jan 1 2027): Export, import and restore, item by item
 
 - Open Assets, Entries, Spending, Debts, Goals, Bills or Settings and tick single things, with a search. Each habit is a line of its own.

@@ -446,7 +446,7 @@ function aiSnapshot(){
       if(a.maturity)o.maturity=String(a.maturity).split('T')[0];
     }
     if(a.ticker)o.ticker=a.ticker;
-    if(a.isNepse)o.market='NEPSE';
+    if(a.isNepse)o.market='NEPSE';else if(usSym(a.coinId))o.market='US';
     if(a.date)o.since=String(a.date).split('T')[0];
     return o;
   });

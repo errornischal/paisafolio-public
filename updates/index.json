@@ -1,4 +1,18 @@
 {
+ "7.18.0": [
+  {
+   "src": "7.18.0/1.webp",
+   "caption": "Searching a US share by name. Test data."
+  },
+  {
+   "src": "7.18.0/2.webp",
+   "caption": "A US share with its price line. Test data."
+  },
+  {
+   "src": "7.18.0/3.webp",
+   "caption": "Stocks sold on Binance, under Crypto. Test data."
+  }
+ ],
  "7.17.0": [
   {
    "src": "7.17.0/1.webp",

@@ -14,19 +14,20 @@ const RATIO = { min: 0.02, max: 50 }; // outside this is a feed fault, not a mar
 
 const legsOf = (recipe) => (Array.isArray(recipe.legs) ? recipe.legs : []).filter((leg) => leg && typeof leg === 'object');
 
-// Legs name their feed as `coin:bitcoin:usd` or `nepse:NABIL:price`.
+// Legs name their feed as `coin:bitcoin:usd`, `coin:us.AAPL:usd` (a US share) or `nepse:NABIL:price`.
 function feedsNeeded(recipes) {
-  const coins = new Set(), shares = new Set();
+  const coins = new Set(), shares = new Set(), us = new Set();
   for (const leg of recipes.flatMap(legsOf)) {
     const [kind, id, field] = String(leg.k || '').split(':');
-    if (field && kind === 'coin' && /^[a-z0-9-]{1,64}$/i.test(id)) coins.add(id);
+    if (field && kind === 'coin' && /^us\.[A-Z.]{1,8}$/.test(id)) us.add(id.slice(3));
+    else if (field && kind === 'coin' && /^[a-z0-9-]{1,64}$/i.test(id)) coins.add(id);
     if (field && kind === 'nepse') shares.add(id);
   }
-  return { coins: [...coins], shares: shares.size > 0 };
+  return { coins: [...coins], shares: shares.size > 0, us: [...us] };
 }
 
 // Prices come through this deployment's own routes, so their caches and fallbacks apply.
-async function readFeeds(origin, { coins, shares }) {
+async function readFeeds(origin, { coins, shares, us }) {
   const prices = {};
   const put = (key, value) => { if (Number(value) > 0) prices[key] = Number(value); };
   const read = (path) => getJson(origin + path, { ms: 20_000 }).catch(() => ({}));
@@ -43,6 +44,11 @@ async function readFeeds(origin, { coins, shares }) {
         put('coin:' + id + ':nepalTolaNpr', d[metal + '_tola_npr']);
         put('coin:' + id + ':nepalGramNpr', d[metal + '_gram_npr']);
       }
+    }));
+  }
+  for (let i = 0; i < us.length; i += 40) {
+    jobs.push(read('/api/stocks?action=quotes&symbols=' + us.slice(i, i + 40).join(',')).then((d) => {
+      for (const [symbol, v] of Object.entries(d)) put('coin:us.' + symbol + ':usd', v && v.usd);
     }));
   }
   if (shares) {
@@ -96,7 +102,7 @@ module.exports = async function handler(req, res) {
     const prices = await readFeeds('https://' + host, need);
     const feeds = Object.keys(prices).length;
     // Every feed silent: write nothing rather than record "nothing moved".
-    if ((need.coins.length || need.shares) && !feeds) return done({ ok: false, reason: 'no price feed answered', users: recipes.length, written: 0 });
+    if ((need.coins.length || need.shares || need.us.length) && !feeds) return done({ ok: false, reason: 'no price feed answered', users: recipes.length, written: 0 });
 
     const days = [...new Set(recipes.map((r) => dayFor(r, now)))];
     const today = await select('networth_history', 'user_id,snapshot_date,data', 'snapshot_date=in.(' + days.join(',') + ')&' + isIn('user_id', recipes.map((r) => r.user_id)));

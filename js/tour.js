@@ -5,7 +5,7 @@ const TOUR=[
   {at:'#ridge',play:true,title:'The line is your history',text:'Drag along it to read any day.'},
   {at:'.sum',title:'How it adds up',text:'These three make the number above. Press one to see what is in it.'},
   {at:'#needsCard',title:'What needs you',text:'Debts due, bills to pay and habits to tick wait here.'},
-  {at:'#nav-assets',tab:'assets',title:'What you own',text:'Crypto, NEPSE and metals follow live prices. The rest keeps the price you give it.'},
+  {at:'#nav-assets',tab:'assets',title:'What you own',text:'Crypto, NEPSE, US stocks and metals follow live prices. The rest keeps the price you give it.'},
   {at:'#nav-spend',tab:'spend',title:'Where it goes',text:'Write what you bought and the category picks itself.'},
   {at:'#nav-debts',tab:'debts',title:'Money between people',text:'What you lent and what you borrowed, with due dates and interest.'},
   {at:'#nav-plan',tab:'plan',title:'Goals and habits',text:'Set a target and see if you get there in time.'},

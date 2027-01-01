@@ -37,7 +37,7 @@ function openAssetDetail(id){
 function holdKind(a){
   if(a.category==='liquidity')return a.liquidityType||'Cash';
   const type=a.propertyType&&PROPERTY_TYPES.find(p=>p.id===a.propertyType);
-  return catLabel(a.category)+(isNepseListed(a)?', NEPSE':type?', '+type.label.toLowerCase():a.ticker&&a.category==='crypto'?', '+a.ticker:'');
+  return catLabel(a.category)+(marketTag(a)||(type?', '+type.label.toLowerCase():a.ticker&&a.category==='crypto'?', '+a.ticker:''));
 }
 // The figures, the facts and the end of the line. A price refresh leaves a half-typed form alone.
 function syncHoldFigures(){
@@ -72,7 +72,7 @@ function tradeFacts(a,txs,unit){
   const s=entryTotals(txs),rows=[],F=(...r)=>rows.push(r),whole=assetNoQty(a),cost=assetCost(a),cp=getAssetCurrentPrice(a),q=nepseQuote(a),day=dayChange(a);
   // Quantities and prices per unit, in the unit being read.
   const by=a.unit&&unit!==a.unit?convertUnit(1,a.unit,unit):1,qty=v=>fmtQty(v*by,by===1?a:null)+' '+(unit||a.ticker||(v===1?'unit':'units')),each=v=>fmt(v/by),per=unit?' a '+unit:'';
-  if(cp!==null)F(whole?'Worth now':'Price now',each(cp)+(whole?'':per),q?'NEPSE, last traded'+(nepseAsOf?' '+relTime(Date.parse(nepseAsOf)):'')+(nepseStale?'. The feed is behind.':''):a.coinId&&livePrices[a.coinId]?'':'entered by you');
+  if(cp!==null)F(whole?'Worth now':'Price now',each(cp)+(whole?'':per),q?'NEPSE, last traded'+(nepseAsOf?' '+relTime(Date.parse(nepseAsOf)):'')+(nepseStale?'. The feed is behind.':''):a.coinId&&livePrices[a.coinId]?usSym(a.coinId)?'US market, last traded':'':'entered by you');
   if(day!=null)F(q?'Since last close':'Last 24 hours',signedPct(day,2),'',tone(day));
   if(!whole){
     if(a.qty!=null)F('Quantity',qty(a.qty));
@@ -126,6 +126,7 @@ function feedScale(a){return usdToBase(1)*(a.category==='commodity'&&a.unit?conv
 const csScaled=(bars,k)=>bars.map(b=>[b[0],b[1]*k,b[2]*k,b[3]*k,b[4]*k]);
 // Real candles first, since those can be paged; then ones built from a price series.
 async function fetchBars(a,tf){
+  const us=usSym(a.coinId);if(us)return {bars:csScaled(await fetchUsBars(us,tf.k),feedScale(a))};
   const k=feedScale(a),pair=await csPairFor(a.coinId).catch(()=>null);
   if(pair){
     const bars=await fetchKlines(pair,tf.bn,1000,null).catch(()=>null);
@@ -184,14 +185,17 @@ function setChartMode(candles){state.settings.holdCandles=candles;saveState();ha
 function setChartRange(k){if(hcCandles())hc.tf=k;else hc.range=k;haptic('tap');drawChart();}
 // Ranges the recorded days can fill, or all of them for the feed.
 function hcRanges(){
-  if(hcCandles())return CS_TIMEFRAMES;
+  // US shares have minutes for one day and whole days before that.
+  if(hcCandles())return usSym(hcAsset().coinId)?CS_TIMEFRAMES.filter(t=>t.k!=='4h'):CS_TIMEFRAMES;
   if(hc.feed)return HC_RANGES;
   const span=(Date.now()-hc.own[0].t)/CS_DAY;
   return HC_RANGES.filter((r,i)=>r.k==='all'||(r.days>=30&&span>HC_RANGES[i-1].days*1.3));
 }
 async function drawChart(){
   const a=hcAsset();if(!a||!el('hc'))return;
-  const candles=hcCandles(),ranges=hcRanges(),cur=candles?hc.tf:(ranges.find(r=>r.k===hc.range)||ranges[ranges.length-1]).k,turn=++hc.turn;
+  const candles=hcCandles(),ranges=hcRanges(),us=!!usSym(a.coinId);
+  if(candles&&!ranges.some(t=>t.k===hc.tf))hc.tf='1d';
+  const cur=candles?hc.tf:(ranges.find(r=>r.k===hc.range)||ranges[ranges.length-1]).k,turn=++hc.turn;
   el('hcMode').hidden=!hc.feed;
   [...el('hcMode').children].forEach((b,i)=>{const on=(i===1)===candles;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
   el('hcRanges').setAttribute('aria-label',candles?'Candle size':'Range');
@@ -200,14 +204,16 @@ async function drawChart(){
   hc.live=hcLive(a);
   if(candles)return drawCandles(a,turn);
   dropCandles();
-  const range=HC_RANGES.find(r=>r.k===cur),from=range.days?Date.now()-range.days*CS_DAY:0;
+  const range=HC_RANGES.find(r=>r.k===cur);let from=range.days?Date.now()-range.days*CS_DAY:0;
   let pts;
   if(hc.feed){
     if(!hc.drawn&&!_hc('.skel'))el('hcPlot').insertAdjacentHTML('beforeend',skelSpark(el('hcPlot').clientHeight-40));
-    const tf=CS_TIMEFRAMES.find(t=>t.k===range.tf),{bars}=await fetchBars(a,tf);
+    const size=us&&(cur==='1w'||cur==='1m')?'1d':range.tf,tf=CS_TIMEFRAMES.find(t=>t.k===size),{bars}=await fetchBars(a,tf);
     if(turn!==hc.turn||!el('hc'))return;
     if(bars.length<2)return noFeed(a);
     const now=Date.now(),live=hcLive(a);
+    // On a weekend a day means the last one that traded.
+    if(us&&cur==='1d')from=0;
     pts=bars.filter(b=>b[0]+tf.bucket>=from).map(b=>({t:Math.min(now,b[0]+tf.bucket),v:b[4]}));
     // The bar still open ends at the live price.
     if(live){if(pts.length&&pts[pts.length-1].t>=now)pts.pop();pts.push({t:now,v:usdToBase(live)});}

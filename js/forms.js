@@ -311,7 +311,7 @@ function setAssetType(t){
   clearAssetPick();syncAssetForm(true);
 }
 function clearAssetPick(){
-  selectedCoinId=selectedCoinName=selectedCoinImage=selectedCoinSym=selectedStockSym=selectedStockName=null;selectedStockIsNepse=false;assetFixed=null;
+  selectedCoinId=selectedCoinName=selectedCoinImage=selectedCoinSym=selectedStockSym=selectedStockName=null;selectedStockUs=null;assetFixed=null;
   ['cryptoSearch','stockSearch','assetName','assetNotes','liquidityName','liquidityValue','liquidityInterest','liquidityMaturity','liquidityNotes'].forEach(id=>{el(id).value='';});
   ['cryptoSuggestions','stockSuggestions','assetNameSuggest','liquidityNameSuggest'].forEach(id=>hideSuggestions(el(id)));
   clearFieldErrors(el('addAssetModal'));clearTimeout(searchTimeout);el('cryptoSpinner').classList.remove('visible');
@@ -387,10 +387,12 @@ function assetLive(){
   else if(t==='commodity'){
     const c=commodityNow();if(!c.coinGeckoId)return {msg:'No live price for this one. Type what you paid.'};
     if(livePrices[c.coinGeckoId])v=getLivePricePerUnitNPR({category:t,coinId:c.coinGeckoId},selectedCommodityUnit);
+  }else if(t==='stock'&&selectedStockUs){
+    const lp=livePrices['us.'+selectedStockUs];v=lp?usdToBase(lp.usd):null;
   }else if(t==='stock'){
     const q=nepsePrices[String(selectedStockSym||'').toUpperCase()];
     if(q)v=q.price>0?nprToBase(q.price):null;
-    else return selectedStockSym&&Object.keys(nepsePrices).length?{msg:'Not on today\u2019s NEPSE list. You can add it and set its price yourself.'}:null;
+    else return selectedStockSym&&Object.keys(nepsePrices).length?{msg:'Pick it from the list for a live price, or set the price yourself.'}:null;
   }
   return v>0?{v,live:true}:null;
 }
@@ -436,21 +438,43 @@ function nepseKnows(sym){const k=String(sym||'').trim().toUpperCase();return !!(
 function onStockSearch(){
   ensureNepsePrices();
   const inp=el('stockSearch'),box=el('stockSuggestions'),raw=inp.value.trim(),q=raw.toLowerCase(),a=isEditing(),known=nepseKnows(raw);
-  selectedStockName=raw||null;selectedStockIsNepse=known;
+  // Text that no longer names the picked US share unpicks it.
+  if(raw!==selectedStockName)selectedStockUs=null;
+  selectedStockName=raw||null;
   // A symbol the exchange quotes counts as picked. Retyping the name of a holding keeps its symbol.
-  selectedStockSym=known?raw.toUpperCase():a&&a.ticker&&a.ticker!==a.name?a.ticker:raw||null;
+  selectedStockSym=selectedStockUs||(known?raw.toUpperCase():a&&a.ticker&&a.ticker!==a.name&&!usSym(a.coinId)?a.ticker:raw||null);
   autoPrice(PAIRS.asset);pairSync('asset');
   // Symbol first: people type NABIL, not Nabil Bank Limited.
   const rank=(sy,nm)=>sy===q?0:nm===q?1:sy.startsWith(q)?2:nm.startsWith(q)?3:sy.includes(q)||nm.includes(q)?4:-1;
   const listed=q?Object.keys(nepsePrices).map(sym=>({sym,x:nepsePrices[sym]})).map(o=>({...o,r:rank(o.sym.toLowerCase(),(o.x.name||'').toLowerCase())})).filter(o=>o.r>=0).sort((m,n)=>m.r-n.r).slice(0,6):[];
-  if(listed.length)showSuggestions(box,inp,listed.map(o=>({name:o.x.name||o.sym,sub:o.sym+(byTicker(o.sym)?', you hold '+qtyWithUnit(byTicker(o.sym)):''),icon:'chartline',right:fmt(nprToBase(o.x.price)),sym:o.sym})),r=>pickNepseStock(r.sym,r.name),true);
-  else nameSuggestions(box,inp,heldRows('stock'),r=>adoptAsset(r.asset));
+  const rows=listed.length?listed.map(o=>({name:o.x.name||o.sym,sub:o.sym+(byTicker(o.sym)?', you hold '+qtyWithUnit(byTicker(o.sym)):''),icon:'chartline',right:fmt(nprToBase(o.x.price)),sym:o.sym})):q?rankByName(heldRows('stock'),q):[];
+  const pick=r=>r.asset?(inp.value=r.name,adoptAsset(r.asset)):r.us?pickUsStock(r.us,r.name):pickNepseStock(r.sym,r.name);
+  showSuggestions(box,inp,rows,pick,!!listed.length);
+  // Shares listed in the US, below.
+  clearTimeout(searchTimeout);
+  if(!q||selectedStockUs)return;
+  searchTimeout=setTimeout(async()=>{
+    const found=await searchUsShares(raw),on=document.activeElement;
+    if(inp.value.trim()!==raw||on!==inp&&on.tagName==='INPUT')return;
+    const held=new Set(rows.filter(r=>r.asset).map(r=>usSym(r.asset.coinId)));
+    const us=found.filter(s=>!held.has(s.symbol)).map(s=>{
+      keepUsQuote(s.symbol,s);const mine=byTicker(s.symbol);
+      return {name:s.name,sub:s.symbol+(s.fund?', US fund':', US')+(mine?', you hold '+qtyWithUnit(mine):''),icon:'chartline',right:s.usd>0?fmt(usdToBase(s.usd)):'',us:s.symbol};
+    });
+    if(us.length)showSuggestions(box,inp,rows.slice(0,4).concat(us),pick,rows.length>0&&!!listed.length);
+  },300);
 }
 const byTicker=sym=>state.assets.find(a=>a.category==='stock'&&a.id!==editingAssetId&&String(a.ticker||a.name).toUpperCase()===sym);
 function pickNepseStock(sym,name){
-  selectedStockSym=sym;selectedStockName=name;selectedStockIsNepse=true;
+  selectedStockSym=sym;selectedStockName=name;selectedStockUs=null;
   el('stockSearch').value=name;hideSuggestions(el('stockSuggestions'));clearFieldErrors(el('addAssetModal'));
   autoPrice(PAIRS.asset);pairSync('asset');
+}
+function pickUsStock(sym,name){
+  selectedStockSym=selectedStockUs=sym;selectedStockName=name;
+  el('stockSearch').value=name;hideSuggestions(el('stockSuggestions'));clearFieldErrors(el('addAssetModal'));
+  autoPrice(PAIRS.asset);pairSync('asset');
+  fetchCoinPrice('us.'+sym).then(()=>{if(selectedStockUs===sym){autoPrice(PAIRS.asset);pairSync('asset');}});
 }
 // Property and 'other' share one name field.
 function onAssetNameInput(){nameSuggestions(el('assetNameSuggest'),el('assetName'),heldRows(selectedAssetType),r=>adoptAsset(r.asset));updateAssetSum();}
@@ -461,7 +485,7 @@ function adoptAsset(a){
   const t=a.category;
   if(selectedAssetType!==t)setAssetType(t);
   if(t==='crypto'){selectedCoinId=a.coinId||null;selectedCoinName=a.name;selectedCoinSym=a.ticker||null;selectedCoinImage=a.coinImage||null;el('cryptoSearch').value=a.name;}
-  else if(t==='stock'){selectedStockSym=a.ticker||a.name;selectedStockName=a.name;selectedStockIsNepse=!!a.isNepse;el('stockSearch').value=a.name;}
+  else if(t==='stock'){selectedStockSym=a.ticker||a.name;selectedStockName=a.name;selectedStockUs=usSym(a.coinId);el('stockSearch').value=a.name;}
   else if(t==='liquidity'){
     selectedLiquidityType=state.settings.lastLiquidityType=liqTypeOf(a.liquidityType);
     el('liquidityName').value=a.name;el('liquidityInterest').value=a.interest||'';el('liquidityMaturity').value=a.maturity||'';
@@ -496,7 +520,7 @@ function openEditAsset(id){
   const a=byId(id);if(!a)return;
   openAssetForm(a);
   if(a.category==='crypto'){selectedCoinId=a.coinId||null;selectedCoinName=a.name;selectedCoinSym=a.ticker||null;selectedCoinImage=a.coinImage||null;el('cryptoSearch').value=a.name;}
-  if(a.category==='stock'){selectedStockSym=a.ticker||null;selectedStockName=a.name;selectedStockIsNepse=!!a.isNepse;el('stockSearch').value=a.name;}
+  if(a.category==='stock'){selectedStockSym=a.ticker||null;selectedStockName=a.name;selectedStockUs=usSym(a.coinId);el('stockSearch').value=a.name;}
   el('assetName').value=a.name;el('assetNotes').value=a.notes||'';
   syncAssetForm(true);
   if(a.category==='liquidity'){
@@ -538,7 +562,8 @@ function readAssetForm(){
   else if(t==='stock'){
     f.name=selectedStockName||txt('stockSearch');f.ticker=selectedStockSym||f.name;
     // With the feed down, trust what the holding said before.
-    f.isNepse=nepseKnows(f.ticker)||nepseKnows(f.name)||(!Object.keys(nepsePrices).length&&!!(prev&&prev.isNepse));
+    if(selectedStockUs)f.coinId='us.'+selectedStockUs;
+    else f.isNepse=nepseKnows(f.ticker)||nepseKnows(f.name)||(!Object.keys(nepsePrices).length&&!!(prev&&prev.isNepse));
     if(!f.name)bad('stockSearch','Type a company or its symbol');
   }else{
     f.name=txt('assetName');if(t==='property')f.propertyType=selectedPropertyType;
@@ -563,7 +588,7 @@ function readAssetForm(){
 function findHolding(f){
   const same=(x,y)=>String(x||'').trim().toLowerCase()===String(y||'').trim().toLowerCase();
   return state.assets.find(a=>a.category===f.type&&(f.type==='crypto'?!!f.coinId&&a.coinId===f.coinId:f.type==='commodity'?a.commodityId===f.commodityId
-    :f.type==='stock'?same(a.ticker||a.name,f.ticker||f.name):!!f.name&&same(a.name,f.name)))||null;
+    :f.type==='stock'?same(a.ticker||a.name,f.ticker||f.name)&&!(f.coinId?a.isNepse:f.isNepse&&a.coinId):!!f.name&&same(a.name,f.name)))||null;
 }
 function qtyWords(q,unit){return +(+q).toPrecision(12)+(unit?' '+unit:'');}
 function assetUnitWord(f){return f.type==='crypto'?f.ticker||'':f.type==='stock'?(f.ticker&&f.ticker.length<=8?f.ticker:'shares'):f.unit||'';}
@@ -615,6 +640,8 @@ function saveAsset(){
   const pay=!liq&&assetPayChoice!==CASH_NONE?byId(assetPayChoice):null,no=pay&&cashRefusal(pay,f.cost);
   if(no)return fieldError('assetPayWrap',no);
   const held=findHolding(f),tx=held?addToHolding(held,asset,f):addNewAsset(asset,f);
+  // A share typed by hand before gets its live price now.
+  if(held&&f.type==='stock'&&f.coinId&&!held.coinId)held.coinId=f.coinId;
   state.transactions.push(tx);
   if(pay&&f.cost>0){tx.linkId=uid();applyCashLegBalance(pay,f.cost,'out');pushCashLeg(pay,f.cost,'out',tx.date,tx.linkId,'Paid for '+tx.name);}
   trackPnLHistory();saveState();closeModal('addAssetModal');renderAll();haptic('success');
