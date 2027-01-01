@@ -288,16 +288,19 @@ const canReadPays=()=>!!NATIVE&&typeof NATIVE.payQueue==='function';
 const payJson=fn=>{try{const a=JSON.parse(nativeCall(fn)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}};
 const payDone=ids=>{if(ids.length)nativeCall('payDone',JSON.stringify(ids));};
 let payRows=[];
+// The account picked for that app, or the one the message names.
+function payAccountOf(app,guess){const v=(state.settings.payAccounts||{})[app];return v==='none'?null:cashAccounts().some(a=>a.id===v)?v:guess;}
 function loadPays(){
   if(!canReadPays())return;
   const rows=[],gone=[];
   payJson('payQueue').sort((a,b)=>a.at-b.at).forEach(m=>{
+    if(m.app==='paytest'){gone.push(m.id);endPayTest(Math.max(1,Date.now()-payTest));return;}
     const r=readPayment(m.text,dayKey(new Date(m.at)));
     // The bank and the wallet often both tell of one payment; the better named one stays.
     const twin=r&&rows.find(x=>x.app!==m.app&&x.kind===r.kind&&x.amount===r.amount&&Math.abs(x.at-m.at)<5*6e4);
     if(!r)gone.push(m.id);
     else if(twin){twin.ids.push(m.id);if(!twin.note&&r.note)twin.note=r.note;}
-    else rows.push({...r,ids:[m.id],app:m.app,from:String(m.name||''),at:m.at,account:r.account||accountIn(m.name)});
+    else rows.push({...r,ids:[m.id],app:m.app,from:String(m.name||''),at:m.at,account:payAccountOf(m.app,r.account||accountIn(m.name))});
   });
   prepareFound(rows);
   // Typed in by hand already.
@@ -331,25 +334,77 @@ function openPays(){
 }
 function refreshPays(){if(!canReadPays())return;loadPays();renderPays();if(currentPage==='dash')renderNeedsAttention();}
 
-// Which apps to read, and Android's own permission for it.
-let payApps=[],payFind='';
-const MONEY_APP=/e-?sewa|khalti|ime ?pay|bank|wallet|fonepay|connect ?ips|prabhu|cellpay|moru|namaste ?pay|mobile money|smart (?:app|banking)|messag|\bsms\b|binance/i;
-function openPaySetup(){payApps=payJson('payApps').sort((a,b)=>b.on-a.on||MONEY_APP.test(b.name)-MONEY_APP.test(a.name)||a.name.localeCompare(b.name));payFind='';drawPaySetup();openModal('payModal');}
+// THE SHEET: which apps to read, Android's own permission, and whether it works.
+let payApps=null,payFind='',payTest=0,payTested=0,payTimer=0;
+const payIcons=new Map();
+const MONEY_APP=/e-?sewa|khalti|ime ?pay|bank|wallet|fonepay|connect ?ips|prabhu|cellpay|moru|namaste ?pay|mobile money|smart (?:app|banking)|messag|\bsms\b|binance|paypal|google pay|phonepe|paytm/i;
+function payHealth(){
+  let h={};try{h=JSON.parse(nativeCall('payHealth')||'{}');}catch(e){}
+  return h.allowed===undefined?{allowed:nativeCall('payAllowed')===true,apps:payJson('payApps').filter(a=>a.on).length,stats:{},old:true}:{stats:{},...h};
+}
+function openPaySetup(){
+  payFind='';payTested=payTest=0;
+  const load=typeof NATIVE.loadPayApps==='function';
+  if(!load)takePayApps();
+  drawPaySetup();openModal('payModal');if(load)nativeCall('loadPayApps');
+}
+// Ticked apps first, then the likely ones. The order holds while the sheet is open.
+function takePayApps(){
+  payApps=payJson('payApps').sort((a,b)=>a.name.localeCompare(b.name)).map(a=>({...a,group:a.on?0:MONEY_APP.test(a.name)?1:2}));
+  if(el('payModal').classList.contains('open'))drawPayApps();
+}
 function drawPaySetup(){
-  const on=payApps.filter(a=>a.on).length,ok=nativeCall('payAllowed')===true;
-  el('payBody').innerHTML=`<p class="sheet-note">When a ticked app shows a payment, Paisafolio offers it as an entry. Only messages that look like a payment are kept, on this phone, until you add or drop them.</p>`
-    +`<div class="sync-state ${ok&&on?'green':'amber'}"><b>${ok?on?'On':'Tick at least one app':'Android has not allowed it yet'}</b><small>${ok?plural(on,'app')+' read':'Needed once. Turn on Paisafolio in the list Android opens.'}</small></div>`
-    +(ok?'':`<button type="button" class="submit-btn" onclick="nativeCall('askPay')">Allow in Android</button><details class="pay-help"><summary>Android says it is a restricted setting</summary><p>That is usual for apps from outside the Play Store. Open the app settings, tap the three dots at the top, choose Allow restricted settings, then come back and try again.</p><button type="button" class="ghost-btn" onclick="nativeCall('appSettings')">Open app settings</button></details>`)
-    +`<div class="lbl-row pay-top"><span class="form-lbl">Apps to read</span></div><input class="form-input" id="payFind" type="search" placeholder="Search" aria-label="Search apps" oninput="payFind=this.value;drawPayApps()"/><div class="panel auto-list" id="payAppList"></div>`;
+  const h=payHealth(),ok=h.allowed,live=ok&&!h.paused&&h.apps>0,last=Object.values(h.stats).reduce((m,x)=>Math.max(m,x.last||0),0);
+  const say=!ok?['Android has not allowed it yet','Needed once. Turn on Paisafolio in the list Android opens.']:h.paused?['Paused','Nothing is read until you turn it back on.']:!h.apps?['Tick at least one app','Start with the ones you pay with.']
+    :['On',plural(h.apps,'app')+' read'+(last?', last payment '+relTime(last):'')];
+  el('payBody').innerHTML=`<p class="sheet-note">When a ticked app shows a payment, Paisafolio offers it as an entry. Only messages that look like a payment are kept, on this phone, until you add or drop them.</p>
+    <div class="pay-state"><div class="sync-state ${live?'green':'amber'}"><b>${say[0]}</b><small>${say[1]}</small></div>${ok&&!h.old?`<button type="button" class="toggle${h.paused?'':' on'}" role="switch" aria-checked="${!h.paused}" aria-label="Read payments" onclick="pausePays(${!h.paused})"></button>`:''}</div>`
+    +(ok?h.old?'':`<button type="button" class="pay-try" onclick="tryPays()" ${h.paused||payTest?'disabled':''}>${svgIcon(payTested>0?'check':'bell',18)}<span class="s-item-info"><span class="s-item-name">${payTest?'Waiting for it to come back':payTested>0?'It works':payTested<0?'Nothing came back':'Send a test payment'}</span><span class="s-item-sub">${payTest?'A test notification is on its way':payTested>0?'The test went out and was read in '+(payTested/1000).toFixed(1)+' s':payTested<0?'See “If payments stop arriving” at the end':'No money moves. Checks that reading works'}</span></span></button>`
+      :`<button type="button" class="submit-btn" onclick="nativeCall('askPay')">Allow in Android</button><details class="pay-help"><summary>Android says it is a restricted setting</summary><p>That is usual for apps from outside the Play Store. Open the app settings, tap the three dots at the top, choose Allow restricted settings, then come back and try again. Some phones show it at the bottom of that page.</p><button type="button" class="ghost-btn" onclick="nativeCall('appSettings')">Open app settings</button></details>`)
+    +`<div class="pay-find"><input class="form-input" id="payFind" type="search" placeholder="Search apps" aria-label="Search apps" value="${esc(payFind)}" oninput="payFind=this.value;drawPayApps()"/></div><div id="payAppList"></div>`
+    +(h.old?'':`<details class="pay-help pay-keep"><summary>If payments stop arriving</summary><p>Some phones close apps in the background. Let Paisafolio start by itself, and set its battery use to no restrictions.</p><div class="pay-btns"><button type="button" class="ghost-btn" onclick="nativeCall('payKeep')">${/xiaomi|redmi|poco/.test(h.maker)?'Open Autostart':'Open app settings'}</button>${/xiaomi|redmi|poco/.test(h.maker)?`<button type="button" class="ghost-btn" onclick="nativeCall('appSettings')">Battery use</button>`:''}</div><p>Also check that the other app shows a notification when you pay. Paisafolio can only read what your phone shows.</p></details>`);
   drawPayApps();
 }
 function drawPayApps(){
-  const q=payFind.trim().toLowerCase(),rows=payApps.filter(a=>!q||a.name.toLowerCase().includes(q));
-  el('payAppList').innerHTML=rows.map(a=>`<label class="pk-row"><span class="s-item-info"><span class="s-item-name">${esc(a.name)}</span></span><input type="checkbox" class="tick" ${a.on?'checked':''} onchange="tickPayApp('${jsAttr(a.id)}',this.checked)"/></label>`).join('')||'<p class="form-hint pick-none">No app by that name</p>';
+  const box=el('payAppList');if(!box)return;
+  if(!payApps){box.innerHTML='<div class="panel">'+'<div class="pk-row pay-app"><i class="pay-ico skel"></i><span class="skel pay-sk"></span></div>'.repeat(7)+'</div>';return;}
+  const q=payFind.trim().toLowerCase(),stats=payHealth().stats,pick=(state.settings.payAccounts||{}),accts=cashAccounts();
+  const row=a=>{const s=stats[a.id],ic=payIcons.get(a.id);return `<div class="pk-row pay-app"><label><i class="pay-ico" data-app="${esc(a.id)}">${ic?`<img src="${ic}" alt="">`:esc(a.name.trim().charAt(0).toUpperCase())}</i><span class="s-item-info"><span class="s-item-name">${esc(a.name)}</span>${s?`<span class="s-item-sub">${plural(s.n,'payment')}, last ${relTime(s.last)}</span>`:''}</span><input type="checkbox" class="tick" ${a.on?'checked':''} onchange="tickPayApp('${jsAttr(a.id)}',this.checked)"/></label>`
+    +(a.on&&accts.length?`<div class="auto-sub pay-from"><span>Account</span><select class="auto-cat" aria-label="Account for ${esc(a.name)}" onchange="setPayAccount('${jsAttr(a.id)}',this.value)">${[['','The one it names'],['none','None, only the entry'],...accts.map(x=>[x.id,x.name])].map(([v,l])=>`<option value="${esc(v)}"${(pick[a.id]||'')===v?' selected':''}>${esc(l)}</option>`).join('')}</select></div>`:'')+'</div>';};
+  const part=(name,rows,extra='')=>rows.length?`<div class="lbl-row pay-top"><span class="form-lbl">${name} <small>${rows.length}</small></span>${extra}</div><div class="panel">${rows.map(row).join('')}</div>`:'';
+  const g=n=>payApps.filter(a=>a.group===n);
+  box.innerHTML=q?part('Found',payApps.filter(a=>a.name.toLowerCase().includes(q)))||'<p class="form-hint pick-none">No app by that name</p>'
+    :part('Reading',g(0))+part('Likely to show payments',g(1),g(1).some(a=>!a.on)?'<button type="button" class="link-btn" onclick="tickLikely()">Tick all</button>':'')+part('All other apps',g(2));
+  loadPayIcons();
 }
-function tickPayApp(id,on){
-  const a=payApps.find(x=>x.id===id);if(!a)return;a.on=on;haptic('tap');
-  nativeCall('setPayApps',JSON.stringify(payApps.filter(x=>x.on).map(x=>x.id)));
-  const at=el('payAppList').scrollTop;drawPaySetup();el('payFind').value=payFind;el('payAppList').scrollTop=at;syncPayRow();
+// Icons come one by one as their rows come into view; each takes the phone a few milliseconds.
+let payEye=null;
+function loadPayIcons(){
+  if(typeof NATIVE.payIcon!=='function')return;
+  if(payEye)payEye.disconnect();
+  const wait=[];let busy=false;
+  const next=()=>{const n=wait.shift();if(!n){busy=false;return;}
+    if(n.isConnected){const id=n.dataset.app;if(!payIcons.has(id))payIcons.set(id,nativeCall('payIcon',id)||'');
+      if(payIcons.get(id))n.innerHTML=`<img src="${payIcons.get(id)}" alt="">`;}
+    requestAnimationFrame(next);};
+  payEye=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){payEye.unobserve(e.target);wait.push(e.target);}});if(!busy&&wait.length){busy=true;requestAnimationFrame(next);}},{root:el('payBody'),rootMargin:'200px 0px'});
+  el('payAppList').querySelectorAll('.pay-ico[data-app]').forEach(n=>{if(!payIcons.get(n.dataset.app))payEye.observe(n);});
 }
-function syncPayRow(){const r=el('payRow');if(!r)return;r.hidden=!canReadPays();if(!r.hidden)el('payVal').textContent=nativeCall('payAllowed')===true&&payJson('payApps').some(a=>a.on)?'On':'Off';}
+function keepPayPlace(draw){const b=el('payBody'),at=b.scrollTop;draw();b.scrollTop=at;}
+function savePayApps(){nativeCall('setPayApps',JSON.stringify(payApps.filter(x=>x.on).map(x=>x.id)));keepPayPlace(drawPaySetup);syncPayRow();}
+function tickPayApp(id,on){const a=payApps.find(x=>x.id===id);if(!a)return;a.on=on;haptic('tap');savePayApps();}
+function tickLikely(){payApps.forEach(a=>{if(a.group===1)a.on=true;});haptic('success');savePayApps();}
+function setPayAccount(app,id){const m=state.settings.payAccounts||(state.settings.payAccounts={});if(id)m[app]=id;else delete m[app];saveState();haptic('tap');refreshPays();}
+function pausePays(off){nativeCall('setPayPaused',off);haptic('tap');keepPayPlace(drawPaySetup);syncPayRow();}
+function tryPays(){
+  if(!payHealth().notif){nativeCall('askNotif');toast('Allow notifications for Paisafolio first, then try again','');return;}
+  payTest=Date.now();payTested=0;haptic('tap');nativeCall('payTest');keepPayPlace(drawPaySetup);
+  clearTimeout(payTimer);payTimer=setTimeout(()=>endPayTest(-1),8000);
+}
+function endPayTest(ms){if(!payTest)return;clearTimeout(payTimer);payTest=0;payTested=ms;haptic(ms>0?'success':'error');if(el('payModal').classList.contains('open'))keepPayPlace(drawPaySetup);}
+function syncPayRow(){const r=el('payRow');if(!r)return;r.hidden=!canReadPays();if(r.hidden)return;const h=payHealth();el('payVal').textContent=!h.apps?'Off':!h.allowed?'Not allowed yet':h.paused?'Paused':'On';}
+// What the app tells the page: back on screen, a payment arrived, the app list is ready.
+function onPayEvent(t){
+  if(t==='payapps')return takePayApps();
+  refreshPays();syncPayRow();if(t==='resume'&&el('payModal').classList.contains('open'))keepPayPlace(drawPaySetup);
+}

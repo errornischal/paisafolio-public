@@ -252,7 +252,7 @@ function lockOnReturn(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!bioQuiet())_hiddenAt=Date.now();return;}lockOnReturn();});
 // The Android app reports pause and resume directly; WebView visibility events can lag.
-window.pfNative=t=>{if(t==='pause'){if(!bioQuiet())_hiddenAt=Date.now();}else if(t==='resume'){lockOnReturn();refreshPays();syncPayRow();if(el('payModal').classList.contains('open'))drawPaySetup();}else if(t==='notif')autoNativePush();};
+window.pfNative=t=>{if(t==='pause'){if(!bioQuiet())_hiddenAt=Date.now();}else if(t==='resume'){lockOnReturn();onPayEvent(t);}else if(t==='pay'||t==='payapps')onPayEvent(t);else if(t==='notif')autoNativePush();};
 function syncNativeBars(){
   if(!NATIVE)return;
   requestAnimationFrame(()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();

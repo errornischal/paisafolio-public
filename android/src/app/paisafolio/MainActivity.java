@@ -73,6 +73,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 
 // The Paisafolio web app in a full-screen WebView, with native splash, lock and bars.
 public class MainActivity extends Activity {
@@ -83,7 +84,18 @@ public class MainActivity extends Activity {
     volatile boolean edge = false;          // the page draws behind the system bars itself
     volatile String safe = "";             // their height for the page, "top,bottom" in CSS pixels
     int barColor;
-    static final int PICK_FILE = 1, PICK_ACCOUNT = 2, ASK_NOTIF = 3;
+    static final int PICK_FILE = 1, PICK_ACCOUNT = 2, ASK_NOTIF = 3, ASK_APPS = 4;
+    static WeakReference<MainActivity> front = new WeakReference<>(null);
+    volatile String payList = null;
+
+    // True when the page was on screen to hear it.
+    static boolean tell(String what) {
+        MainActivity a = front.get();
+        if (a == null || a.web == null) return false;
+        a.runOnUiThread(() -> a.web.evaluateJavascript("window.pfNative&&pfNative('" + what + "')", null));
+        return true;
+    }
+
     static final long MIN_SPLASH_MS = 1100;
 
     WebView web;
@@ -671,6 +683,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        front.clear();
         web.evaluateJavascript("window.pfNative&&pfNative('pause')", null);
         web.onPause();
     }
@@ -679,13 +692,20 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        front = new WeakReference<>(this);
+        PayListener.wake(this);
         web.evaluateJavascript("window.pfNative&&pfNative('resume')", null);
         InboxJob.checkAsync(this);
     }
 
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == ASK_APPS) loadPayApps();
         if (req == ASK_NOTIF) { notifAnswer(); web.evaluateJavascript("window.pfNative&&pfNative('notif')", null); }
+    }
+
+    void loadPayApps() {
+        new Thread(() -> { payList = PayListener.list(this); runOnUiThread(() -> web.evaluateJavascript("window.pfNative&&pfNative('payapps')", null)); }).start();
     }
 
     void notifAnswer() {
@@ -776,7 +796,50 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String payApps() { return trusted ? PayListener.list(MainActivity.this) : "[]"; }
+        public String payApps() { return trusted ? (payList != null ? payList : PayListener.list(MainActivity.this)) : "[]"; }
+
+        // Loads the list, then tells the page 'payapps'. Xiaomi and some others have a permission
+        // of their own for seeing other apps; without it the list is cut short.
+        @JavascriptInterface
+        public void loadPayApps() { if (!trusted) return;
+            final String p = "com.android.permission.GET_INSTALLED_APPS";
+            runOnUiThread(() -> {
+                try {
+                    if (getPackageManager().getPermissionInfo(p, 0) != null && checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED
+                        && !InboxJob.prefs(MainActivity.this).getBoolean("askedApps", false)) {
+                        InboxJob.prefs(MainActivity.this).edit().putBoolean("askedApps", true).apply();
+                        requestPermissions(new String[]{ p }, ASK_APPS);
+                        return;
+                    }
+                } catch (PackageManager.NameNotFoundException ignored) {}
+                MainActivity.this.loadPayApps();
+            });
+        }
+
+        @JavascriptInterface
+        public String payIcon(String pkg) { return trusted && pkg != null ? PayListener.icon(MainActivity.this, pkg) : ""; }
+
+        @JavascriptInterface
+        public String payHealth() { return trusted ? PayListener.health(MainActivity.this) : "{}"; }
+
+        @JavascriptInterface
+        public void setPayPaused(boolean off) { if (trusted) InboxJob.prefs(MainActivity.this).edit().putBoolean(PayListener.PAUSED, off).apply(); }
+
+        // A real notification of our own, to see that the whole way round works.
+        @JavascriptInterface
+        public void payTest() { if (!trusted) return;
+            PayListener.wake(MainActivity.this);
+            InboxJob.show(MainActivity.this, "Paisafolio test", "You have paid Rs. " + (10 + System.currentTimeMillis() / 1000 % 900) + " to Test Shop", "/", PayListener.TEST);
+        }
+
+        // Where the phone decides which apps may run in the background.
+        @JavascriptInterface
+        public void payKeep() { if (!trusted) return;
+            runOnUiThread(() -> {
+                try { startActivity(new Intent().setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))); }
+                catch (Exception e) { appSettings(); }
+            });
+        }
 
         @JavascriptInterface
         public void setPayApps(String json) { if (trusted && json != null) PayListener.setApps(MainActivity.this, json); }

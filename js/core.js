@@ -5,6 +5,7 @@ const NATIVE=(typeof window!=='undefined'&&window.PaisafolioAndroid)||null;
 function nativeCall(fn,...a){if(!NATIVE||typeof NATIVE[fn]!=='function')return undefined;try{return NATIVE[fn](...a);}catch(e){return undefined;}}
 // ICONS
 const ICONS={
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2.2 2.2 0 0 0 4 0"/></svg>',
   x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
   chevron:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 6 15 12 9 18"/></svg>`,
   check:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,

@@ -2,6 +2,17 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.22.0 (Jan 1 2027): Payments from your phone, better (test app 2.7.1)
+
+- The list shows every app that opens from the launcher, with its icon, in three groups: Reading, Likely to show payments (Tick all), and All other apps. It scrolls with the sheet, and search stays at the top.
+- Send a test payment checks the whole way round with a real notification. No money moves and nothing is added.
+- A switch pauses reading without taking the permission away.
+- Each app can have its own account, so an eSewa payment always comes out of the eSewa wallet.
+- Each app shows how many payments it brought and when the last one came.
+- A payment that arrives while Paisafolio is open appears at once. One that arrived while the phone had closed Paisafolio is picked up later, if its notification is still there, and never twice.
+- "If payments stop arriving" opens the phone's Autostart and battery settings.
+- On phones with their own permission for seeing other apps (Xiaomi and some others), the app asks for it once, so the list is not cut short.
+
 ## v7.21.0 (Jan 1 2027): See when a habit began
 
 - A small flag marks the day each habit began. Days before it are faint dots, and its row says "From 12 Nov".
