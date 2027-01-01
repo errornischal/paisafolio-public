@@ -174,6 +174,7 @@ function needsAttentionItems(){
       go:"goPage('plan')",
     });
   });
+  sharedAskList().forEach(a=>out.push({sort:[-1,0],ico:'wallet',color:'var(--accent-fill)',name:a.title,sub:a.sub||'Waiting for your answer',amt:a.amt,go:"goPage('debts')"}));
   out.sort((a,b)=>a.sort[0]-b.sort[0]||a.sort[1]-b.sort[1]);
   return out;
 }

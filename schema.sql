@@ -1333,3 +1333,187 @@ create policy live_own on realtime.messages for select to authenticated
 drop policy if exists live_site on realtime.messages;
 create policy live_site on realtime.messages for select to anon, authenticated
   using (extension = 'broadcast' and (select realtime.topic()) = 'site');
+
+-- ═══════════════════════════════════════════════════════════════════════
+-- SHARED DEBTS. One record two people agree on. It is written only through the functions
+-- below: one side asks, the other answers, and each app copies agreed entries into that
+-- person's own debts. Accounts and everything else stay private to each of them.
+-- ═══════════════════════════════════════════════════════════════════════
+create table if not exists public.shared_debts (
+  id          uuid primary key default gen_random_uuid(),
+  lender      uuid not null references auth.users(id) on delete cascade,
+  borrower    uuid not null references auth.users(id) on delete cascade,
+  created_by  uuid not null references auth.users(id) on delete cascade,
+  ref         text not null check (length(ref) between 1 and 80),          -- the asker's own id for it
+  status      text not null default 'pending' check (status in ('pending','active','declined','ended')),
+  note        text check (length(note) <= 500),
+  currency    text not null check (currency ~ '^[A-Z]{3}$'),
+  terms       jsonb not null default '{}' check (pg_column_size(terms) < 2048),   -- due date and interest
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  check (lender <> borrower and created_by in (lender, borrower))
+);
+create index if not exists shared_debts_lender_idx on public.shared_debts(lender);
+create index if not exists shared_debts_borrower_idx on public.shared_debts(borrower);
+create index if not exists shared_debts_creator_idx on public.shared_debts(created_by);
+
+create table if not exists public.shared_debt_entries (
+  debt_id     uuid not null references public.shared_debts(id) on delete cascade,
+  id          text not null check (length(id) between 1 and 80),
+  kind        text not null check (kind in ('lend','pay','terms')),
+  amount      numeric not null default 0 check (amount >= 0 and amount < 1e15),
+  on_date     date not null,
+  note        text check (length(note) <= 500),
+  terms       jsonb check (terms is null or pg_column_size(terms) < 2048),
+  by_user     uuid not null references auth.users(id) on delete cascade,
+  status      text not null default 'pending' check (status in ('pending','ok','no')),
+  batch       uuid,                                     -- a settle-up is answered as one
+  claimed_at  timestamptz,                              -- one of the asker's devices moves the cash
+  created_at  timestamptz not null default now(),
+  answered_at timestamptz,
+  primary key (debt_id, id)
+);
+create index if not exists shared_debt_entries_by_idx on public.shared_debt_entries(by_user);
+
+alter table public.shared_debts enable row level security;
+alter table public.shared_debt_entries enable row level security;
+revoke all on public.shared_debts, public.shared_debt_entries from public, anon, authenticated;
+grant select on public.shared_debts, public.shared_debt_entries to authenticated;
+grant all on public.shared_debts, public.shared_debt_entries to service_role;
+drop policy if exists shared_debts_read on public.shared_debts;
+create policy shared_debts_read on public.shared_debts for select to authenticated
+  using ((select auth.uid()) in (lender, borrower));
+drop policy if exists shared_debt_entries_read on public.shared_debt_entries;
+create policy shared_debt_entries_read on public.shared_debt_entries for select to authenticated
+  using (exists (select 1 from public.shared_debts d where d.id = debt_id and (select auth.uid()) in (d.lender, d.borrower)));
+
+-- Both sides are in each other's circle.
+create or replace function public.in_circle(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select count(*) = 2 from public.friendships
+  where status = 'accepted' and ((user_id = a and friend_id = b) or (user_id = b and friend_id = a));
+$$;
+create or replace function public.add_shared_entry(debt uuid, e jsonb, state text, together uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if e ->> 'kind' not in ('lend','pay','terms') or (e ->> 'kind' <> 'terms' and not coalesce((e ->> 'amount')::numeric > 0, false)) then
+    raise exception 'Enter an amount';
+  end if;
+  insert into public.shared_debt_entries (debt_id, id, kind, amount, on_date, note, terms, by_user, status, batch, answered_at)
+  values (debt, e ->> 'id', e ->> 'kind', coalesce((e ->> 'amount')::numeric, 0), (e ->> 'date')::date, left(e ->> 'note', 500), e -> 'terms', auth.uid(), state, together,
+    case when state = 'ok' then now() end);
+end $$;
+
+-- Ask someone to agree to a debt with its history so far. Returns its id.
+create or replace function public.share_debt(friend uuid, i_lent boolean, ref text, note text, currency text, terms jsonb, entries jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); made uuid; e jsonb;
+begin
+  if me is null or not public.in_circle(me, friend) then raise exception 'You can only share a debt with someone in your circle'; end if;
+  if jsonb_typeof(entries) <> 'array' or jsonb_array_length(entries) not between 1 and 500 then raise exception 'This debt is too long to share'; end if;
+  if (select count(*) from public.shared_debts d where d.created_by = me and d.status = 'pending') >= 50 then raise exception 'Too many debts are waiting for an answer'; end if;
+  if exists (select 1 from public.shared_debts d where d.created_by = me and d.ref = share_debt.ref and d.status in ('pending','active')) then raise exception 'This debt is shared already'; end if;
+  insert into public.shared_debts (lender, borrower, created_by, ref, note, currency, terms)
+  values (case when i_lent then me else friend end, case when i_lent then friend else me end, me, share_debt.ref, left(share_debt.note, 500), share_debt.currency, coalesce(share_debt.terms, '{}'))
+  returning id into made;
+  for e in select value from jsonb_array_elements(entries) loop perform public.add_shared_entry(made, e, 'ok', null); end loop;
+  return made;
+end $$;
+-- The other person says yes or no to the debt.
+create or replace function public.answer_shared_debt(debt uuid, yes boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.shared_debts set status = case when yes then 'active' else 'declined' end, updated_at = now()
+  where id = debt and status = 'pending' and auth.uid() in (lender, borrower) and auth.uid() <> created_by;
+  if not found then raise exception 'This request is no longer open'; end if;
+end $$;
+-- A payment, more money or new terms, for the other person to confirm.
+create or replace function public.ask_shared_entries(asks jsonb, together uuid default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare a jsonb;
+begin
+  if jsonb_typeof(asks) <> 'array' or jsonb_array_length(asks) not between 1 and 50 then raise exception 'Nothing to send'; end if;
+  for a in select value from jsonb_array_elements(asks) loop
+    update public.shared_debts set updated_at = now() where id = (a ->> 'debt')::uuid and status = 'active' and auth.uid() in (lender, borrower);
+    if not found then raise exception 'This debt is not shared any more'; end if;
+    if (select count(*) from public.shared_debt_entries where debt_id = (a ->> 'debt')::uuid and status = 'pending') >= 20 then raise exception 'Too many entries are waiting for an answer'; end if;
+    perform public.add_shared_entry((a ->> 'debt')::uuid, a, 'pending', together);
+  end loop;
+end $$;
+-- Yes or no from the other person, for one entry or everything sent together with it.
+create or replace function public.answer_shared_entry(debt uuid, entry text, yes boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); x public.shared_debt_entries;
+begin
+  select e.* into x from public.shared_debt_entries e join public.shared_debts d on d.id = e.debt_id
+  where e.debt_id = debt and e.id = entry and e.status = 'pending' and e.by_user <> me and d.status = 'active' and me in (d.lender, d.borrower) for update of e;
+  if not found then raise exception 'This request is no longer open'; end if;
+  with done as (
+    update public.shared_debt_entries e set status = case when yes then 'ok' else 'no' end, answered_at = now()
+    from public.shared_debts d
+    where d.id = e.debt_id and d.status = 'active' and me in (d.lender, d.borrower) and e.status = 'pending' and e.by_user = x.by_user
+      and ((e.debt_id = x.debt_id and e.id = x.id) or (x.batch is not null and e.batch = x.batch))
+    returning e.debt_id, e.kind, e.terms)
+  update public.shared_debts d set updated_at = now(),
+    terms = case when yes then coalesce((select t.terms from done t where t.debt_id = d.id and t.kind = 'terms' limit 1), d.terms) else d.terms end
+  where d.id in (select debt_id from done);
+end $$;
+create or replace function public.take_back_shared_entry(debt uuid, entry text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare x public.shared_debt_entries;
+begin
+  delete from public.shared_debt_entries where debt_id = debt and id = entry and status = 'pending' and by_user = auth.uid() returning * into x;
+  if not found then raise exception 'It has been answered already'; end if;
+  update public.shared_debts set updated_at = now() where id = debt;
+  if x.batch is not null then
+    with gone as (delete from public.shared_debt_entries where batch = x.batch and by_user = auth.uid() and status = 'pending' returning debt_id)
+    update public.shared_debts set updated_at = now() where id in (select debt_id from gone);
+  end if;
+end $$;
+-- Stop sharing: both keep what they have as a private debt. Null ends all of yours.
+create or replace function public.end_shared_debt(debt uuid) returns void
+language sql security definer set search_path = '' as $$
+  update public.shared_debts set status = 'ended', updated_at = now()
+  where (debt is null or id = debt) and status in ('pending','active','declined') and auth.uid() in (lender, borrower);
+$$;
+-- The asker may have several devices open; the one that gets true moves the cash. A claim
+-- that led nowhere can be taken over after two minutes.
+create or replace function public.claim_shared_entry(debt uuid, entry text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.shared_debt_entries set claimed_at = now()
+  where debt_id = debt and id = entry and by_user = auth.uid() and status = 'ok' and (claimed_at is null or claimed_at < now() - interval '2 minutes');
+  return found;
+end $$;
+
+-- Leaving each other's circle ends what was shared.
+create or replace function public.end_debts_with_circle() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if old.status = 'accepted' and (tg_op = 'DELETE' or new.status <> 'accepted') then
+    update public.shared_debts set status = 'ended', updated_at = now()
+    where status in ('pending','active','declined') and ((lender = old.user_id and borrower = old.friend_id) or (lender = old.friend_id and borrower = old.user_id));
+  end if;
+  return null;
+end $$;
+drop trigger if exists end_debts on public.friendships;
+create trigger end_debts after update or delete on public.friendships for each row execute function public.end_debts_with_circle();
+
+create or replace function public.live_debts() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.live_poke('user:' || u.id, '{"k":"debt"}') from (select lender as id from changed union select borrower from changed) u;
+  return null;
+end $$;
+drop trigger if exists live_ins on public.shared_debts;
+drop trigger if exists live_upd on public.shared_debts;
+drop trigger if exists live_del on public.shared_debts;
+create trigger live_ins after insert on public.shared_debts referencing new table as changed for each statement execute function public.live_debts();
+create trigger live_upd after update on public.shared_debts referencing new table as changed for each statement execute function public.live_debts();
+create trigger live_del after delete on public.shared_debts referencing old table as changed for each statement execute function public.live_debts();
+
+revoke all on function public.in_circle(uuid, uuid), public.add_shared_entry(uuid, jsonb, text, uuid), public.end_debts_with_circle(), public.live_debts() from public, anon, authenticated;
+revoke all on function public.share_debt(uuid, boolean, text, text, text, jsonb, jsonb), public.answer_shared_debt(uuid, boolean), public.ask_shared_entries(jsonb, uuid),
+  public.answer_shared_entry(uuid, text, boolean), public.take_back_shared_entry(uuid, text), public.end_shared_debt(uuid), public.claim_shared_entry(uuid, text) from public, anon;
+grant execute on function public.share_debt(uuid, boolean, text, text, text, jsonb, jsonb), public.answer_shared_debt(uuid, boolean), public.ask_shared_entries(jsonb, uuid),
+  public.answer_shared_entry(uuid, text, boolean), public.take_back_shared_entry(uuid, text), public.end_shared_debt(uuid), public.claim_shared_entry(uuid, text) to authenticated;

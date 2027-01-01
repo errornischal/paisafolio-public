@@ -114,6 +114,7 @@
 <script defer src="js/lock.js"></script>
 <script defer src="js/account.js"></script>
 <script defer src="js/circle.js"></script>
+<script defer src="js/shared.js"></script>
 <script defer src="js/live.js"></script>
 <script defer src="js/sync.js"></script>
 <script defer src="js/backups.js"></script>
@@ -464,6 +465,7 @@
           <button class="add-btn" onclick="openAddDebt()" data-testid="add-debt-btn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add debt</button>
         </div>
       </div>
+      <section id="sharedAsks" aria-label="To answer" hidden></section>
       <div class="debts" id="debtsBox" data-side="owed">
         <div class="debt-net">
           <div class="debt-net-lbl" id="debtNetLbl"></div>
@@ -1301,6 +1303,7 @@
           <div class="debt-paid-cap num"><span id="debtPaidTxt"></span><span id="debtPaidOf"></span></div>
         </div>
         <p class="debt-int-say" id="debtIntSay" hidden></p>
+        <div class="debt-shared" id="debtShared" hidden></div>
         <div class="debt-moves" id="debtMoves">
           <button class="submit-btn" id="debtPayBtn" onclick="openDebtMove('pay')">Record payment</button>
           <button class="ghost-btn" id="debtLendBtn" onclick="openDebtMove('lend')">Lend more</button>
@@ -1345,6 +1348,7 @@
           <div class="coin-search-wrap debt-name" onfocusout="hideDebtNames(event)"><span class="debt-name-mark" id="debtNameMark" aria-hidden="true"></span><input class="form-input" id="debtName" maxlength="80" placeholder="Name of a person, shop or bank" autocomplete="off" autocapitalize="words" oninput="onDebtNameInput()" onfocus="onDebtNameInput()"/><div class="coin-suggestions" id="debtNameSuggest"></div></div>
           <p class="form-hint" id="debtMatch" hidden></p>
         </div>
+        <div class="form-row" id="debtFriends" hidden><span class="form-lbl">Share with your circle</span><div class="debt-per" id="debtFriendList"></div><p class="form-hint" id="debtFriendSay" aria-live="polite"></p></div>
         <div class="form-row">
           <label class="form-lbl" for="debtAmount">Amount</label>
           <div class="input-ccy-group"><input class="form-input" id="debtAmount" type="number" placeholder="0" step="any" inputmode="decimal" oninput="this._base=null;syncDebtForm()"/><div class="ccy-sel-wrap" id="debtAmountCcyWrap"></div></div>

@@ -11,6 +11,8 @@ function launchGo(go){
   if(go==='expense'){goPage('spend');setTimeout(()=>openAddSpend('expense'),250);}
   else if(go==='asset'){goPage('assets');setTimeout(openAddAsset,250);}
   else if(go==='reports')goPage('analytics');
+  else if(go==='debts')goPage('debts');
+  else if(go==='circle')setTimeout(openCircle,250);
 }
 // PWA
 // A new service worker only takes over the next navigation; offer a reload.

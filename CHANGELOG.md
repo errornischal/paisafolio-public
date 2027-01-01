@@ -2,6 +2,16 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.16.0 (Jan 1 2027): Debts you keep together
+
+- Add a debt and pick someone from your circle. They see "says they lent you Rs.1,000" and choose Accept or Not right. An existing debt can be shared too, from Edit, with its whole history.
+- Either of you can record a payment or more money. The balance changes on both sides only after the other one confirms. A due date or interest change is asked the same way.
+- You both see the same history. Which account the money went through stays private, and it only moves once they say yes.
+- Open someone in Circle to see the total between you, and settle everything at once.
+- Notifications for circle requests, shared debts, payments and answers, with their own switch in Settings > Notifications.
+- Stop sharing at any time: both keep their own private copy. Other debts stay private as before.
+- Database: tables `shared_debts` and `shared_debt_entries`, readable only by the two people and changed only through checked functions (migration `shared_debts`).
+
 ## v7.15.0 (Jan 1 2027): Live updates
 
 - What you add or change shows on your other devices by itself, in about two seconds. Nothing moves under an open form; it waits until you close it.

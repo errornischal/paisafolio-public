@@ -151,7 +151,7 @@ function lastPaid(d){return (d.payments||[]).map(p=>String(p.date||'')).sort().p
 
 const DEBT_SIDES={owed:'Owed to you',iowe:'You owe'};
 const DEBT_ICO={out:'M7 17 17 7M8 7h9v9',in:'M17 7 7 17M16 17H7V8',pct:'M19 5 5 19M7.5 5.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M16.5 14.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
-  done:'m5 12.5 4.5 4.5L19 7.5',chev:'m6 9 6 6 6-6',share:'M12 15V4M8 7.5 12 3.5l4 4M5 13v4.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V13',
+  pair:'M9 11.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4M3 19a6 6 0 0 1 12 0M16 5.4a3.2 3.2 0 0 1 0 5.8M18 14.2a6 6 0 0 1 3 4.8',done:'m5 12.5 4.5 4.5L19 7.5',chev:'m6 9 6 6 6-6',share:'M12 15V4M8 7.5 12 3.5l4 4M5 13v4.5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5V13',
   edit:'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4',bin:'M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4.5 20.5a7.5 7.5 0 0 1 15 0'};
 function debtIco(name,size){return `<svg viewBox="0 0 24 24" width="${size||20}" height="${size||20}" fill="none" stroke="currentColor" aria-hidden="true"><path d="${DEBT_ICO[name]}"/></svg>`;}
 
@@ -173,6 +173,7 @@ function renderDebts(){
       b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.lastElementChild.textContent=n[b.dataset.side];});
     attachContextMenu(el('debtsBox'),'.debt-row',openDebtContextMenu);
   }
+  renderSharedAsks();
   // The keyboard stays on the row or chip that was just drawn again.
   const twin=n=>n&&!n.isConnected&&n.getAttribute('onclick')&&[...document.querySelectorAll('#debtsBox [onclick]')].find(x=>x.getAttribute('onclick')===n.getAttribute('onclick')),same=twin(focus);
   if(same)same.focus({preventScroll:true});
@@ -311,12 +312,13 @@ function debtNone(side,looking,settled){
 }
 function debtRow(d){
   const done=debtDone(d),late=debtLate(d),paid=debtPaid(d),acc=calcAccrued(d),total=num(d.amount)+acc,wait=isPendingSync('debts',d.id);
+  const joint=d.shared?`<span class="debt-joint" role="img" aria-label="Shared with ${esc(sharedName(d))}">${debtIco('pair',16)}</span>`:'';
   const since=d.lentDate?(d.type==='owed'?'lent ':'borrowed ')+fmtDayShort(d.lentDate):'',why=d.note?`<i>${esc(d.note)}</i>${since?`<span> \u00b7 ${since}</span>`:''}`:`<span>${since.charAt(0).toUpperCase()+since.slice(1)}</span>`;
   const last=lastPaid(d),when=done?(last?'Paid '+fmtDayShort(last):'Settled'):dueWords(d);
   const line=done?'':esc([paid?fmt(paid)+(acc>.005?' paid':' of '+fmt(total)+' paid'):'',acc>.005?fmt(acc)+' interest':''].filter(Boolean).join(', '))
     +(debtHasInterest(d)?`<span class="debt-rate">${acc>.005?' at ':'Interest '}${esc(debtRate(d.interest))}</span>`:'');
   return `<button class="debt-row${done?' done':''}${wait?' unsynced':''}${_debtFresh===d.id?' fresh':''}" data-debt-id="${esc(d.id)}" onclick="openDebtDetail('${jsAttr(d.id)}')">${wait?pendingBadge():''}${debtMark(d.name)}`
-    +`<span class="debt-who"><b>${esc(d.name)}</b><small>${why}</small></span>`
+    +`<span class="debt-who"><b>${esc(d.name)}${joint}</b><small>${why}</small></span>`
     +`<span class="debt-amt"><b class="num">${esc(fmt(done?paid:debtRemaining(d)))}</b><small class="${late?'late':''}">${esc(when)}</small></span>`
     +(line?`<span class="debt-line">${paid?`<i class="debt-track"><i style="transform:scaleX(${Math.min(1,paid/total).toFixed(4)})"></i></i>`:''}<small class="num">${line}</small></span>`:'')+'</button>';
 }
@@ -352,7 +354,7 @@ function renderDebtDetail(){
   el('debtPaidTxt').textContent=paid?`${fmt(paid)} paid back, ${pct>=1?100:Math.floor(pct*100)}%`:'Nothing paid back yet';
   el('debtPaidOf').textContent='of '+fmt(total);
   el('debtIntSay').textContent=debtInterestSay(d);el('debtIntSay').hidden=!debtHasInterest(d);
-  el('debtPayBtn').hidden=done;
+  el('debtPayBtn').hidden=done;renderDebtShared(d);
   const lend=el('debtLendBtn');lend.textContent=owed?(done?'Lend again':'Lend more'):done?'Borrow again':'Borrow more';lend.className=done?'submit-btn':'ghost-btn';
   drawDebtPath(d);renderDebtTimeline(d,acc,left);
 }
@@ -457,6 +459,7 @@ function syncDebtMove(){
 }
 function saveDebtMove(){
   const d=debtById(viewingDebtId);if(!d)return;
+  if(debtShared(d))return saveSharedMove(d);
   const kind=debtMove.kind,pay=kind==='pay',typed=num(el('debtMoveAmt').value),left=debtRemaining(d),amt=debtMoveAmount(d);
   if(Math.round(typed*100)<=0){debtErr('debtMoveAmt',typed<0?'The amount cannot be negative':'Enter an amount');return;}
   if(pay&&amt>left+.001){debtErr('debtMoveAmt');return;}   // the hint already says why
@@ -467,6 +470,18 @@ function saveDebtMove(){
   applyDebtCash(d,entry,kind);recalcDebtAmount(d);
   closeDebtMove(true);markDebtFresh(entry.id);saveState();renderAll();renderDebtDetail();haptic('success');
   toast(debtDone(d)?stripParens(d.name)+' is settled':(pay?'Payment recorded':'Added')+(acct?(debtCashDir(d.type==='owed',kind)==='in'?', into ':', from ')+acct.name:''),'success');
+}
+// On a shared debt the same form sends a request; it counts once they say yes.
+async function saveSharedMove(d){
+  const kind=debtMove.kind,amt=debtMoveAmount(d),who=sharedName(d),s=sharedRow(d.shared.id);
+  if(Math.round(num(el('debtMoveAmt').value)*100)<=0){debtErr('debtMoveAmt','Enter an amount');return;}
+  if(s&&s.status==='pending'){debtErr('debtMoveAmt',who+' has not accepted this debt yet');return;}
+  const waiting=kind==='pay'?sharedPending(d,'pay').reduce((n,e)=>n+Number(e.amount),0)*d.shared.rate:0;
+  if(kind==='pay'&&amt+waiting>debtRemaining(d)+.001){debtErr('debtMoveAmt',waiting?fmt(waiting)+' is already waiting for an answer':'');return;}
+  const acct=debtAccount(debtMove.acct),err=debtCashError(d,acct,amt,kind);
+  if(err){debtErr('debtMoveAcctWrap',err);return;}
+  const ok=await sharedDo(el('debtMoveForm').querySelector('.submit-btn'),()=>askShared([{d,kind,amount:amt,date:el('debtMoveDate').value,note:el('debtMoveNote').value.trim(),acct}]),'Sent to '+who+' to confirm');
+  if(ok&&viewingDebtId===d.id){closeDebtMove(true);renderDebtDetail();}
 }
 function buildDebtAcctSelect(wrapId,current,onPick){
   const opts=cashAccounts().map(a=>({value:a.id,label:a.name+' \u00b7 '+fmt(a.value||0)}));
@@ -504,21 +519,24 @@ function openDebtEntry(debtId,kind,id){
   el('debtEntryAcctHint').textContent='Change it and both balances follow.';
   buildDebtAcctSelect('debtEntryAcctWrap',debtEntry.acct,v=>{debtEntry.acct=v;});
   // The only lend is the debt itself; that is deleted from the debt.
-  el('debtEntryDeleteBtn').hidden=!pay&&debtLedger(d).length<2;
+  const joint=debtShared(d);
+  el('debtEntryDeleteBtn').hidden=joint||!pay&&debtLedger(d).length<2;
+  el('debtEntryAmt').readOnly=el('debtEntryDate').readOnly=joint;
+  if(joint)el('debtEntryHint').textContent=`You and ${sharedName(d)} agreed on this. To correct it, record the difference as a new entry.`;
   clearDebtErrs();
   openModal('debtEntryModal');
 }
 function saveDebtEntry(){
   if(!debtEntry)return;
   const {debtId,kind,id}=debtEntry,d=debtById(debtId),e=d&&debtEntryList(d,kind).find(x=>x&&x.id===id);if(!e)return;
-  const amt=readDebtMoney('debtEntryAmt');
+  const amt=debtShared(d)?num(e.amount):readDebtMoney('debtEntryAmt');
   if(isNaN(amt)||Math.round(amt*100)<=0){debtErr('debtEntryAmt','Enter an amount');return;}
   const acct=debtAccount(debtEntry.acct);
   // Take the old movement back first, so the check sees the balance without this entry.
   reverseDebtCash(d,e,kind);
   const err=debtCashError(d,acct,amt,kind);
   if(err){applyDebtCash(d,e,kind);debtErr('debtEntryAcctWrap',err);return;}
-  Object.assign(e,{amount:amt,date:el('debtEntryDate').value||e.date||todayStr(),note:el('debtEntryNote').value.trim()||null,account:acct?acct.id:null,linkId:acct?(e.linkId||uid()):null});
+  Object.assign(e,{amount:amt,date:debtShared(d)?e.date:el('debtEntryDate').value||e.date||todayStr(),note:el('debtEntryNote').value.trim()||null,account:acct?acct.id:null,linkId:acct?(e.linkId||uid()):null});
   applyDebtCash(d,e,kind);
   if(kind==='lend')recalcDebtAmount(d);
   debtEntry=null;
@@ -546,7 +564,7 @@ async function deleteDebtEntry(){
 // THE FORM: add or edit a debt
 const debtForm={};   // {id, type, acct, interest, kind, per, compound, from}
 function resetDebtForm(set){
-  Object.assign(debtForm,{id:null,type:null,acct:CASH_NONE,interest:false,kind:'pct',per:'month',compound:false,from:'lend'},set);
+  Object.assign(debtForm,{id:null,type:null,acct:CASH_NONE,interest:false,kind:'pct',per:'month',compound:false,from:'lend',friend:null},set);
   ['debtName','debtAmount','debtNote','debtDue','intRate','intFlatAmount'].forEach(id=>{el(id).value='';el(id)._base=null;});
   el('debtLentDate').value=todayStr();
   el('debtNameSuggest').style.display='none';
@@ -570,6 +588,7 @@ function openDebtEdit(id){
 function showDebtForm(){
   buildDebtAcctSelect('debtNewAcctWrap',debtForm.acct,v=>{debtForm.acct=v;});
   syncDebtForm();el('addDebtBody').scrollTop=0;openModal('addDebtModal');
+  if(circleReady()&&!circleState.loaded)circleLoad().then(syncDebtForm);
 }
 function adoptDebtInterest(i){
   if(!i)return;
@@ -580,7 +599,7 @@ function adoptDebtInterest(i){
   if(i.rate)el('intRate').value=i.rate;
 }
 // The debt a new entry will join: same name, same direction.
-function debtFormMatch(){const name=el('debtName').value.trim();return debtForm.id||!name?null:state.debts.find(d=>d.name===name&&d.type===debtForm.type);}
+function debtFormMatch(){const name=el('debtName').value.trim();return debtForm.id||!name||debtForm.friend?null:state.debts.find(d=>d.name===name&&d.type===debtForm.type&&!d.shared);}
 function debtFormInterest(){
   const f=debtForm,flat=f.kind==='flat';
   if(!f.interest)return {enabled:false};
@@ -604,6 +623,10 @@ function syncDebtForm(){
   el('debtLock').hidden=!lock;el('debtAmount').readOnly=lock;
   if(lock)el('debtLockTxt').textContent=lends.length>1?`The amount is the sum of ${lends.length} entries in the history. Correct the entry that is wrong, or add a new one.`:'The amount comes from the history. Correct it there.';
   el('debtNewAcctRow').hidden=lends.length>1;
+  const joint=debtShared(d);
+  el('dtypeOwed').disabled=el('dtypeIOwe').disabled=joint;el('debtLentDate').readOnly=joint;
+  document.querySelectorAll('#addDebtModal .debt-days[data-date=debtLentDate] button').forEach(b=>{b.disabled=joint;});
+  renderDebtFriends(d);
   el('debtNewAcctLbl').textContent=!f.type?'Account':owed?'Paid from':'Received into';
   el('debtLentLbl').textContent=owed?'Lent on':'Borrowed on';
   document.querySelectorAll('#addDebtModal .debt-days button').forEach(b=>{
@@ -670,7 +693,7 @@ function openDebtHistory(){
   closeThen('addDebtModal',()=>{if(!el('debtDetailModal').classList.contains('open'))openDebtDetail(d.id);if(lends.length===1)openDebtEntry(d.id,'lend',lends[0].id);});
 }
 
-function saveDebt(){
+async function saveDebt(){
   const f=debtForm,name=el('debtName').value.trim(),typed=num(el('debtAmount').value),interest=debtFormInterest(),match=debtFormMatch();
   if(!f.type){debtErr('debtWays','Choose which way the money went');return;}
   if(!name){debtErr('debtName','Enter a name');return;}
@@ -678,10 +701,32 @@ function saveDebt(){
   if(!match&&interest.enabled&&!(interest.type==='flat'?interest.flatAmount:interest.rate)){debtErr(interest.type==='flat'?'intFlatAmount':'intRate','Enter it, or turn interest off');return;}
   const prev=f.id&&debtById(f.id),amount=readDebtMoney('debtAmount'),lentDate=el('debtLentDate').value||todayStr();
   const next={id:f.id||uid(),type:f.type,name,amount,note:el('debtNote').value.trim(),due:el('debtDue').value||null,interest,lentDate,date:(prev&&prev.date)||new Date().toISOString()};
-  const err=prev?saveDebtEdit(prev,next):saveNewDebt(next,match);
+  let asked=false;
+  if(debtShared(prev)){
+    // Terms are for both to agree on; what it is called and the account stay yours.
+    Object.assign(next,{type:prev.type,lentDate:prev.lentDate,due:prev.due,interest:prev.interest});
+    const terms=sharedTerms({...next,due:el('debtDue').value||null,interest},prev.shared.rate);
+    if(canonical(terms)!==canonical(sharedTerms(prev,prev.shared.rate))){
+      const s=sharedRow(prev.shared.id);
+      if(s&&s.status==='pending'){debtErr('debtDue',sharedName(prev)+' has not accepted this debt yet');return;}
+      asked=await sharedDo(el('saveDebtBtn'),()=>askShared([{d:prev,kind:'terms',terms}]));if(!asked)return;
+    }
+  }else if(f.friend){
+    const acct=debtAccount(f.acct),short=!prev&&debtCashError(next,acct,next.amount,'lend');
+    if(short){debtErr('debtNewAcctWrap',short);return;}
+    if(!sharedUsable()){toast('Connect to the internet to share a debt','error');return;}
+  }
+  const now=prev&&debtById(prev.id);if(prev&&!now)return;
+  const err=prev?saveDebtEdit(now,next):saveNewDebt(next,match);
   if(err){debtErr(el('debtNewAcctRow').hidden?'debtWays':'debtNewAcctWrap',err);return;}
   activeDebtTab=state.settings.activeDebtTab=next.type;markDebtFresh(match?match.id:next.id);
+  const friend=!asked&&f.friend;
   saveState();closeModal('addDebtModal');renderAll();renderDebtDetail();haptic('success');
+  if(asked)toast('The new terms count once '+sharedName(now)+' confirms','success');
+  if(friend){
+    const ok=await sharedDo(null,async()=>{const d=debtById(next.id);await shareDebtWith(d,friend);saveState();renderAll();await sharedLoad();},'Sent to '+circleName(friend)+' to accept');
+    if(!ok)toast('The debt is saved, but only for you. Edit it to try sharing again.','error');
+  }
 }
 function saveNewDebt(next,match){
   const acct=debtAccount(debtForm.acct),err=debtCashError(next,acct,next.amount,'lend');if(err)return err;
@@ -713,10 +758,19 @@ function saveDebtEdit(prev,next){
 
 // Reverses every cash movement the debt's entries made.
 async function deleteDebt(id){
-  const d=debtById(id||debtForm.id);if(!d)return;
-  const legs=[...debtLedger(d).map(e=>({e,kind:'lend'})),...(d.payments||[]).map(e=>({e,kind:'pay'}))].filter(x=>x.e&&x.e.account&&x.e.linkId);
-  const message=`${d.name} and the whole history will be removed.`+(legs.length?` The money that went through your accounts in ${plural(legs.length,'entry','entries')} is put back.`:'');
+  let d=debtById(id||debtForm.id);if(!d)return;
+  const moves=()=>[...debtLedger(d).map(e=>({e,kind:'lend'})),...(d.payments||[]).map(e=>({e,kind:'pay'}))].filter(x=>x.e&&x.e.account&&x.e.linkId);
+  let legs=moves();
+  const joint=debtShared(d);
+  const message=`${d.name} and the whole history will be removed.`+(joint?` ${sharedName(d)} keeps their own copy.`:'')+(legs.length?` The money that went through your accounts in ${plural(legs.length,'entry','entries')} is put back.`:'');
   if(!await askConfirm({title:'Delete debt?',message,confirmText:'Delete'}))return;
+  if(d.shared){
+    try{await sharedCall('end_shared_debt',{debt:d.shared.id});}catch(e){toast(e.message,'error');return;}
+    // Read again before it goes, or an answer already on its way would put it back.
+    await sharedLoad();
+    d=debtById(d.id);if(!d)return;
+    delete d.shared;legs=moves();
+  }
   withUndo(stripParens(d.name)+' deleted',['debts','assets','transactions'],()=>{
     legs.forEach(x=>reverseDebtCash(d,x.e,x.kind));
     state.debts=state.debts.filter(x=>x.id!==d.id);saveState();

@@ -94,6 +94,7 @@ async function circleAdd(id){
   const was=circleStatus(id),ok=await circleSay(id,'accepted');
   if(ok){
     haptic('success');toast(was==='incoming'?'You and '+circleName(id)+' are connected':'Request sent','success');
+    circleTell('friend',id);
     circleState.found=null;el('circleSearchInput').value='';
     // Net worth is shared to begin with. An existing row is left alone, so "off" stays off.
     if(!circleShare(circleId(),id))await circleSetScopes(id,['networth']).catch(()=>{});
@@ -109,7 +110,7 @@ async function circleDecline(id){
 async function circleRemove(id){
   const live=circleStatus(id)==='friend';
   if(!await askConfirm({title:live?'Remove '+circleName(id)+'?':'Take the request back?',
-    message:live?'They stop seeing anything of yours right away. You can add them again at any time.':'They will not see that you asked.',
+    message:live?'They stop seeing anything of yours right away, and debts you share become private to each of you. You can add them again at any time.':'They will not see that you asked.',
     confirmText:live?'Remove':'Take it back'})||!circleReady())return;
   try{
     const me=circleId(),row=sbClient.from('friendships');
@@ -117,7 +118,7 @@ async function circleRemove(id){
     const {error}=live?await row.upsert({user_id:me,friend_id:id,status:'blocked',updated_at:circleNow()},{onConflict:'user_id,friend_id'})
       :await row.delete().eq('user_id',me).eq('friend_id',id);
     if(error)throw error;
-    await circleLoad(true);
+    await circleLoad(true);sharedLoad();
     haptic('tap');toast(live?circleName(id)+' is out of your circle':'Request taken back','success');
     if(modalStack.includes('circleFriendModal'))closeModal('circleFriendModal');
   }catch(e){circleState.err=circleErr(e);toast(circleState.err,'error');}
@@ -224,7 +225,7 @@ function renderCircleFriend(){
   const shown=!theirs.length?`<div class="panel empty-state"><h3>Nothing shared yet</h3><p>${esc(name)} has not turned anything on for you.</p></div>`
     :!d?`<div class="panel circle-wait">${skelLines(2,{h:14,gap:10,widths:['38%','62%']})}${skelSpark(96)}</div>`
     :(theirs.includes('networth')?friendWorth(d):'')+(theirs.includes('goals')?friendGoals(d):'')+(theirs.includes('habits')?friendHabits(d):'')+(d.err?`<p class="front-note">${esc(d.err)}</p>`:'');
-  el('circleFriendBody').innerHTML=`<div class="friend-theirs">${shown}</div>
+  el('circleFriendBody').innerHTML=`${friendBetween(id)}<div class="friend-theirs">${shown}</div>
     <div class="friend-mine"><h3 class="sheet-section-lbl">What ${esc(name.split(' ')[0])} sees of yours</h3>
       <div class="panel acct-list">${CIRCLE_SCOPES.map(s=>`<button class="s-item" onclick="circleToggleScope('${jsAttr(id)}','${s.k}')"><span class="s-item-info"><span class="s-item-name">${s.label}</span><span class="s-item-sub">${s.sub}</span></span><span class="toggle${mine.includes(s.k)?' on':''}" id="share-${s.k}" role="switch" aria-checked="${mine.includes(s.k)}"></span></button>`).join('')}</div>
       <button class="danger-btn" onclick="circleRemove('${jsAttr(id)}')">Remove from your circle</button></div>`;

@@ -1,4 +1,22 @@
 {
+ "7.16.0": [
+  {
+   "src": "7.16.0/1.webp",
+   "caption": "Pick someone from your circle while adding a debt. Test data."
+  },
+  {
+   "src": "7.16.0/2.webp",
+   "caption": "They are asked before it counts for them. Test data."
+  },
+  {
+   "src": "7.16.0/3.webp",
+   "caption": "A payment waits for the other person's yes. Test data."
+  },
+  {
+   "src": "7.16.0/4.webp",
+   "caption": "The total between two people, and Settle up. Test data."
+  }
+ ],
  "7.14.0": [
   {
    "src": "7.14.0/1.webp",

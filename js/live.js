@@ -16,12 +16,13 @@ async function syncLive(){
   };
   join('site');
   // What changed while nobody was listening: after a lost connection, or back from the background.
-  if(want!=='guest')join('user:'+want,again=>{if(again||!lastSyncTime||Date.now()-lastSyncTime>20000){if(window._firstPullDone)liveData();liveCircle();}});
+  if(want!=='guest')join('user:'+want,again=>{if(again||!lastSyncTime||Date.now()-lastSyncTime>20000){if(window._firstPullDone)liveData();liveCircle();sharedLoad();}});
 }
 function liveNews(m){
   if(m.by===LIVE_ME)return;   // this device's own save
   if(m.k==='data')liveData();
   else if(m.k==='circle')liveCircle();
+  else if(m.k==='debt')sharedLoad();
   else if(m.k==='look'){_lookAt=0;fetchLook(Date.now());}
   else if(m.k==='post'){_annLoadedFor=null;loadAnnouncement();}
 }

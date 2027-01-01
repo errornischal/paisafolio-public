@@ -6,6 +6,7 @@ function convertStoredAmounts(f){
   (state.debts||[]).forEach(d=>{
     m(d,'amount');
     if(d.interest)m(d.interest,'flatAmount');
+    if(d.shared)m(d.shared,'rate');
     (d.lendHistory||[]).forEach(h=>m(h,'amount'));
     (d.payments||[]).forEach(x=>m(x,'amount'));
   });

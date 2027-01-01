@@ -292,6 +292,7 @@ async function wipeCloud(uid){
   const now=new Date().toISOString();
   await Promise.all([...KIND_NAMES.map(k=>KINDS[k].table),'habits'].map(t=>must(sbClient.from(t).update({deleted_at:now}).eq('user_id',uid).is('deleted_at',null))));
   await must(sbClient.from('networth_history').delete().eq('user_id',uid));
+  await must(sbClient.rpc('end_shared_debt',{debt:null}));
   baseline={rows:{},cash:{},settings:{},currency:null};
 }
 async function sendChanges(uid,wipe){
@@ -332,6 +333,7 @@ async function pullFromCloud(){
   if(!supabaseUser)return;
   // Recurring items wait for this, so an item another device already ran does not run twice.
   if(!window._firstPullDone){window._firstPullDone=true;runDueRecurs(true);}
+  sharedLoad();
 }
 function schedulePush(){
   if(!supabaseUser||!baseline)return;

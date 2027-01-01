@@ -267,3 +267,23 @@ button.tl-in:active::before,.tl.at .tl-in::before{background:var(--raised)}
   .debt-way:hover:not(.on){background:color-mix(in srgb,var(--raised) 55%,var(--sunk))}
   .debt-share:hover{background:var(--raised)}
 }
+
+/* Shared with someone in your circle: what to answer, who it is with, what waits */
+#sharedAsks{margin-bottom:var(--s15)}
+.asks-ttl{font:600 .8125rem/1.0938rem var(--font);margin-bottom:var(--s8)}
+.ask{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:var(--s10);align-items:center;padding:var(--s10) var(--s12)}
+.ask+.ask{box-shadow:inset 0 1px var(--line)}
+.ask .debt-who b,.ask .debt-who small{white-space:normal}
+.ask .debt-who small{display:block;font:var(--t-13);color:var(--text3)}
+.ask-amt{font:500 .8125rem/1.0938rem var(--font-num);font-variant-numeric:tabular-nums}
+.ask .circle-acts{grid-column:2/-1;justify-content:flex-end;margin-top:var(--s8)}
+.debt-joint{display:inline-flex;vertical-align:-3px;margin-left:var(--s5);color:var(--text3)}
+.debt-shared{margin-top:var(--s12);border:1px solid var(--line);border-radius:var(--r-ctl)}
+.shared-line{display:flex;align-items:center;justify-content:space-between;gap:var(--s10);padding:var(--s8) var(--s11);font:400 .7812rem/1.125rem var(--font)}
+.shared-line+.shared-line{box-shadow:inset 0 1px var(--line)}
+.shared-line small{display:block;color:var(--text3)}
+.shared-line .circle-acts,.ask .circle-acts,.between .circle-acts{flex:none}
+.between{display:flex;align-items:center;justify-content:space-between;gap:var(--s10);padding:var(--s12)}
+.between b{display:block;font:600 1.0625rem/1.375rem var(--font-num)}
+.between small{font:var(--t-13);color:var(--text3)}
+.friend-between{grid-column:1/-1;margin-bottom:var(--s15)}.friend-between .sheet-section-lbl{margin-top:0}
