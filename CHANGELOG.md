@@ -2,6 +2,10 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.23.2 (Jan 1 2027): Android app 2.8.0 for everyone
+
+- The normal download is now version 2.8.0, with priority, sounds, vibration, quiet hours and hidden lock screen amounts for notifications. Apps already installed offer the update when they open.
+
 ## v7.23.1 (Jan 1 2027): Android app 2.7.1 for everyone
 
 - The normal download is now version 2.7.1, tried on a real phone. It adds Payments from your phone and opening text shared from other apps as an entry. Apps already installed offer the update when they open.
