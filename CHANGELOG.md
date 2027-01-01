@@ -2,6 +2,14 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.21.0 (Jan 1 2027): See when a habit began
+
+- A small flag marks the day each habit began. Days before it are faint dots, and its row says "From 12 Nov".
+- A habit begins the day it was added, or at its first tick if that is earlier.
+- Going back stops at the month the first habit began, so there are no empty months to scroll through.
+- The habit calendar says "Started 12 Nov"; tapping it goes to that day. The habit's own sheet says it too.
+- Percentages, goals and pace count only the days since a habit began, so a new habit no longer pulls the month down.
+
 ## v7.20.1 (Jan 1 2027): Review after the new parts
 
 - Vibration strength in Settings stays on screen on a small phone with the largest text and spacing.

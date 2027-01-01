@@ -14,12 +14,25 @@ const habitDays=a=>new Date(a.getFullYear(),a.getMonth()+1,0).getDate();
 const habitShift=(a,n)=>new Date(a.getFullYear(),a.getMonth()+n,1);
 function habitMonthAnchor(){return habitMonth||(habitMonth=habitShift(new Date(),0));}
 // Nothing past the current month.
-const habitCanGo=(a,dir)=>dir<0||a<habitShift(new Date(),0);
+// A habit starts the day it was made, or at its first tick if that came earlier.
+function habitStart(h){
+  const d=new Date(h.createdAt||NaN),l=habitLog()[h.id]||{};
+  return Object.keys(l).reduce((m,k)=>l[k]&&(!m||k<m)?k:m,isNaN(d)?'':dayKey(d));
+}
+const habitBegan=(h,key)=>habitStart(h)<=key;
+const formatDayMonth=(key,year)=>parseDay(key).toLocaleDateString(dfLocale(),{day:'numeric',month:'short',...(year&&{year:'numeric'})});
+function habitStartText(h){const k=habitStart(h);return k&&formatDayMonth(k,k.slice(0,4)!==todayStr().slice(0,4));}
+// Back to the month the first habit began, or the days that can still be ticked.
+function habitFirstMonth(){const d=parseDay(todayStr());d.setDate(d.getDate()-HABIT_BACKFILL_DAYS);return habitShift(parseDay(habits().map(habitStart).concat(dayKey(d)).sort().find(Boolean)),0);}
+const habitCanGo=(a,dir)=>dir<0?a>habitFirstMonth():a<habitShift(new Date(),0);
 function habitMonthName(a){return a.toLocaleDateString(dfLocale(),a.getFullYear()===new Date().getFullYear()?{month:'long'}:{month:'short',year:'numeric'});}
 function habitGoal(h,days){
   const g=h.goal!=null?h.goal:h.target!=null?Math.round(h.target/7*days):days;
   return Math.max(1,Math.min(days,g));
 }
+// What is left of the month once the habit has begun, and the goal for that part.
+function habitMonthDays(h,a){const s=parseDay(habitStart(h)),n=habitDays(a);return isNaN(s)||habitShift(s,0)<a?n:+habitShift(s,0)===+a?n-s.getDate()+1:0;}
+function habitMonthGoal(h,a){const n=habitDays(a),d=habitMonthDays(h,a);return d?Math.max(1,Math.round(habitGoal(h,n)*d/n)):0;}
 function habitDayAge(key){const d=parseDay(key),t=parseDay(todayStr());return isNaN(d)?0:Math.round((t-d)/864e5);}
 function habitEditable(key){const age=habitDayAge(key);return age>=0&&age<=HABIT_BACKFILL_DAYS;}
 function habitStreak(id){
@@ -34,25 +47,27 @@ function habitMonthCount(id,a){const l=habitLog()[id]||{},m=dayKey(a).slice(0,8)
 function habitStats(){
   const list=habits(),a=habitMonthAnchor(),dim=habitDays(a),now=habitShift(new Date(),0),current=+a===+now;
   const elapsed=current?new Date().getDate():a>now?0:dim;
-  const perDay=Array.from({length:dim},(_,i)=>{const k=dayKey(new Date(a.getFullYear(),a.getMonth(),i+1));return list.filter(h=>habitDone(h.id,k)).length;});
-  const sum=v=>v.reduce((s,n)=>s+n,0),last=perDay.slice(Math.max(0,elapsed-3),elapsed);
-  const done=sum(perDay),goal=list.reduce((s,h)=>s+habitGoal(h,dim),0);
-  return {list,a,dim,current,elapsed,perDay,done,goal,expected:goal*elapsed/dim,
-    kept:elapsed?done/(list.length*elapsed):0,recent:last.length?sum(last)/(list.length*last.length):0,
+  const keys=Array.from({length:dim},(_,i)=>dayKey(new Date(a.getFullYear(),a.getMonth(),i+1)));
+  const perDay=keys.map(k=>list.filter(h=>habitDone(h.id,k)).length),could=keys.map(k=>list.filter(h=>habitBegan(h,k)).length);
+  const sum=v=>v.reduce((s,n)=>s+n,0),part=(x,y)=>y?x/y:0,late=v=>sum(v.slice(Math.max(0,elapsed-3),elapsed));
+  const done=sum(perDay),goal=list.reduce((s,h)=>s+habitMonthGoal(h,a),0);
+  const expected=list.reduce((s,h)=>{const d=habitMonthDays(h,a);return s+part(habitMonthGoal(h,a)*Math.max(0,elapsed-dim+d),d);},0);
+  return {list,a,dim,current,elapsed,perDay,could,done,goal,expected,
+    kept:part(done,sum(could.slice(0,elapsed))),recent:part(late(perDay),late(could)),
     streak:list.reduce((b,h)=>Math.max(b,habitStreak(h.id)),0)};
 }
 
 // THE GRID: names stay put on the left, days scroll beside them.
 function habitSig(){
   const a=habitMonthAnchor(),m=dayKey(a).slice(0,8);
-  return JSON.stringify([m,todayStr(),dfLocale(),habits().map(h=>[h.id,h.name,h.color,h.goal,h.target,habitStreak(h.id),Object.keys(habitLog()[h.id]||{}).filter(k=>k.startsWith(m))])]);
+  return JSON.stringify([m,todayStr(),dfLocale(),habits().map(h=>[h.id,h.name,h.color,habitStart(h),h.goal,h.target,habitStreak(h.id),Object.keys(habitLog()[h.id]||{}).filter(k=>k.startsWith(m))])]);
 }
 function renderHabits(){
   const wrap=el('habitBody'),sc=el('habitScroll');if(!wrap||_hbDrag)return;
   const list=habits(),a=habitMonthAnchor(),sig=habitSig();
   const month=dayKey(a),same=wrap.dataset.month===month&&!_animateEnter,left=sc.scrollLeft;
   el('habitMonthLbl').textContent=habitMonthName(a);
-  el('habitNextBtn').disabled=!habitCanGo(a,1);
+  el('habitNextBtn').disabled=!habitCanGo(a,1);el('habitPrevBtn').disabled=!habitCanGo(a,-1);
   if(wrap._sig!==sig){
     wrap._sig=sig;
     const f=document.activeElement,held=wrap.contains(f)&&f.dataset.key?[f.dataset.habit,f.dataset.key]:null;
@@ -68,15 +83,16 @@ function renderHabits(){
   if(same)sc.scrollLeft=left;else scrollHabitsToToday();
   bindHabitGrid();
 }
+const HABIT_FLAG='<svg class="hb-flag" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0h9.5L7.6 3.4l1.9 3.4h-8V12H0z"/></svg>';
 function habitGrid(list,a){
   const today=todayStr(),days=Array.from({length:habitDays(a)},(_,i)=>new Date(a.getFullYear(),a.getMonth(),i+1));
   const keys=days.map(dayKey),stop=keys.includes(today)?today:keys[keys.length-1],at=keys.indexOf(today);
   const tone=(k,d)=>(k===today?' today':'')+(k>today?' future':'')+(d.getDay()%6?'':' rest');
   const head=days.map((d,i)=>`<button class="hb-dh${tone(keys[i],d)}" tabindex="-1" ${keys[i]>today?'disabled':''} onclick="openHabitCalendar('all','${keys[i]}')" aria-label="${esc(formatDate(d))}, open this day"><span>${d.toLocaleDateString('en',{weekday:'narrow'})}</span><b>${i+1}</b></button>`).join('');
-  const row=h=>`<div class="hb-row" data-hid="${esc(h.id)}" style="--c:${habitColor(h)}">
+  const row=h=>{const began=habitStart(h);return `<div class="hb-row" data-hid="${esc(h.id)}" style="--c:${habitColor(h)}">
     <button class="hb-name" onclick="openHabitMenu('${jsAttr(h.id)}')" onkeydown="habitNameKey(event,'${jsAttr(h.id)}')" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"><span>${esc(h.name)}</span><small></small></button>
-    <div class="hb-days">${days.map((d,i)=>{const k=keys[i],on=habitDone(h.id,k);
-      return `<button class="hb-cell${on?' on':''}${tone(k,d)}${k<=today&&!habitEditable(k)?' locked':''}" ${k>today?'disabled':''} tabindex="${k===stop?0:-1}" data-habit="${esc(h.id)}" data-key="${k}" aria-pressed="${on}" aria-label="${esc(h.name)}, ${esc(formatDate(d))}"><i></i></button>`;}).join('')}</div></div>`;
+    <div class="hb-days">${days.map((d,i)=>{const k=keys[i],on=habitDone(h.id,k),shut=k<=today&&!habitEditable(k),none=k<began&&shut;
+      return `<button class="hb-cell${on?' on':''}${tone(k,d)}${shut?' locked':''}${none?' none':''}${k===began?' began':''}" ${k>today||none?'disabled':''} tabindex="${k===stop?0:-1}" data-habit="${esc(h.id)}" data-key="${k}" aria-pressed="${on}" aria-label="${esc(h.name)}, ${esc(formatDate(d))}${none?', not started yet':k===began?', started this day':''}"><i></i>${k===began?HABIT_FLAG:''}</button>`;}).join('')}</div></div>`;};
   return (at>=0?`<div class="hb-now" style="--at:${at};--n:${days.length}"></div>`:'')
     +`<div class="hb-row hb-head"><div class="hb-name"></div><div class="hb-days">${head}</div></div>`+list.map(row).join('')
     // With one habit, its own row already says it.
@@ -85,8 +101,10 @@ function habitGrid(list,a){
 const habitCell=(id,key)=>el('habitBody').querySelector(`.hb-cell[data-habit="${CSS.escape(id)}"][data-key="${key}"]`);
 function paintHabitRow(h){
   const n=el('habitBody').querySelector(`.hb-row[data-hid="${CSS.escape(h.id)}"] small`);if(!n)return;
-  const a=habitMonthAnchor(),goal=habitGoal(h,habitDays(a)),done=habitMonthCount(h.id,a),run=habitStreak(h.id);
-  n.innerHTML=`<b${done>=goal?' class="met"':''}>${done}/${goal}</b>${run>1?`<span>${run} in a row</span>`:''}`;
+  const a=habitMonthAnchor(),goal=habitMonthGoal(h,a),done=habitMonthCount(h.id,a),run=habitStreak(h.id),now=+a===+habitShift(new Date(),0);
+  const first=habitStart(h).startsWith(dayKey(a).slice(0,8)),from=habitStartText(h);
+  if(!goal){n.innerHTML=`<span>From ${esc(from)}</span>`;n.parentElement.title='Started '+from+'. Hold to move';return;}
+  n.innerHTML=`<b${done>=goal?' class="met"':''}>${done}/${goal}</b>${first&&!(now&&run>1)?`<span>from ${esc(formatDayMonth(habitStart(h)))}</span>`:run>1?`<span>${run} in a row</span>`:''}`;
   n.parentElement.title=`${done} of ${goal} days this month${run?', '+run+' in a row now':''}. Hold to move`;
 }
 // The daily total is a small ridge under the grid; its top is every habit kept.
@@ -96,14 +114,16 @@ function paintHabitTotals(){
   const d=pts.length>1?ridgePath(pts):'';
   row.querySelector('.line').setAttribute('d',d);
   row.querySelector('.fill').setAttribute('d',d?`${d}V100H50Z`:'');
-  row.querySelectorAll('.hb-days>span').forEach((n,i)=>{n.textContent=i<S.elapsed?S.perDay[i]:'';n.classList.toggle('all',S.perDay[i]===S.list.length);});
+  row.querySelectorAll('.hb-days>span').forEach((n,i)=>{n.textContent=i<S.elapsed&&S.could[i]?S.perDay[i]:'';n.classList.toggle('all',S.could[i]>0&&S.perDay[i]>=S.could[i]);});
 }
 function paintHabitSummary(){
   const box=el('habitSummary'),S=habitStats();if(!S.list.length){box.innerHTML='';return;}
+  
+  if(!S.goal){box.innerHTML=`<p>Nothing started yet in ${esc(habitMonthName(S.a))}.</p>`;return;}
   const diff=Math.round(S.done-S.expected),pc=v=>Math.round(v*100)+'%';
   const pace=S.done>=S.goal?'Goal met':!S.current?S.goal-S.done+' short of the goal':!diff?'On pace':Math.abs(diff)+(diff>0?' ahead of pace':' behind pace');
   box.innerHTML=`<div class="hb-kept"><b>${pc(S.kept)}</b><span>kept ${S.current?'so far':'that month'}</span></div>
-    <div class="hb-meter" role="img" aria-label="${S.done} of ${S.goal} ticks, ${pace}" data-bar><em${barPart("Done",plural(S.done,"tick"),sharePct(S.done,S.goal)+" of the goal")} style="width:${S.goal?Math.min(100,S.done/S.goal*100).toFixed(1):0}%"></em><em${barPart("To go",plural(Math.max(0,S.goal-S.done),"tick"),S.current?"The line is where you would be by now":"Missed that month")} style="flex:1"></em><i style="transform:scaleX(${S.goal?Math.min(1,S.done/S.goal).toFixed(4):0})"></i>${S.current&&S.elapsed<S.dim?`<u style="left:${(S.elapsed/S.dim*100).toFixed(1)}%"></u>`:''}</div>
+    <div class="hb-meter" role="img" aria-label="${S.done} of ${S.goal} ticks, ${pace}" data-bar><em${barPart("Done",plural(S.done,"tick"),sharePct(S.done,S.goal)+" of the goal")} style="width:${S.goal?Math.min(100,S.done/S.goal*100).toFixed(1):0}%"></em><em${barPart("To go",plural(Math.max(0,S.goal-S.done),"tick"),S.current?"The line is where you would be by now":"Missed that month")} style="flex:1"></em><i style="transform:scaleX(${S.goal?Math.min(1,S.done/S.goal).toFixed(4):0})"></i>${S.current&&S.elapsed<S.dim?`<u style="left:${(S.expected/S.goal*100).toFixed(1)}%"></u>`:''}</div>
     <p><b>${S.done} of ${S.goal}</b> ticks, ${pace.toLowerCase()}. ${pc(S.recent)} in the last 3 days${S.streak>1?`, longest run now ${plural(S.streak,'day')}`:''}.</p>`;
 }
 // Today sits near the right edge, with the days you can still change beside it.
@@ -118,13 +138,16 @@ function toggleHabit(id,key){
     toast(habitDayAge(key)<0?'That day has not happened yet':'Locked after '+HABIT_BACKFILL_DAYS+' days, so the record stays honest','error');
     haptic('error');return;
   }
-  const log=habitLog(),days=log[id]||(log[id]={}),on=!days[key],cell=habitCell(id,key),h=habits().find(x=>x.id===id);
+  const log=habitLog(),days=log[id]||(log[id]={}),on=!days[key],cell=habitCell(id,key),h=habits().find(x=>x.id===id),began=h&&habitStart(h);
   if(on)days[key]=1;else delete days[key];
   saveState();haptic(on?'success':'tap');
   if(cell){cell.classList.toggle('on',on);cell.setAttribute('aria-pressed',on);habitPop(cell.firstChild,on);}
   if(h)paintHabitRow(h);
-  paintHabitTotals();paintHabitSummary();el('habitBody')._sig=habitSig();
-  if(on&&habits().length>1&&habits().every(x=>habitDone(x.id,key)))habitDayFull(key);
+  // Ticking a day before the start moves the flag.
+  if(h&&habitStart(h)!==began)renderHabits();
+  else{paintHabitTotals();paintHabitSummary();el('habitBody')._sig=habitSig();}
+  const then=habits().filter(x=>habitBegan(x,key));
+  if(on&&then.length>1&&then.every(x=>habitDone(x.id,key)))habitDayFull(key);
 }
 const HB_EASE='cubic-bezier(.22,1,.36,1)';
 function habitPop(n,on,delay){
@@ -287,6 +310,7 @@ function hcalSwap(dir){
   if(!habitCanGo(hcalMonth,dir))return;
   haptic('tap');swapMonth(hcalStrips,dir,()=>{hcalMonth=habitShift(hcalMonth,dir);hcalPicked=null;renderHabitCalendar();});
 }
+function hcalToStart(){const h=habits().find(x=>x.id===hcalFocus);if(!h)return;hcalPicked=habitStart(h);hcalMonth=habitShift(parseDay(hcalPicked),0);haptic('tap');renderHabitCalendar();}
 function setHcalFocus(id){hcalFocus=id;haptic('tap');renderHabitCalendar();showHcalChip();}
 function showHcalChip(){const b=el('hcalFilter'),c=b.querySelector('.active');b.scrollTo({left:c.offsetLeft-(b.clientWidth-c.offsetWidth)/2,behavior:motionOff()?'auto':'smooth'});}
 function pickHcalDay(key){hcalPicked=hcalPicked===key?null:key;haptic('tap');renderHabitCalendar();}
@@ -299,20 +323,20 @@ function renderHabitCalendar(){
   const list=habits(),a=hcalMonth,dim=habitDays(a),today=todayStr(),focus=list.find(h=>h.id===hcalFocus),shown=focus?[focus]:list;
   const c=focus?habitColor(focus):'var(--text)',few=list.length>1&&list.length<=8;
   el('hcalMonthLbl').textContent=habitMonthName(a);
-  el('hcalNextBtn').disabled=!habitCanGo(a,1);
+  el('hcalNextBtn').disabled=!habitCanGo(a,1);el('hcalPrevBtn').disabled=!habitCanGo(a,-1);
   el('hcalFilter').innerHTML=[{id:'all',name:'All habits'},...list].map(h=>`<button class="freq-btn${hcalFocus===h.id?' active':''}" aria-pressed="${hcalFocus===h.id}" onclick="setHcalFocus('${jsAttr(h.id)}')">${h.color?`<i style="background:${habitColor(h)}"></i>`:''}${esc(h.name)}</button>`).join('');
-  let done=0,past=0,full=0,days='';
+  let done=0,possible=0,full=0,days='';const began=focus?habitStart(focus):'';
   // With all habits shown, each keeps its own place in the day. Too many for dots: a count.
-  const marks=(key,n)=>focus||list.length<2?'':few?`<span class="hcal-dots">${list.map(h=>`<i${habitDone(h.id,key)?` style="background:${habitColor(h)}"`:''}></i>`).join('')}</span>`:`<small>${n}/${list.length}</small>`;
+  const marks=(key,n,could)=>focus||list.length<2?'':few?`<span class="hcal-dots">${list.map(h=>`<i${habitDone(h.id,key)?` style="background:${habitColor(h)}"`:''}></i>`).join('')}</span>`:`<small>${n}/${could}</small>`;
   for(let d=1;d<=dim;d++){
-    const key=dayKey(new Date(a.getFullYear(),a.getMonth(),d)),future=key>today,n=shown.filter(h=>habitDone(h.id,key)).length,all=n===shown.length&&n>0;
-    if(!future){done+=n;past++;if(all)full++;}
-    const cls=(future?' future':'')+(key===today?' today':'')+(key===hcalPicked?' picked':'')+(n&&!future?' has':'');
-    days+=`<button class="hcal-day${cls}" style="--c:${c};--fill:${(n/(shown.length||1)*(focus?1.2:.3)).toFixed(2)}" ${future?'disabled':''} aria-pressed="${key===hcalPicked}" onclick="pickHcalDay('${key}')" aria-label="${esc(formatDate(parseDay(key)))}, ${future?'not yet':focus?(n?'done':'not done'):`${n} of ${plural(list.length,'habit')}`}"><span class="hcal-n">${d}</span>${future?'':marks(key,n)}</button>`;
+    const key=dayKey(new Date(a.getFullYear(),a.getMonth(),d)),future=key>today,n=shown.filter(h=>habitDone(h.id,key)).length,could=shown.filter(h=>habitBegan(h,key)).length,all=n===could&&n>0;
+    if(!future){done+=n;possible+=could;if(all)full++;}
+    const cls=(future?' future':'')+(key===today?' today':'')+(key===hcalPicked?' picked':'')+(n&&!future?' has':'')+(!future&&!could?' none':'');
+    days+=`<button class="hcal-day${cls}" style="--c:${c};--fill:${(n/(shown.length||1)*(focus?1.2:.3)).toFixed(2)}" ${future?'disabled':''} aria-pressed="${key===hcalPicked}" onclick="pickHcalDay('${key}')" aria-label="${esc(formatDate(parseDay(key)))}, ${future?'not yet':!could?'not started yet':focus?(n?'done':'not done'):`${n} of ${plural(could,'habit')}`}${key===began?', started this day':''}"><span class="hcal-n">${d}</span>${key===began?HABIT_FLAG:''}${future||!could?'':marks(key,n,could)}</button>`;
   }
   el('hcalGrid').innerHTML=`<div class="hcal-dow" aria-hidden="true">${['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>`<span>${d}</span>`).join('')}</div><div class="hcal-days">${'<span></span>'.repeat(a.getDay())}${days}</div>`;
-  const possible=past*shown.length,run=focus?habitStreak(focus.id):0;
-  el('hcalLegend').innerHTML=`<b>${possible?Math.round(done/possible*100):0}%</b><span>${done} of ${possible} ticks${focus?run>1?`, ${run} in a row now`:'':`, ${plural(full,'full day')}`}</span>`;
+  const run=focus?habitStreak(focus.id):0;
+  el('hcalLegend').innerHTML=`<b>${possible?Math.round(done/possible*100):0}%</b><span>${done} of ${possible} ticks${focus?run>1?`, ${run} in a row now`:'':`, ${plural(full,'full day')}`}</span>${began?`<button class="link-btn" onclick="hcalToStart()">Started ${esc(habitStartText(focus))}</button>`:''}`;
   renderHcalDay(list);
 }
 function renderHcalDay(list){
@@ -321,8 +345,8 @@ function renderHcalDay(list){
   const open=habitEditable(hcalPicked),d=parseDay(hcalPicked);
   box.innerHTML=`<h3>${esc(d.toLocaleDateString(dfLocale(),{weekday:'long',day:'numeric',month:'long'}))}</h3>`
     +(open?'':`<p class="hcal-hint">Locked after ${HABIT_BACKFILL_DAYS} days, so the record stays honest.</p>`)
-    +`<div class="hcal-list">${list.map(h=>{const on=habitDone(h.id,hcalPicked);
-      return `<button class="hcal-row${on?' on':''}" style="--c:${habitColor(h)}" data-hid="${esc(h.id)}" aria-pressed="${on}" ${open?`onclick="toggleHabitFromCal('${jsAttr(h.id)}','${hcalPicked}')"`:'disabled'}><i>${ICONS.check}</i><span>${esc(h.name)}</span>${open?'':`<small>${on?'Done':'Not done'}</small>`}</button>`;}).join('')}</div>`;
+    +`<div class="hcal-list">${list.map(h=>{const on=habitDone(h.id,hcalPicked),none=!habitBegan(h,hcalPicked);
+      return `<button class="hcal-row${on?' on':''}" style="--c:${habitColor(h)}" data-hid="${esc(h.id)}" aria-pressed="${on}" ${open?`onclick="toggleHabitFromCal('${jsAttr(h.id)}','${hcalPicked}')"`:'disabled'}><i>${ICONS.check}</i><span>${esc(h.name)}</span>${open?'':`<small>${on?'Done':none?'Not started':'Not done'}</small>`}</button>`;}).join('')}</div>`;
 }
 
 // HABIT SHEET
@@ -334,7 +358,7 @@ function openHabitSheet(h){
   name.value=h?h.name:'';habitNums={week:h&&h.target||3,month:h&&h.goal&&h.goal<days?h.goal:12};
   habitOften=!h||h.goal==null&&h.target==null?'day':h.goal==null?(h.target<7?'week':'day'):h.goal>=habitMadeDays(h)?'day':'month';
   el('habitDeleteBtn').hidden=el('habitCalRow').hidden=!h;
-  if(h){const run=habitStreak(h.id),n=Object.keys(habitLog()[h.id]||{}).length;el('habitCalSub').textContent=`${plural(n,'day')} kept in all${run>1?`, ${run} in a row now`:''}`;}
+  if(h){const run=habitStreak(h.id),n=Object.keys(habitLog()[h.id]||{}).length;el('habitCalSub').textContent=`${habitStart(h)?`Started ${habitStartText(h)}, `:''}${plural(n,'day')} kept${run>1?`, ${run} in a row now`:''}`;}
   renderHabitColors();drawHabitOften();clearFieldErr('habitNameErr',name);openModal('habitModal');
   if(!h)setTimeout(()=>name.focus(),280);
 }
@@ -360,10 +384,10 @@ function drawHabitOften(){
 function habitGoalValue(){const inp=el('habitGoalInput');return Math.min(+inp.max,Math.max(1,parseInt(inp.value,10)||1));}
 function habitGoalStep(n){const inp=el('habitGoalInput');inp.value=Math.min(+inp.max,Math.max(1,habitGoalValue()+n));haptic('tap');syncHabitGoalHint();}
 function syncHabitGoalHint(){
-  const a=habitMonthAnchor(),n=habitGoalValue(),m=a.toLocaleDateString(dfLocale(),{month:'long'});
+  const a=habitMonthAnchor(),n=habitGoalValue();
   if(habitOften!=='day')habitNums[habitOften]=n;
   el('habitGoalHint').textContent=habitOften==='day'?'Tick it each day. Missing one breaks the run.'
-    :habitOften==='week'?`Any ${plural(n,'day')} a week will do. That is about ${habitGoal({target:n},habitDays(a))} in ${m}.`:`Any ${plural(n,'day')} will do. ${n===1?'One tick':n+' ticks'} fills ${m}.`;
+    :habitOften==='week'?`Any ${plural(n,'day')} a week will do. That is about ${habitGoal({target:n},habitDays(a))} in a full month.`:`Any ${plural(n,'day')} will do. ${n===1?'One tick':n+' ticks'} fills a full month.`;
 }
 function saveHabit(){
   const inp=el('habitNameInput'),name=inp.value.trim();

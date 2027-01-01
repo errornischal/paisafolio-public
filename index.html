@@ -541,7 +541,7 @@
             <div class="hb-top" id="habitTop" data-bars>
               <div class="hb-sum" id="habitSummary"></div>
               <div class="hb-nav">
-                <button class="month-nav" onclick="habitMonthStep(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+                <button class="month-nav" id="habitPrevBtn" onclick="habitMonthStep(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
                 <span class="hb-month" id="habitMonthLbl" aria-live="polite"></span>
                 <button class="month-nav" id="habitNextBtn" onclick="habitMonthStep(1)" aria-label="Next month"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
               </div>
@@ -1187,7 +1187,7 @@
         <div class="hcal-bar">
           <div id="hcalLegend"></div>
           <div class="hb-nav">
-            <button class="month-nav" onclick="hcalSwap(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+            <button class="month-nav" id="hcalPrevBtn" onclick="hcalSwap(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
             <span class="hb-month" id="hcalMonthLbl" aria-live="polite"></span>
             <button class="month-nav" id="hcalNextBtn" onclick="hcalSwap(1)" aria-label="Next month"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
           </div>

@@ -501,7 +501,7 @@ function aiSnapshot(){
     name:h.name,
     doneThisMonth:habitMonthCount(h.id,hAnchor),
     ofDays:hDays,
-    goal:habitGoal(h,hDays),
+    goal:habitMonthGoal(h,hAnchor),started:habitStart(h)||null,
     currentStreak:habitStreak(h.id),
   }));
   // Recent ledger in full plus income totals by kind.

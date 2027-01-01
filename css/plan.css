@@ -132,6 +132,13 @@
 .hb-cell.today:not(.on) i{box-shadow:inset 0 0 0 2px var(--c)}
 .hb-cell.locked:not(.on) i{box-shadow:inset 0 0 0 1.5px var(--line)}
 .hb-cell.future i{width:5px;height:5px;box-shadow:none;background:var(--line2)}
+.hb-cell.none i{width:5px;height:5px;box-shadow:none;background:var(--line2);opacity:.6}
+.hb-cell.none i::after,.hb-cell.none i::before{content:none}
+/* A flag on the day the habit began */
+.hb-flag{position:absolute;z-index:2;left:calc(50% - 1px);bottom:calc(50% + 12px);width:10px;height:12px;fill:var(--c);pointer-events:none}
+.hcal-day .hb-flag{left:auto;right:var(--s4);top:var(--s4);bottom:auto}
+#hcalGrid .hcal-day.none{background:none;color:var(--text3)}
+#hcalLegend .link-btn{display:block;min-height:var(--s28);padding:0}
 .hb-total .hb-name{padding-top:2px}
 .hb-total .hb-days{height:60px;align-items:end}
 .hb-total svg{position:absolute;left:12px;top:4px;width:calc(100% - 24px);height:36px}
@@ -284,6 +291,7 @@
   .hb-grid{--name:220px;--day:27px}
   .hb-cell{height:44px}
   .hb-cell i{width:20px;height:20px}
+  .hb-cell .hb-flag{bottom:calc(50% + 9px)}
   .hb-cell::before{height:5px;top:calc(50% - 2.5px)}
 }
 @media(hover:hover) and (pointer:fine){
