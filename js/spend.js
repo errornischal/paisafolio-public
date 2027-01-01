@@ -249,8 +249,22 @@ const INCOME_WORDS={salary:'salary talab payroll',freelance:'invoice client five
 function wordRules(m){return Object.entries(m).flatMap(([cat,w])=>w.split(' ').map(x=>({match:x.replace('_',' '),cat})));}
 const DEFAULT_RULES={expense:wordRules(SPEND_WORDS),income:wordRules(INCOME_WORDS)};
 function userSpendRules(){return Array.isArray(state.settings.spendRules)?state.settings.spendRules:[];}
+// A note without its numbers and punctuation, so 'Daraz 12/3' and 'daraz' are one shop.
+function noteKey(note){return String(note||'').toLowerCase().replace(/[\d_]+/g,' ').replace(/[^\p{L}\p{M}]+/gu,' ').trim();}
+// Where the last entries with the same note went. Two thirds of them have to agree.
+function pastCategory(note,kind){
+  const key=noteKey(note);if(key.length<3)return null;
+  const n={};let all=0;
+  for(let i=(state.spends||[]).length-1;i>=0&&all<12;i--){
+    const s=state.spends[i];if(!s||(s.kind==='income')!==(kind==='income')||s.id===editingSpendId||noteKey(s.note)!==key)continue;
+    n[s.category]=(n[s.category]||0)+1;all++;
+  }
+  const [top]=Object.entries(n).sort((a,b)=>b[1]-a[1]);
+  return top&&top[1]*3>=all*2&&catsOfKind(kind).some(c=>c.id===top[0])?top[0]:null;
+}
 function guessCategoryRule(note,kind){
   const t=String(note||'').toLowerCase().trim();if(!t)return null;
+  const past=pastCategory(t,kind);if(past)return {cat:past,taught:true};
   // The longest match wins.
   const pick=rules=>{
     const best=rules.filter(r=>r&&r.match&&t.includes(String(r.match).toLowerCase())).sort((a,b)=>b.match.length-a.match.length)[0];
@@ -641,7 +655,7 @@ function openSpendSheet(s,kind){
   setMoneyField('spendAmount',s?num(s.amount):0);
   el('spendNote').value=s?s.note||'':'';
   el('spendDate').value=s?String(s.date||'').split('T')[0]:todayStr();
-  el('spendDeleteBtn').hidden=!s;
+  el('spendDeleteBtn').hidden=!s;el('spendWays').hidden=!!s;hideSuggestions(el('spendNoteSuggest'));
   paintSpendKind();openModal('spendModal');
 }
 function openAddSpend(kind){
@@ -767,6 +781,20 @@ function onSpendNoteInput(){
     if(!id)return;
     _catSettled=true;showSpendCat(id);learnCategory(note,id,kind);saveState();
   },CAT_AI_WAIT);
+}
+// Notes used before: picking one brings its category and account along.
+function suggestNotes(){
+  const q=noteKey(el('spendNote').value),seen=new Map();
+  if(q.length>1)for(let i=(state.spends||[]).length-1;i>=0;i--){
+    const s=state.spends[i],k=s&&s.note&&(s.kind==='income')===(spendKind==='income')?noteKey(s.note):'';
+    if(!k||k===q||!(k.startsWith(q)||k.includes(' '+q)))continue;
+    if(seen.has(k))seen.get(k).n++;else seen.set(k,{n:1,s});
+  }
+  const rows=[...seen.values()].sort((a,b)=>b.n-a.n).slice(0,3).map(({s})=>({name:s.note,sub:catOf(s).label,icon:catOf(s).icon,right:fmt(s.amount),s}));
+  showSuggestions(el('spendNoteSuggest'),el('spendNote'),rows,({s})=>{
+    el('spendNote').value=s.note;dropCatRead();_catSettled=true;showSpendCat(s.category);
+    if(s.account&&cashAccounts().some(a=>a.id===s.account)){spendAccountChoice=s.account;buildSpendAccountSelect();}
+  });
 }
 function canReadNote(note){return note.length>=3&&navigator.onLine!==false&&aiReady();}
 // A reply is a known id, or a name for a new category.

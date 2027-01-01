@@ -46,7 +46,15 @@
       "purpose": "any"
     }
   ],
-  "version": "7.18.2",
+  "version": "7.19.0",
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text"
+    }
+  },
   "shortcuts": [
     {
       "name": "Add expense",

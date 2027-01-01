@@ -1,17 +1,18 @@
 // Home screen shortcuts open the app with ?go=.
 function runLaunchShortcut(){
-  let go='';try{go=new URLSearchParams(location.search).get('go')||'';}catch(e){}
+  const q=new URLSearchParams(location.search),go=q.get('go')||(q.get('text')?'paste':'');
   if(!go)return;
   try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}
-  if(state.settings.onboarded)launchGo(go);
+  if(state.settings.onboarded)launchGo(go,[q.get('title'),q.get('text')].filter(Boolean).join('\n').slice(0,4000));
 }
 // The Android app routes shortcuts here while running, without a reload.
-window.pfGo=go=>{if(state.settings.onboarded)launchGo(String(go));};
-function launchGo(go){
+window.pfGo=(go,text)=>{if(state.settings.onboarded)launchGo(String(go),String(text||'').slice(0,4000));};
+function launchGo(go,text){
   if(go==='expense'){goPage('spend');setTimeout(()=>openAddSpend('expense'),250);}
   else if(go==='asset'){goPage('assets');setTimeout(openAddAsset,250);}
   else if(go==='reports')goPage('analytics');
   else if(go==='debts')goPage('debts');
+  else if(go==='paste'){goPage('spend');setTimeout(()=>openPaste(text),250);}
   else if(go==='circle')setTimeout(openCircle,250);
 }
 // PWA

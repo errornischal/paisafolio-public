@@ -5,6 +5,7 @@ const PUSH_KINDS=[
   ['bills','Bills and recurring','The day before and on the due day'],
   ['debts','Debts','Due dates and overdue reminders'],
   ['circle','Circle','Requests, shared debts and payments to confirm'],
+  ['remind','Evening reminder','At 8 when nothing was added that day'],
   ['daily','Daily summary','Each evening: net worth and today’s spending'],
   ['weekly','Weekly summary','Sunday evening: your week in money'],
   ['monthly','Monthly report','On the 1st: last month at a glance'],

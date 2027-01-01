@@ -1,4 +1,22 @@
 {
+ "7.19.0": [
+  {
+   "src": "7.19.0/1.webp",
+   "caption": "Three ways to fill an entry in: a photo, a message or a statement. Test data."
+  },
+  {
+   "src": "7.19.0/2.webp",
+   "caption": "A shop you used before, with its category. Test data."
+  },
+  {
+   "src": "7.19.0/3.webp",
+   "caption": "A payment message, read on the device. Test data."
+  },
+  {
+   "src": "7.19.0/4.webp",
+   "caption": "A bank statement, ready to check. Test data."
+  }
+ ],
  "7.18.0": [
   {
    "src": "7.18.0/1.webp",

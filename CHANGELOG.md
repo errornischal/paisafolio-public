@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.19.0 (Jan 1 2027): Less typing
+
+- Add expense has three shortcuts: Photo (Folio reads a receipt and offers the entry), Message (paste one or many payment messages) and Statement (an eSewa, Khalti or bank file, CSV or Excel).
+- A statement opens as a list to check. What is already here is left out, moves between your own accounts are off, a category changed once goes to the same shop everywhere, and Undo takes it all back. Messages and statements are read on your device.
+- Share a payment text from another app to Paisafolio (installed from the browser) and it opens filled in.
+- Shops are remembered: the same note goes to the category you used before, and typing the first letters offers it with its category and account.
+- Evening reminder at 8 when nothing was added that day. It has its own switch in Notifications.
+- Undo also removes what an action added.
+
 ## v7.18.2 (Jan 1 2027): US shares, finishing touches
 
 - Searching google, facebook or youtube finds Alphabet and Meta. Weekly candles are weekly again, ten years back.

@@ -394,18 +394,19 @@ function snapshotForUndo(keys){
 function withUndo(label,keys,action){
   const before=snapshotForUndo(keys);
   action();
-  const diff={};
+  const diff={},made={};
   keys.forEach(k=>{
     const beforeItems=before[k]||[];
     const afterItems=state[k]||[];
     const afterMap=new Map(afterItems.map(x=>[x.id,x]));
+    const had=new Set(beforeItems.map(x=>x.id));made[k]=new Set(afterItems.filter(x=>!had.has(x.id)).map(x=>x.id));
     diff[k]=beforeItems.filter(item=>{
       const nowItem=afterMap.get(item.id);
       return !nowItem || JSON.stringify(nowItem)!==JSON.stringify(item);
     });
   });
   const id=++_undoSeq;
-  const entry={id,diff,keys,timer:null};
+  const entry={id,diff,made,keys,timer:null};
   entry.timer=setTimeout(()=>{ removeUndoEntry(id); },UNDO_WINDOW_MS);
   _undoStack.push(entry);
   toastWithUndo(id,label);
@@ -430,8 +431,10 @@ function performUndo(id){
     announce('Change undone');
     return;
   }
-  const {diff,keys}=entry;
+  const {diff,made,keys}=entry;
   keys.forEach(k=>{
+    // What the action added goes away again.
+    if(made&&made[k].size)state[k]=(state[k]||[]).filter(x=>!made[k].has(x.id));
     const itemsToRestore=diff[k];
     if(!itemsToRestore||!itemsToRestore.length)return;
     const current=state[k]||[];

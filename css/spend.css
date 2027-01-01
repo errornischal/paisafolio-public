@@ -249,3 +249,22 @@
 #whereList>.bgrp:first-child{padding-top:var(--s10)}
 @media(min-width:600px) and (max-width:1099px){#whereList.grouped{padding-block:0}#whereList>.bgrp:first-child{padding-top:var(--s12);box-shadow:none}}
 #whereList>.spend-none{padding:var(--s8) 0}
+
+/* Filling an entry in from a photo, a message or a statement */
+.sp-ways{display:flex;gap:var(--s6);margin:0 0 var(--s12)}
+.sp-ways[hidden]{display:none}
+.sp-ways button{flex:1;display:flex;align-items:center;justify-content:center;gap:var(--s5);min-height:var(--s36);border-radius:var(--r-full);background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);font:500 .7813rem/1rem var(--font);color:var(--text2);transition:transform var(--d1)}
+.sp-ways button:active{transform:scale(.97)}
+.auto-text{min-height:120px;resize:vertical;line-height:1.45}
+.auto-top{align-items:center;margin-bottom:var(--s6)}
+.auto-top .form-lbl{margin:0;font-variant-numeric:tabular-nums}
+.auto-tools{display:flex;gap:var(--s12);margin-left:auto}
+.auto-list{max-height:min(48vh,440px);overflow-y:auto;overscroll-behavior:contain}
+.auto-row .num{margin-left:0;min-width:64px;text-align:right}
+.auto-row .s-item-info{flex:1}
+.auto-row.known>:not(.tick){opacity:.55}
+.auto-sub{display:flex;align-items:center;gap:var(--s8);min-width:0;font:var(--t-12);color:var(--text3)}
+.auto-sub>span{flex:none;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auto-sub .auto-cat{flex:0 1 auto;min-width:0;max-width:150px;min-height:var(--s30);padding:0 var(--s4);border:0;border-radius:var(--r-ctl);background:none;font:500 .75rem/1rem var(--font);color:var(--accent)}
+.auto-sub option{background:var(--card);color:var(--text)}
+#autoRows+.submit-btn{margin-top:var(--s12)}

@@ -1421,7 +1421,8 @@ function aiFillNewAsset(d){
 // FOLIO PHOTOS
 // One photo per message, shrunk on the device before it is sent.
 let aiImage=null;
-function aiPickImage(){const f=el('aiImgFile');if(f){f.value='';f.click();}}
+let aiPhotoAsk=false;   // send the photo by itself: it came from the add sheet
+function aiPickImage(ask){aiPhotoAsk=ask===true;const f=el('aiImgFile');if(f){f.value='';f.click();}}
 function aiImageChosen(inp){const f=inp.files&&inp.files[0];if(f)aiLoadImage(f);}
 function aiPaste(e){const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(i=>i.type&&i.type.startsWith('image/'));
   if(it){const f=it.getAsFile();if(f){e.preventDefault();aiLoadImage(f);}}}
@@ -1439,7 +1440,8 @@ function aiLoadImage(file){
     const t=document.createElement('canvas'),tk=Math.min(1,240/Math.max(w,h));t.width=Math.round(w*tk);t.height=Math.round(h*tk);
     t.getContext('2d').drawImage(cv,0,0,t.width,t.height);
     aiImage={mime:'image/jpeg',data:dataUrl.split(',')[1],thumb:t.toDataURL('image/jpeg',.7)};
-    syncAiImageRow();haptic('tap');el('aiInput').focus();
+    syncAiImageRow();haptic('tap');
+    if(aiPhotoAsk&&aiReady()){aiPhotoAsk=false;el('aiInput').value='Add this';sendAI();}else el('aiInput').focus();
   };
   img.onerror=()=>{URL.revokeObjectURL(url);toast("Couldn't open that image",'error');};
   img.src=url;

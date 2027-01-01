@@ -93,8 +93,10 @@ async function messagesFor(user, now = Date.now()) {
     const week = (await spends(addDays(today, -6))).filter((s) => s.kind === 'expense');
     const localDay = (s) => dayKey(Date.parse(s.occurred_at) + user.offset * 60000);
     const spent = 'Spent ' + amount(total(week.filter((s) => localDay(s) === today))) + ' today.';
-    const now_ = reading(today), was = worthOn(yesterday);
-    add('daily', 'daily:' + today, now_ ? 'Net worth ' + amount(now_.net_worth) : 'Your day in money',
+    const now_ = reading(today), was = worthOn(yesterday), quiet = !week.some((s) => localDay(s) === today);
+    // Only for people who keep a diary of spending; the summary then waits an hour for what they add.
+    if (quiet && week.length && hour === 20) add('remind', 'remind:' + today, 'Anything to add today?', 'Nothing spent yet today. Tap to add it while you remember.', { url: '/?go=expense' });
+    if (!quiet || !week.length || hour > 20) add('daily', 'daily:' + today, now_ ? 'Net worth ' + amount(now_.net_worth) : 'Your day in money',
       now_ && was > 0 ? change(Number(now_.net_worth), was, 'Up', 'Down') + ' today. ' + spent : spent);
 
     if (wall.getUTCDay() === 0) {

@@ -106,6 +106,7 @@
 <script defer src="js/forms.js"></script>
 <script defer src="js/candles.js"></script>
 <script defer src="js/spend.js"></script>
+<script defer src="js/auto.js"></script>
 <script defer src="js/debts.js"></script>
 <script defer src="js/plan.js"></script>
 <script defer src="js/habits.js"></script>
@@ -878,7 +879,12 @@
     </div>
     <form class="modal-body" onsubmit="saveSpend();return false" novalidate>
       <div class="input-ccy-group sp-amt" id="spendAmountBox"><input class="form-input num" id="spendAmount" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Amount" autocomplete="off" oninput="syncSpendForm()"/><div class="ccy-sel-wrap" id="spendAmountCcyWrap"></div></div>
-      <div class="form-row"><label class="form-lbl" id="spendNoteLbl" for="spendNote">What for</label><input class="form-input" id="spendNote" maxlength="200" oninput="onSpendNoteInput()" autocomplete="off"/></div>
+      <div class="sp-ways" id="spendWays" role="group" aria-label="Fill it in from">
+        <button type="button" onclick="photoEntry()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo</button>
+        <button type="button" onclick="openPaste()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Message</button>
+        <button type="button" onclick="pickStatement()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M9 11h6M9 14h6M9 17h4"/></svg>Statement</button>
+      </div>
+      <div class="form-row"><label class="form-lbl" id="spendNoteLbl" for="spendNote">What for</label><div class="coin-search-wrap"><input class="form-input" id="spendNote" maxlength="200" oninput="onSpendNoteInput();suggestNotes()" autocomplete="off"/><div class="coin-suggestions" id="spendNoteSuggest"></div></div></div>
       <div class="form-row">
         <div class="sp-row-lbl"><span class="form-lbl" id="spendCatLbl">Category <span class="cat-ai-tag" id="spendCatAi" role="status" hidden></span></span><button type="button" class="link-btn" onclick="openCatManager(spendKind)">Edit list</button></div>
         <div class="sp-cats" id="spendCatWrap" role="group" aria-labelledby="spendCatLbl"></div>
@@ -890,6 +896,14 @@
       <button type="submit" class="submit-btn" id="spendSaveBtn">Add expense</button>
       <button type="button" class="danger-btn" id="spendDeleteBtn" hidden onclick="deleteSpend()">Delete</button>
     </form>
+  </div>
+</div>
+<input type="file" id="statementFile" accept=".csv,.xlsx,.xls,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden onchange="onStatement(this)"/>
+<div class="modal-overlay" id="autoModal" role="dialog" aria-modal="true" aria-labelledby="autoTitle" aria-hidden="true">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><h2 class="modal-title" id="autoTitle">Check and add</h2><button class="modal-close" onclick="closeModal('autoModal')" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="modal-body" id="autoBody"></div>
   </div>
 </div>
 <!-- CATEGORIES -->

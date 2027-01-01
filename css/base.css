@@ -105,4 +105,4 @@ body.no-anim *,body.no-anim *::before,body.no-anim *::after{animation-duration:.
 /* The undo countdown is information, so it keeps running. */
 body .toast-undo-bar{animation-duration:var(--undo-ms,8000ms)!important}
 /* Phones zoom into a field set smaller than this. */
-@media(pointer:coarse){input:not(.spend-amt-input,.sp-amt *,.bud-field *),select,textarea{font-size:max(16px,.875rem)!important}}
+@media(pointer:coarse){input:not(.spend-amt-input,.sp-amt *,.bud-field *),select:not(.auto-cat),textarea{font-size:max(16px,.875rem)!important}}
