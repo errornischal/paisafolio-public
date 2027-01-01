@@ -2,9 +2,17 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.18.2 (Jan 1 2027): US shares, finishing touches
+
+- Searching google, facebook or youtube finds Alphabet and Meta. Weekly candles are weekly again, ten years back.
+
+## v7.18.1 (Jan 1 2027): US prices answer on the live site
+
+- The first price source for US shares refused our server, so search found nothing. Names now come from Nasdaq's public list and prices from Yahoo Finance, both checked from the live site. Four-hour candles work too.
+
 ## v7.18.0 (Jan 1 2027): US stocks and Binance stocks
 
-- Add asset, Stocks: search any US share or fund by name or symbol, next to NEPSE. Live price, day change, price line, candles and net worth history all follow it. Prices come from Nasdaq's public tables.
+- Add asset, Stocks: search any US share or fund by name or symbol, next to NEPSE. Live price, day change, price line, candles and net worth history all follow it. Names come from Nasdaq's public list, prices from Yahoo Finance.
 - A US share typed by hand before: open it, Edit, and pick it from the list to give it a live price.
 - Add asset, Crypto: the 131 stocks Binance sells (NVDAB, TSLAB, CRCLB and the rest) are built in, so they are always found, by name or symbol, and priced straight from Binance. Before, they were missing whenever CoinGecko was busy.
 - The crypto search shows up to 12 results, not 7.

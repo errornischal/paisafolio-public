@@ -198,7 +198,6 @@ async function fetchUsQuotes(syms){
 async function searchUsShares(q){
   try{const d=await fetchJSON(`${US_PROXY}?action=search&query=${encodeURIComponent(q)}`,1);return Array.isArray(d)?d:[];}catch(e){return [];}
 }
-// Candles of one size. A day of minutes, or ten years of days.
 async function fetchUsBars(sym,size){
   const key='us_'+sym+'_'+size;if(csCache[key])return csCache[key];
   const d=await fetchJSON(`${US_PROXY}?action=bars&symbol=${sym}&size=${size}`,1).catch(()=>null);

@@ -185,17 +185,14 @@ function setChartMode(candles){state.settings.holdCandles=candles;saveState();ha
 function setChartRange(k){if(hcCandles())hc.tf=k;else hc.range=k;haptic('tap');drawChart();}
 // Ranges the recorded days can fill, or all of them for the feed.
 function hcRanges(){
-  // US shares have minutes for one day and whole days before that.
-  if(hcCandles())return usSym(hcAsset().coinId)?CS_TIMEFRAMES.filter(t=>t.k!=='4h'):CS_TIMEFRAMES;
+  if(hcCandles())return CS_TIMEFRAMES;
   if(hc.feed)return HC_RANGES;
   const span=(Date.now()-hc.own[0].t)/CS_DAY;
   return HC_RANGES.filter((r,i)=>r.k==='all'||(r.days>=30&&span>HC_RANGES[i-1].days*1.3));
 }
 async function drawChart(){
   const a=hcAsset();if(!a||!el('hc'))return;
-  const candles=hcCandles(),ranges=hcRanges(),us=!!usSym(a.coinId);
-  if(candles&&!ranges.some(t=>t.k===hc.tf))hc.tf='1d';
-  const cur=candles?hc.tf:(ranges.find(r=>r.k===hc.range)||ranges[ranges.length-1]).k,turn=++hc.turn;
+  const candles=hcCandles(),ranges=hcRanges(),cur=candles?hc.tf:(ranges.find(r=>r.k===hc.range)||ranges[ranges.length-1]).k,turn=++hc.turn;
   el('hcMode').hidden=!hc.feed;
   [...el('hcMode').children].forEach((b,i)=>{const on=(i===1)===candles;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
   el('hcRanges').setAttribute('aria-label',candles?'Candle size':'Range');
@@ -208,12 +205,12 @@ async function drawChart(){
   let pts;
   if(hc.feed){
     if(!hc.drawn&&!_hc('.skel'))el('hcPlot').insertAdjacentHTML('beforeend',skelSpark(el('hcPlot').clientHeight-40));
-    const size=us&&(cur==='1w'||cur==='1m')?'1d':range.tf,tf=CS_TIMEFRAMES.find(t=>t.k===size),{bars}=await fetchBars(a,tf);
+    const tf=CS_TIMEFRAMES.find(t=>t.k===range.tf),{bars}=await fetchBars(a,tf);
     if(turn!==hc.turn||!el('hc'))return;
     if(bars.length<2)return noFeed(a);
     const now=Date.now(),live=hcLive(a);
-    // On a weekend a day means the last one that traded.
-    if(us&&cur==='1d')from=0;
+    // For a US share, a day is the last one that traded.
+    if(usSym(a.coinId)&&cur==='1d')from=bars[bars.length-1][0]-CS_DAY/2;
     pts=bars.filter(b=>b[0]+tf.bucket>=from).map(b=>({t:Math.min(now,b[0]+tf.bucket),v:b[4]}));
     // The bar still open ends at the live price.
     if(live){if(pts.length&&pts[pts.length-1].t>=now)pts.pop();pts.push({t:now,v:usdToBase(live)});}
