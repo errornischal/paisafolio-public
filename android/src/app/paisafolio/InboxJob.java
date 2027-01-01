@@ -1,20 +1,15 @@
 package app.paisafolio;
 
 import android.Manifest;
-import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.Build;
 import android.util.Base64;
 
@@ -32,7 +27,6 @@ import java.security.SecureRandom;
 // the server queued for this install every 30 minutes and whenever it opens.
 public class InboxJob extends JobService {
     static final int JOB = 7;
-    static final String CHANNEL = "paisafolio";
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("pf", Context.MODE_PRIVATE); }
 
@@ -102,34 +96,12 @@ public class InboxJob extends JobService {
             if (list == null || !allowed(c)) return;
             for (int i = 0; i < list.length(); i++) {
                 JSONObject m = list.getJSONObject(i);
-                show(c, m.optString("title"), m.optString("body"), m.optString("url", "/"), m.optString("tag"));
+                Notify.show(c, m.optString("title"), m.optString("body"), m.optString("url", "/"), m.optString("tag"));
             }
         } catch (Exception ignored) {
         } finally {
             if (h != null) h.disconnect();
         }
-    }
-
-    static void show(Context c, String title, String body, String url, String tag) {
-        NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Reminders and summaries", NotificationManager.IMPORTANCE_DEFAULT));
-        // Only paths inside the app; anything else opens Home.
-        String path = url != null && url.startsWith("/") && !url.startsWith("//") ? url.substring(1) : "";
-        Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(MainActivity.HOME + path), c, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        String key = tag == null || tag.isEmpty() ? String.valueOf(System.nanoTime()) : tag;
-        PendingIntent pi = PendingIntent.getActivity(c, key.hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification n = new Notification.Builder(c, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notif)
-            .setColor(0xFFF5A524)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(new Notification.BigTextStyle().bigText(body))
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .build();
-        nm.notify(key, 1, n);
     }
 
     @Override

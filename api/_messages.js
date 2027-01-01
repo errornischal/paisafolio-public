@@ -1,5 +1,5 @@
 // What is worth telling one user this hour. Morning: bills, debts, goals, big moves and,
-// on the 1st, last month. Evening: the day, and on Sundays the week.
+// on the 1st, last month. Evening: the day, habits left and, on Sundays, the week.
 const { select } = require('./_sb.js');
 const { money, remaining, num } = require('./_money.js');
 
@@ -12,11 +12,18 @@ const addDays = (key, n) => dayKey(Date.parse(key) + n * 864e5);
 const shortDate = (key) => new Date(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const total = (rows) => rows.reduce((sum, r) => sum + num(r.amount), 0);
 
-// user: { id, offset (minutes east of UTC), currency, custom (their own categories) }
+// The person's own timing, from their settings; anything odd falls back to the usual.
+const within = (v, min, max, usual) => (Number.isInteger(v) && v >= min && v <= max ? v : usual);
+function timing(own) {
+  const o = own && typeof own === 'object' ? own : {};
+  return { morning: within(o.morning, 5, 12, 9), evening: within(o.evening, 16, 22, 20), early: within(o.early, 0, 7, 1), move: within(o.move, 2, 20, 5) };
+}
+
+// user: { id, notify (their timing), offset (minutes east of UTC), currency, custom (their own categories) }
 async function messagesFor(user, now = Date.now()) {
   const wall = new Date(now + user.offset * 60000);   // their wall clock, read as UTC
   const hour = wall.getUTCHours(), today = dayKey(wall), yesterday = addDays(today, -1);
-  const morning = hour >= 9 && hour < 21, evening = hour >= 20 && hour < 23;
+  const at = timing(user.notify), morning = hour >= at.morning && hour < 21, evening = hour >= at.evening && hour < at.evening + 3;
   if (!morning && !evening) return [];
 
   const amount = (n) => money(n, user.currency);
@@ -41,7 +48,8 @@ async function messagesFor(user, now = Date.now()) {
       rows('debts', 'id,type,name,data', 'deleted_at=is.null'),
       rows('goals', 'id,name,target,saved', 'deleted_at=is.null'),
     ]);
-    const soon = { [today]: 'today', [addDays(today, 1)]: 'tomorrow' };
+    const soon = { [today]: 'today' };
+    if (at.early) soon[addDays(today, at.early)] = at.early === 1 ? 'tomorrow' : 'in ' + at.early + ' days';
 
     for (const { id, name, amount: cost, data } of bills) {
       const due = String((data && data.nextDue) || '').slice(0, 10), day = soon[due];
@@ -73,7 +81,7 @@ async function messagesFor(user, now = Date.now()) {
     if (held && before && b.net_worth > 0) {
       const move = Object.keys(held).reduce((sum, id) => (id in before ? sum + held[id] - before[id] : sum), 0);
       const percent = move / b.net_worth * 100;
-      if (Math.abs(percent) >= 5) {
+      if (Math.abs(percent) >= at.move) {
         add('market', 'market:' + today, 'Your holdings are ' + (percent > 0 ? 'up ' : 'down ') + Math.abs(percent).toFixed(1) + '% today',
           (move > 0 ? '+' : '-') + amount(Math.abs(move)) + ' from price moves since yesterday. Net worth now ' + amount(a.net_worth) + '.');
       }
@@ -95,9 +103,18 @@ async function messagesFor(user, now = Date.now()) {
     const spent = 'Spent ' + amount(total(week.filter((s) => localDay(s) === today))) + ' today.';
     const now_ = reading(today), was = worthOn(yesterday), quiet = !week.some((s) => localDay(s) === today);
     // Only for people who keep a diary of spending; the summary then waits an hour for what they add.
-    if (quiet && week.length && hour === 20) add('remind', 'remind:' + today, 'Anything to add today?', 'Nothing spent yet today. Tap to add it while you remember.', { url: '/?go=expense' });
-    if (!quiet || !week.length || hour > 20) add('daily', 'daily:' + today, now_ ? 'Net worth ' + amount(now_.net_worth) : 'Your day in money',
+    if (quiet && week.length && hour === at.evening) add('remind', 'remind:' + today, 'Anything to add today?', 'Nothing spent yet today. Tap to add it while you remember.', { url: '/?go=expense' });
+    if (!quiet || !week.length || hour > at.evening) add('daily', 'daily:' + today, now_ ? 'Net worth ' + amount(now_.net_worth) : 'Your day in money',
       now_ && was > 0 ? change(Number(now_.net_worth), was, 'Up', 'Down') + ' today. ' + spent : spent);
+
+    // Only for people who tick habits, and only the ones meant for every day.
+    const habits = (await rows('habits', 'name,log,data', 'deleted_at=is.null')).filter((h) => h.log && typeof h.log === 'object');
+    const recent = Array.from({ length: 7 }, (_, i) => addDays(today, -i - 1));
+    const left = habits.filter((h) => !h.log[today] && !(h.data && (h.data.goal != null || h.data.target != null))).map((h) => h.name || 'Habit');
+    if (left.length && habits.some((h) => recent.some((day) => h.log[day]))) {
+      add('habits', 'habits:' + today, left.length === 1 ? left[0] + ' is still open today' : left.length + ' habits still open today',
+        (left.length === 1 ? 'Tick it if you kept it up.' : left.slice(0, 4).join(', ') + (left.length > 4 ? ' and ' + (left.length - 4) + ' more' : '') + '.'), { url: '/?go=habits' });
+    }
 
     if (wall.getUTCDay() === 0) {
       const byCategory = {};

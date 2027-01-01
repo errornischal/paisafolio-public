@@ -974,15 +974,17 @@
     <div class="modal-handle" data-drag></div>
     <div class="modal-hdr"><div class="modal-title">Notifications</div><button class="modal-close" onclick="closeModal('notifModal')" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
     <div class="modal-body">
-      <p class="set-hint" id="notifNote">Each device chooses for itself what it gets.</p>
-      <div class="panel" id="notifKindList"></div>
+      <div id="notifBox"></div>
       <p class="set-msg" id="notifMsg" role="status"></p>
       <button class="submit-btn" id="notifOn" onclick="enablePush()">Turn on for this device</button>
-      <div class="set-pair" id="notifKinds" hidden>
-        <button class="ghost-btn" onclick="testPush()">Send a test</button>
-        <button class="danger-btn" onclick="disablePush()">Turn off here</button>
-      </div>
     </div>
+  </div>
+</div>
+<div class="modal-overlay" id="soundModal" role="dialog" aria-modal="true" aria-labelledby="soundTitle" aria-hidden="true">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><h2 class="modal-title" id="soundTitle">Sound</h2><button class="modal-close" onclick="closeModal('soundModal')" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="modal-body" id="soundBody"></div>
   </div>
 </div>
 <div class="modal-overlay" id="adminModal" role="dialog" aria-modal="true" aria-label="Admin" aria-hidden="true">

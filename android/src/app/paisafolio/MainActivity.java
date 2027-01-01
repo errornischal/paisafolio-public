@@ -8,6 +8,9 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.provider.OpenableColumns;
+import android.database.Cursor;
+import android.media.RingtoneManager;
 import android.content.Context;
 import android.content.IntentFilter;
 import android.content.ActivityNotFoundException;
@@ -71,6 +74,8 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.lang.ref.WeakReference;
@@ -84,7 +89,7 @@ public class MainActivity extends Activity {
     volatile boolean edge = false;          // the page draws behind the system bars itself
     volatile String safe = "";             // their height for the page, "top,bottom" in CSS pixels
     int barColor;
-    static final int PICK_FILE = 1, PICK_ACCOUNT = 2, ASK_NOTIF = 3, ASK_APPS = 4;
+    static final int PICK_FILE = 1, PICK_ACCOUNT = 2, ASK_NOTIF = 3, ASK_APPS = 4, PICK_SOUND = 5, PICK_AUDIO = 6;
     static WeakReference<MainActivity> front = new WeakReference<>(null);
     volatile String payList = null;
 
@@ -648,6 +653,17 @@ public class MainActivity extends Activity {
             pending = null;
             return;
         }
+        if (req == PICK_SOUND) {
+            Uri u = res == RESULT_OK && data != null ? data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) : null;
+            soundPicked(res != RESULT_OK ? "" : u == null ? "none" : u.toString(), u);
+            return;
+        }
+        if (req == PICK_AUDIO) {
+            final Uri from = res == RESULT_OK && data != null ? data.getData() : null;
+            if (from == null) { soundPicked("", null); return; }
+            new Thread(() -> { final Uri kept = keepSound(from); runOnUiThread(() -> soundPicked(kept == null ? "failed" : kept.toString(), kept)); }).start();
+            return;
+        }
         if (req == PICK_ACCOUNT) {
             String name = res == RESULT_OK && data != null ? data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) : null;
             if (name == null || gsiClient == null) { gsiDone(null, "cancel"); return; }
@@ -664,6 +680,43 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(req, res, data);
+    }
+
+    // Answers window.__pfSound(value, name); "" when nothing was picked.
+    void soundPicked(String value, Uri u) {
+        String name = "";
+        try { if (u != null) name = RingtoneManager.getRingtone(this, u).getTitle(this); } catch (Exception ignored) {}
+        web.evaluateJavascript("window.__pfSound&&window.__pfSound(" + JSONObject.quote(value) + "," + JSONObject.quote(name) + ")", null);
+    }
+
+    // Copies an audio file to the phone's own notification sounds, where Android may play it.
+    Uri keepSound(Uri from) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        Uri to = null;
+        try (InputStream in = getContentResolver().openInputStream(from)) {
+            String name = "Sound", type = getContentResolver().getType(from);
+            try (Cursor q = getContentResolver().query(from, new String[]{ OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+                if (q != null && q.moveToFirst() && q.getString(0) != null) name = q.getString(0);
+            }
+            if (in == null || type == null || !type.startsWith("audio/")) return null;
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, type);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Notifications/Paisafolio");
+            v.put(MediaStore.Audio.AudioColumns.IS_NOTIFICATION, 1);
+            to = getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, v);
+            if (to == null) return null;
+            try (OutputStream out = getContentResolver().openOutputStream(to)) {
+                byte[] buf = new byte[16384];
+                int all = 0;
+                for (int n; (n = in.read(buf)) > 0; out.write(buf, 0, n))
+                    if ((all += n) > 5_000_000) throw new IOException("too big");
+            }
+            return to;
+        } catch (Exception e) {
+            if (to != null) try { getContentResolver().delete(to, null, null); } catch (Exception ignored) {}
+            return null;
+        }
     }
 
     // Open sheets push history, so Back closes them first; at the root the app goes to the background.
@@ -774,6 +827,52 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void checkInbox() { if (!trusted) return; InboxJob.checkAsync(MainActivity.this); }
 
+        // How notifications look and sound (Notify). The page keeps the choices as JSON.
+        @JavascriptInterface
+        public String notifyStyle() { return trusted ? Notify.style(MainActivity.this).toString() : "{}"; }
+
+        @JavascriptInterface
+        public void setNotifyStyle(String json) { if (trusted && json != null) Notify.setStyle(MainActivity.this, json); }
+
+        @JavascriptInterface
+        public void notifyPreview(String sound, String vibe) { if (trusted) Notify.preview(MainActivity.this, sound, vibe); }
+
+        // One of the given kind, exactly as it will come.
+        @JavascriptInterface
+        public void notifyTry(String kind, String title, String body) { if (!trusted || kind == null) return;
+            Notify.channels(MainActivity.this);
+            Notify.post(MainActivity.this, Notify.style(MainActivity.this), kind, false, title, body, "/", "try-" + kind);
+        }
+
+        // kind "phone" opens the phone's own sounds, "file" any audio file (Android 10 and later).
+        @JavascriptInterface
+        public void pickSound(String from, String now) { if (!trusted) return;
+            runOnUiThread(() -> {
+                try {
+                    if ("file".equals(from)) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), PICK_AUDIO);
+                    else startActivityForResult(new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL).putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Notification sound")
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, now != null && now.startsWith("content:") ? Uri.parse(now) : null), PICK_SOUND);
+                } catch (Exception e) { soundPicked("failed", null); }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean canPickFile() { return Build.VERSION.SDK_INT >= 29; }
+
+        // Android's own page for one kind (Do Not Disturb, lock screen), or for all of Paisafolio.
+        @JavascriptInterface
+        public void notifySystem(String kind) { if (!trusted) return;
+            runOnUiThread(() -> {
+                Notify.channels(MainActivity.this);
+                boolean one = kind != null && !kind.isEmpty();
+                Intent i = new Intent(one ? Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS : Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                if (one) i.putExtra(Settings.EXTRA_CHANNEL_ID, Notify.id(Notify.style(MainActivity.this), kind));
+                try { startActivity(i); } catch (Exception e) { appSettings(); }
+            });
+        }
+
         // Payment messages from other apps (PayListener). Android asks for the access itself.
         @JavascriptInterface
         public boolean payAllowed() { return trusted && PayListener.allowed(MainActivity.this); }
@@ -829,7 +928,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void payTest() { if (!trusted) return;
             PayListener.wake(MainActivity.this);
-            InboxJob.show(MainActivity.this, "Paisafolio test", "You have paid Rs. " + (10 + System.currentTimeMillis() / 1000 % 900) + " to Test Shop", "/", PayListener.TEST);
+            Notify.show(MainActivity.this, "Paisafolio test", "You have paid Rs. " + (10 + System.currentTimeMillis() / 1000 % 900) + " to Test Shop", "/", PayListener.TEST);
         }
 
         // Where the phone decides which apps may run in the background.

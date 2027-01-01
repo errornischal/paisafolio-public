@@ -12,6 +12,7 @@ function launchGo(go,text){
   else if(go==='asset'){goPage('assets');setTimeout(openAddAsset,250);}
   else if(go==='reports')goPage('analytics');
   else if(go==='debts')goPage('debts');
+  else if(go==='habits'){goPage('plan');setTimeout(()=>el('habitTop').scrollIntoView({block:'center'}),350);}
   else if(go==='paste'){goPage('spend');setTimeout(()=>openPaste(text),250);}
   else if(go==='found'){refreshPays();goPage('spend');setTimeout(openPays,300);}
   else if(go==='circle')setTimeout(openCircle,250);

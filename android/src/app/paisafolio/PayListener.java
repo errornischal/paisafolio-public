@@ -186,6 +186,6 @@ public class PayListener extends NotificationListenerService {
         if (!keep(this, pkg, name, text, sbn.getPostTime())) return;
         // With the app open it is already on screen.
         if (!MainActivity.tell("pay") && InboxJob.allowed(this))
-            InboxJob.show(this, "Add this payment?", body.isEmpty() ? text : body, "/?go=found", "pay");
+            Notify.show(this, "Add this payment?", body.isEmpty() ? text : body, "/?go=found", "pay");
     }
 }

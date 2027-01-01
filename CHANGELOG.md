@@ -2,6 +2,17 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.23.0 (Jan 1 2027): Notifications your way (test app 2.8.0)
+
+- Priority for everything or for one kind alone: Quiet (no sound), Normal, or Important (pops up on screen). Works in browsers too.
+- Sound, in the Android app: five made for Paisafolio (Coin, Bell, Chime, Drop, Peak), any sound on the phone, or your own audio file. Each kind can have its own, with its own vibration. Tap to hear it; Try it shows a real one.
+- Quiet hours: notifications still come, without a sound. Pause: an hour, until morning or a week.
+- Hide amounts on the lock screen.
+- Times: when the morning and evening ones come, how many days before a due date to warn, and how big a move must be. The same on all devices.
+- New: a habit reminder each evening for the ones not ticked yet, for people who have ticked one in the last 7 days.
+- Bills, debts, habits and the evening reminder have a "Remind me in 1 hour" button in the Android app.
+- The app is version 2.8.0, still offered as the separate test download. The normal download stays 2.6.0.
+
 ## v7.22.0 (Jan 1 2027): Payments from your phone, better (test app 2.7.1)
 
 - The list shows every app that opens from the launcher, with its icon, in three groups: Reading, Likely to show payments (Tick all), and All other apps. It scrolls with the sheet, and search stays at the top.

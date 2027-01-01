@@ -15,13 +15,13 @@ async function people() {
   const offsets = new Map([...devices].reverse().map((d) => [d.user_id, Number(d.tz_offset) || 0]));
   if (!offsets.size) return [];
   const [settings, rates] = await Promise.all([
-    select('settings', 'user_id,currency,base:data->>baseCurrency,rates:data->customRates,custom:data->customCats', isIn('user_id', [...offsets.keys()])),
+    select('settings', 'user_id,currency,base:data->>baseCurrency,rates:data->customRates,custom:data->customCats,notify:data->notify', isIn('user_id', [...offsets.keys()])),
     loadRates(),
   ]);
   const byUser = new Map(settings.map((s) => [s.user_id, s]));
   return [...offsets].map(([id, offset]) => {
     const own = byUser.get(id);
-    return { id, offset, currency: currencyFor(own, rates), custom: Array.isArray(own && own.custom) ? own.custom : [] };
+    return { id, offset, notify: own && own.notify, currency: currencyFor(own, rates), custom: Array.isArray(own && own.custom) ? own.custom : [] };
   });
 }
 

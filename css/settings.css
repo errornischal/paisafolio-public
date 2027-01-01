@@ -279,3 +279,31 @@
   .acct-open:hover .acct-email{text-decoration:underline;text-underline-offset:3px}
   .upd summary:hover b{color:var(--accent)}
 }
+
+/* Notifications: how they arrive, what comes, and when */
+.nt-h{display:flex;align-items:baseline;gap:var(--s8);margin:var(--s15) 0 var(--s8);font:600 .8438rem/1.125rem var(--font)}
+.nt-h small{font:var(--t-12);color:var(--text3)}
+#notifBox>.nt-h:first-child{margin-top:0}
+.nt-row{display:flex;align-items:center;gap:var(--s10);width:100%;min-height:calc(48px*var(--d));padding:var(--s6) var(--s12);text-align:left}
+.nt-row>.s-item-info,.nt-lvl>.s-item-info{flex:1;min-width:0}
+#notifBox .panel>*+*,.nt-more>.nt-row,.nt-pick+.nt-pick{box-shadow:inset 0 1px var(--line)}
+.nt-lvl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s8) var(--s10);padding:var(--s8) var(--s12)}
+.nt-lvl>.s-item-info{flex:1 1 150px}
+.nt-seg{flex:none;max-width:100%}
+.nt-seg button{min-height:var(--s30)}
+.nt-sel{flex:none;max-width:56%;min-height:var(--s36);padding:0 var(--s4);border:0;border-radius:var(--r-ctl);background:none;font:500 .8125rem/1.0938rem var(--font);color:var(--accent);text-align:right}
+.nt-sel option{background:var(--card);color:var(--text)}
+.nt-go>.s-item-name{flex:1}
+.nt-val{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 .8125rem/1.0938rem var(--font);color:var(--accent)}
+.nt-go::after{content:'';flex:none;width:7px;height:7px;margin-right:var(--s3);border:solid var(--text3);border-width:1.75px 1.75px 0 0;transform:rotate(45deg)}
+.nt-go:active,.nt-pick:active{background:var(--raised)}
+.nt-hours{justify-content:flex-end;font:var(--t-13);color:var(--text2)}
+.nt-name{flex:1;min-width:0;min-height:var(--s36);display:flex;align-items:center;text-align:left}
+.nt-name b{font-weight:500;color:var(--accent)}
+.nt-more{background:var(--sunk)}
+.nt-more .pay-btns{margin:0;padding:var(--s6) var(--s12) var(--s12)}
+.nt-pause{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s8);font:var(--t-13);color:var(--text2)}
+.nt-note{margin:var(--s8) 0 0;font:var(--t-12);color:var(--text3);text-wrap:pretty}
+.nt-pick>i{flex:none;display:grid;place-items:center;width:20px;height:20px;color:var(--accent)}
+.nt-own{margin:var(--s12) 0 0}
+.nt-end{margin-top:var(--s15)}

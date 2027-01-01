@@ -15,6 +15,6 @@ public class PushService extends FirebaseMessagingService {
         Map<String, String> d = m.getData();
         String title = d.get("title");
         if (title == null || !InboxJob.on(this) || !InboxJob.allowed(this)) return;
-        InboxJob.show(this, title, d.getOrDefault("body", ""), d.getOrDefault("url", "/"), d.getOrDefault("tag", ""));
+        Notify.show(this, title, d.getOrDefault("body", ""), d.getOrDefault("url", "/"), d.getOrDefault("tag", ""));
     }
 }

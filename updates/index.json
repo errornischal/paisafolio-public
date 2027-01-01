@@ -1,4 +1,14 @@
 {
+ "7.23.0": [
+  {
+   "src": "7.23.0/1.webp",
+   "caption": "Priority, sound, vibration, quiet hours and pause. Test data."
+  },
+  {
+   "src": "7.23.0/2.webp",
+   "caption": "Choosing a sound, or your own audio file. Test data."
+  }
+ ],
  "7.22.0": [
   {
    "src": "7.22.0/1.webp",

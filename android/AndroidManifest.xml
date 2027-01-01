@@ -54,6 +54,7 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <receiver android:name=".Notify" android:exported="false" />
         <service
             android:name=".PayListener"
             android:label="Payment messages"

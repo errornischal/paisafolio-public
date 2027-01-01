@@ -1,6 +1,6 @@
 // Network-first for the app shell, cache-first for fonts, network-only for live APIs. Bump VERSION on every deploy.
 
-const VERSION = 'paisafolio-v7.22.0';
+const VERSION = 'paisafolio-v7.23.0';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
@@ -183,7 +183,7 @@ self.addEventListener('push', (e) => {
   try { m = e.data ? e.data.json() : {}; } catch (err) { m = { title: 'Paisafolio', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(m.title || 'Paisafolio', {
     body: m.body || '', icon: './icon-192.png', badge: './icon-192.png',
-    tag: m.tag || undefined, data: { url: m.url || './' },
+    silent: !!m.silent, requireInteraction: !!m.stay, tag: m.tag || undefined, data: { url: m.url || './' },
   }));
 });
 self.addEventListener('notificationclick', (e) => {

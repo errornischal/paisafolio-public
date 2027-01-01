@@ -2,15 +2,17 @@
 // push_devices; the server sends with /api/notify (scheduled) and /api/admin.
 const PUSH_TOKEN='pf_push_token';
 const PUSH_KINDS=[
-  ['bills','Bills and recurring','The day before and on the due day'],
+  ['pay','Payments to add','When an app you ticked shows a payment'],
+  ['bills','Bills and recurring',t=>(t.early?t.early===1?'The day before and on':plural(t.early,'day')+' before and on':'On')+' the due day'],
   ['debts','Debts','Due dates and overdue reminders'],
   ['circle','Circle','Requests, shared debts and payments to confirm'],
-  ['remind','Evening reminder','At 8 when nothing was added that day'],
+  ['remind','Evening reminder',t=>'At '+hourText(t.evening)+' when nothing was added that day'],
+  ['habits','Habits','Each evening: the ones not ticked yet'],
   ['daily','Daily summary','Each evening: net worth and today’s spending'],
   ['weekly','Weekly summary','Sunday evening: your week in money'],
   ['monthly','Monthly report','On the 1st: last month at a glance'],
   ['goals','Goals','When you pass 25%, 50%, 75% and 100%'],
-  ['market','Big moves','When prices move your holdings 5% or more in a day'],
+  ['market','Big moves',t=>'When prices move your holdings '+t.move+'% or more in a day'],
   ['news','Announcements','News and messages from Paisafolio'],
 ];
 let _pushPrefs={},_pushFor=null;
@@ -22,19 +24,117 @@ function pushReady(){return !!pushToken()&&(nativePush()?PaisafolioAndroid.pushO
 function askNativeNotif(){return new Promise(res=>{window.__pfNotif=ok=>{window.__pfNotif=null;res(!!ok);};PaisafolioAndroid.askNotif();});}
 function notifMsg(t,err){const m=el('notifMsg');m.textContent=t||'';m.classList.toggle('red',!!err);}
 function b64uBytes(s){const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));}
-// Off: what you would get. On: a switch for each.
+// HOW THEY ARRIVE: this device's own choices, for all kinds or one. Kept with the device's row
+// (the server needs them for browsers) and in the Android app, which makes the sound.
+const NT_LEVELS=[['quiet','Quiet'],['normal','Normal'],['high','Important']];
+const NT_LEVEL_SAY={quiet:'No sound. Waits in the list.',normal:'Makes a sound.',high:'Makes a sound and pops up on screen.'};
+const NT_SOUNDS=[['default','Phone’s own'],['coin','Coin'],['bell','Bell'],['chime','Chime'],['drop','Drop'],['peak','Peak'],['none','No sound']];
+const NT_VIBES=[['default','Phone’s own'],['off','Off'],['short','Short'],['double','Double'],['long','Long']];
+const nativeStyle=()=>!!NATIVE&&typeof NATIVE.setNotifyStyle==='function';
+const canStyle=()=>nativeStyle()||!nativePush();
+const ntStyle=()=>_pushPrefs.style||(_pushPrefs.style={});
+const ntOwn=k=>k==='all'?ntStyle().all||{}:(ntStyle().kinds||{})[k]||{};
+const ntGet=(k,what,or)=>ntOwn(k)[what]||ntOwn('all')[what]||or;
+const ntPaused=()=>Number(_pushPrefs.until)>Date.now();
+// WHEN: the same on every device, so it lives in the synced settings.
+function ntTimes(){return {morning:9,evening:20,early:1,move:5,...state.settings.notify};}
+function hourText(h){return new Date(2026,0,1,h).toLocaleTimeString('en-US',{hour:'numeric'});}
+function setNtTime(k,v){state.settings.notify={...state.settings.notify,[k]:+v};saveState();haptic('tap');drawNotif();}
+
+let _ntSave=0,_ntOpen='';
+function saveNotif(){
+  if(nativeStyle())nativeCall('setNotifyStyle',JSON.stringify({...ntStyle(),until:_pushPrefs.until||0,...Object.fromEntries(PUSH_KINDS.filter(([k])=>_pushPrefs[k]===false).map(([k])=>['off_'+k,true]))}));
+  clearTimeout(_ntSave);syncNotifSub();
+  _ntSave=setTimeout(async()=>{
+    try{const {error}=await sbClient.from('push_devices').update({prefs:_pushPrefs,updated_at:new Date().toISOString()}).eq('token',pushToken());if(error)throw error;notifMsg('');}
+    catch(e){notifMsg('Could not save. Check your connection.',true);}
+  },400);
+}
+function setNt(k,what,v,more){
+  const s=ntStyle(),o={...ntOwn(k),[what]:v,...more};Object.keys(o).forEach(x=>{if(!o[x])delete o[x];});
+  if(k==='all')s.all=o;else{s.kinds={...s.kinds,[k]:o};if(!Object.keys(o).length)delete s.kinds[k];}
+  saveNotif();drawNotif();
+}
+function setNtLevel(k,v){haptic('tap');setNt(k,'level',v);}
+function setNtVibe(k,v){if(nativeStyle())nativeCall('notifyPreview','',v||ntGet('all','vibe','default'));setNt(k,'vibe',v);}
+function setNtQuiet(more){ntStyle().quiet={from:22,to:7,...ntStyle().quiet,...more};haptic('tap');saveNotif();drawNotif();}
+function toggleNtHide(){ntStyle().hide=!ntStyle().hide;haptic('tap');saveNotif();drawNotif();}
+function pauseNotif(ms){_pushPrefs.until=ms?Date.now()+ms:0;haptic('tap');saveNotif();drawNotif();}
+function msToMorning(){const d=new Date();if(d.getHours()>=ntTimes().morning)d.setDate(d.getDate()+1);d.setHours(ntTimes().morning,0,0,0);return d-Date.now();}
+function togglePushKind(k){_pushPrefs[k]=_pushPrefs[k]===false;haptic('tap');saveNotif();drawNotif();}
+function openNtKind(k){_ntOpen=_ntOpen===k?'':k;haptic('tap');drawNotif();}
+function tryNt(k){
+  const [,name]=PUSH_KINDS.find(x=>x[0]===k);haptic('tap');
+  nativeCall('notifyTry',k,name,'This is how it will look and sound.');
+}
+
+const ntSelect=(id,label,value,options,change)=>`<select class="auto-cat nt-sel" id="${id}" aria-label="${esc(label)}" onchange="${change}">${options.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(value)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+const ntRow=(name,say,right)=>`<div class="nt-row"><span class="s-item-info"><span class="s-item-name">${name}</span>${say?`<span class="s-item-sub">${say}</span>`:''}</span>${right}</div>`;
+const ntSwitch=(on,label,tap)=>`<button type="button" class="toggle${on?' on':''}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" onclick="${tap}"></button>`;
+const ntSeg=(k,value,options)=>`<div class="seg nt-seg" role="group" aria-label="Priority">${options.map(([v,l])=>`<button type="button" class="${value===v?'on':''}" aria-pressed="${value===v}" onclick="setNtLevel('${k}','${v}')">${l}</button>`).join('')}</div>`;
+const ntSoundName=o=>o.soundName||(NT_SOUNDS.find(x=>x[0]===o.sound)||['','Your own'])[1];
+// Priority, sound and vibration, for all (k = 'all') or one kind, where '' is the same as the rest.
+function ntChoices(k){
+  const own=ntOwn(k),all=k==='all',level=ntGet(k,'level','normal'),same=all?[]:[['','Same']];
+  return `<div class="nt-lvl"><span class="s-item-info"><span class="s-item-name">Priority</span><span class="s-item-sub">${NT_LEVEL_SAY[level]}</span></span>${ntSeg(k,own.level||(all?'normal':''),[...same,...NT_LEVELS])}</div>`
+    +(nativeStyle()&&level!=='quiet'?`<button type="button" class="nt-row nt-go" onclick="openNtSound('${k}')"><span class="s-item-name">Sound</span><span class="nt-val">${esc(own.sound||all?ntSoundName({sound:'default',...own}):'Same')}</span></button>`
+      +ntRow('Vibration','',ntSelect('ntVibe-'+k,'Vibration',own.vibe||(all?'default':''),[...(all?[]:[['','Same']]),...NT_VIBES],`setNtVibe('${k}',this.value)`)):'');
+}
+function ntKind([k,name,when]){
+  const say=typeof when==='function'?when(ntTimes()):when,want=_pushPrefs[k]!==false,open=want&&_ntOpen===k&&canStyle(),own=ntOwn(k);
+  const mine=[own.level&&NT_LEVELS.find(x=>x[0]===own.level)[1],own.sound&&ntSoundName(own)].filter(Boolean).join(', ');
+  return `<div class="nt-kind${open?' open':''}"><div class="nt-row"><button type="button" class="nt-name" ${want&&canStyle()?`aria-expanded="${open}" onclick="openNtKind('${k}')"`:'disabled'}><span class="s-item-info"><span class="s-item-name">${esc(name)}</span><span class="s-item-sub">${mine&&want?`<b>${esc(mine)}</b>`:esc(say)}</span></span></button>${ntSwitch(want,name,`togglePushKind('${k}')`)}</div>`
+    +(open?`<div class="nt-more">${ntChoices(k)}${nativeStyle()?`<div class="pay-btns"><button type="button" class="ghost-btn" onclick="tryNt('${k}')">Try it</button><button type="button" class="ghost-btn" onclick="nativeCall('notifySystem','${k}')">More in Android</button></div>`:''}</div>`:'')+'</div>';
+}
+function drawNotif(){if(!el('notifBox').hidden)showNotif(true);}
+// Off: what you would get. On: everything that can be set.
 function showNotif(on){
-  el('notifOn').hidden=on;el('notifKinds').hidden=!on;
-  el('notifKindList').innerHTML=PUSH_KINDS.map(([k,name,when])=>{
-    const text=`<span class="s-item-info"><span class="s-item-name">${esc(name)}</span><span class="s-item-sub">${esc(when)}</span></span>`,want=_pushPrefs[k]!==false;
-    return on?`<button class="s-item" onclick="togglePushKind('${k}')">${text}<span class="toggle${want?' on':''}" id="tog-push-${k}" role="switch" aria-checked="${want}"></span></button>`
-      :`<div class="s-item s-item-static">${text}</div>`;}).join('');
+  const box=el('notifBox'),body=box.parentElement,at=body.scrollTop,held=box.contains(document.activeElement)?document.activeElement.id:'',t=ntTimes();
+  el('notifOn').hidden=on;
+  const kinds=PUSH_KINDS.filter(([k])=>k!=='pay'||(nativeStyle()&&canReadPays())),part=(name,say,html)=>`<h3 class="nt-h">${name}${say?` <small>${say}</small>`:''}</h3><div class="panel">${html}</div>`;
+  if(!on){box.innerHTML=part('What you would get','',kinds.map(([,name,when])=>ntRow(esc(name),esc(typeof when==='function'?when(t):when),'')).join(''));return;}
+  const paused=ntPaused(),until=new Date(_pushPrefs.until),q=ntStyle().quiet||{},hours=(from,to)=>Array.from({length:to-from+1},(_,i)=>[from+i,hourText(from+i)]);
+  const when=until.toDateString()===new Date().toDateString()?'':until.toLocaleDateString(dfLocale(),{weekday:'short'})+' ';
+  box.innerHTML=`<div class="pay-state"><div class="sync-state ${paused?'amber':'green'}"><b>${paused?'Paused':'On for this device'}</b><small>${paused?'Until '+when+until.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Nothing is shown until then.':'Other devices keep their own sound and choices'}</small></div>${ntSwitch(true,'Notifications on this device','disablePush()')}</div>
+    <div class="nt-pause">${paused?'<button type="button" class="preset-btn" onclick="pauseNotif(0)">Turn back on now</button>':`<span>Pause for</span><button type="button" class="preset-btn" onclick="pauseNotif(36e5)">1 hour</button><button type="button" class="preset-btn" onclick="pauseNotif(msToMorning())">Until ${esc(hourText(t.morning))}</button><button type="button" class="preset-btn" onclick="pauseNotif(6048e5)">1 week</button>`}</div>`
+    +(canStyle()?part('How they arrive','',ntChoices('all')
+      +ntRow('Quiet hours',q.on?'They still come, without a sound':'No sound at night',ntSwitch(!!q.on,'Quiet hours',`setNtQuiet({on:${!q.on}})`))
+      +(q.on?`<div class="nt-row nt-hours"><span>From</span>${ntSelect('ntFrom','Quiet from',q.from,hours(0,23),'setNtQuiet({from:+this.value})')}<span>to</span>${ntSelect('ntTo','Quiet to',q.to,hours(0,23),'setNtQuiet({to:+this.value})')}</div>`:'')
+      +(nativeStyle()?ntRow('Hide amounts on the lock screen','Shows only that something came',ntSwitch(!!ntStyle().hide,'Hide amounts on the lock screen','toggleNtHide()')):'')):'')
+    +(nativeStyle()?'':`<p class="nt-note">${nativePush()?'Sound, priority and quiet hours come with app version 2.8.':'This browser plays its own sound. The Android app lets you choose one.'}</p>`)
+    +part('What you get',canStyle()?'Tap a name to set it on its own':'',kinds.map(ntKind).join(''))
+    +part('When','On all your devices',ntRow('Morning','Bills, debts, goals and big moves',ntSelect('ntMorning','Morning',t.morning,hours(5,12),"setNtTime('morning',this.value)"))
+      +ntRow('Evening','Reminder, habits and summaries',ntSelect('ntEvening','Evening',t.evening,hours(16,22),"setNtTime('evening',this.value)"))
+      +ntRow('Warn me before a due date','',ntSelect('ntEarly','Warn me before a due date',t.early,[[0,'On the day only'],[1,'1 day before'],[2,'2 days before'],[3,'3 days before'],[5,'5 days before'],[7,'A week before']],"setNtTime('early',this.value)"))
+      +ntRow('A big move is','',ntSelect('ntMove','A big move is',t.move,[2,3,5,10,15,20].map(v=>[v,v+'% or more']),"setNtTime('move',this.value)")))
+    +`<div class="set-pair nt-end"><button type="button" class="ghost-btn" onclick="testPush()">Send a test</button>${nativeStyle()?`<button type="button" class="ghost-btn" onclick="nativeCall('notifySystem','')">Android settings</button>`:''}</div>`;
+  body.scrollTop=at;if(held&&el(held))el(held).focus({preventScroll:true});
+}
+
+// SOUND: tap to hear it. Sounds from the phone and audio files go through Android's own pickers.
+let _ntFor='all';
+function openNtSound(k){_ntFor=k;el('soundTitle').textContent=k==='all'?'Sound':PUSH_KINDS.find(x=>x[0]===k)[1]+' sound';drawNtSound();openModal('soundModal');}
+function drawNtSound(){
+  const k=_ntFor,own=ntOwn(k),now=own.sound||(k==='all'?'default':''),custom=/^content:/.test(now);
+  const row=(v,l,say)=>`<button type="button" class="nt-row nt-pick" role="radio" aria-checked="${now===v}" onclick="pickNtSound('${jsAttr(v)}')"><span class="s-item-info"><span class="s-item-name">${esc(l)}</span>${say?`<span class="s-item-sub">${esc(say)}</span>`:''}</span><i>${now===v?svgIcon('check',18):''}</i></button>`;
+  el('soundBody').innerHTML=`<p class="sheet-note">Tap one to hear it. If you hear nothing, turn up your phone’s notification volume.</p><div class="panel" role="radiogroup" aria-label="Sound">${k==='all'?'':row('','Same as the rest',ntSoundName({sound:'default',...ntOwn('all')}))}${custom?row(now,ntSoundName(own),'Yours'):''}${NT_SOUNDS.map(([v,l])=>row(v,l)).join('')}</div>
+    <div class="pay-btns nt-own"><button type="button" class="ghost-btn" onclick="askNtSound('phone')">Sounds on this phone</button>${nativeCall('canPickFile')?`<button type="button" class="ghost-btn" onclick="askNtSound('file')">My own audio file</button>`:''}</div><p class="nt-note">A file is copied to your phone’s notification sounds. Up to 5 MB; a few seconds sounds best.</p>`;
+}
+function pickNtSound(v){
+  const keep=v&&v===ntOwn(_ntFor).sound?ntOwn(_ntFor).soundName:'';
+  nativeCall('notifyPreview',v||ntGet('all','sound','default'),'');haptic('tap');setNt(_ntFor,'sound',v,{soundName:keep});drawNtSound();
+}
+function askNtSound(from){
+  window.__pfSound=(v,name)=>{window.__pfSound=null;if(!v)return;
+    if(v==='failed'){toast('That file could not be used. Try an MP3, OGG or WAV under 5 MB.','error');return;}
+    nativeCall('notifyPreview',v,'');setNt(_ntFor,'sound',v,{soundName:/^content:/.test(v)?String(name||'Your own').replace(/\.\w{2,4}$/,'').slice(0,40):''});drawNtSound();haptic('success');};
+  nativeCall('pickSound',from,ntOwn(_ntFor).sound||'');
 }
 const NOTIF_BLOCKED='Notifications are blocked for this site. Allow them in your browser’s site settings, then try again.';
 async function openNotif(){
   if(!supabaseUser){openAuthModal();return;}
   const on=pushReady();
-  notifMsg('');showNotif(on);openModal('notifModal');
+  _ntOpen='';notifMsg('');showNotif(on);openModal('notifModal');
   if(!nativePush()&&!pushSupported()){
     el('notifOn').hidden=true;
     notifMsg(window.PaisafolioAndroid?'Update the Paisafolio app to get notifications.'
@@ -47,14 +147,11 @@ async function openNotif(){
   try{
     const {data,error}=await sbClient.from('push_devices').select('prefs').eq('token',pushToken()).maybeSingle();if(error)throw error;
     _pushPrefs=(data&&data.prefs)||{};
+    // The app's own copy is what makes the sound.
+    if(nativeStyle())try{const {until,...mine}=JSON.parse(nativeCall('notifyStyle')||'{}');Object.keys(mine).forEach(k=>{if(k.startsWith('off_'))delete mine[k];});
+      if(Object.keys(mine).length)_pushPrefs.style=mine;else if(_pushPrefs.style)saveNotif();}catch(e){}
     showNotif(!!data);
   }catch(e){notifMsg('Could not load your choices. Check your connection.',true);}
-}
-async function togglePushKind(k){
-  const was=_pushPrefs[k]!==false;_pushPrefs={..._pushPrefs,[k]:!was};
-  setSwitch('tog-push-'+k,_pushPrefs[k]);haptic('tap');
-  try{const {error}=await sbClient.from('push_devices').update({prefs:_pushPrefs,updated_at:new Date().toISOString()}).eq('token',pushToken());if(error)throw error;notifMsg('');}
-  catch(e){_pushPrefs={..._pushPrefs,[k]:was};setSwitch('tog-push-'+k,was);notifMsg('Could not save. Check your connection.',true);}
 }
 // Subscribes this browser with the server's current key and stores the device.
 async function subscribePush(){
@@ -106,7 +203,7 @@ async function enablePush(){
 async function disablePush(){
   try{localStorage.setItem('pf_notif_off','1');}catch(e){}
   await forgetPushDevice();
-  showNotif(false);notifMsg('Turned off on this device.');syncNotifSub();
+  showNotif(false);el('notifBox').parentElement.scrollTop=0;notifMsg('Turned off on this device.');syncNotifSub();
 }
 async function testPush(){
   try{
@@ -118,7 +215,7 @@ async function testPush(){
     notifMsg(j.skipped||(j.sent?'Sent. It should arrive in a few seconds.':'No device received it. Turn notifications off and on again.'),!j.sent);
   }catch(e){notifMsg(e.message,true);}
 }
-function syncNotifSub(){const v=el('notifVal');if(v)v.textContent=!supabaseUser?'Sign in first':pushReady()?'On':'Off';}
+function syncNotifSub(){const v=el('notifVal');if(v)v.textContent=!supabaseUser?'Sign in first':!pushReady()?'Off':ntPaused()?'Paused':'On';}
 // After sign-in: keep this device's row fresh (time zone, key changes), once per user.
 async function refreshPushDevice(){
   syncNotifSub();
