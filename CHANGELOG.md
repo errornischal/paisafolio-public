@@ -2,6 +2,12 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.20.1 (Jan 1 2027): Review after the new parts
+
+- Vibration strength in Settings stays on screen on a small phone with the largest text and spacing.
+- Checked again: every button on all 7 pages, sync between two devices, shared debts between two accounts, server errors, and the database's security checks.
+- Removed from Supabase the two temporary accounts used to test live updates and shared debts. They held only test data.
+
 ## v7.20.0 (Jan 1 2027): Payments from your phone (test app 2.7.0)
 
 - With the new Android app, payment messages from eSewa, Khalti, your bank or SMS wait at the top of Spending. Add takes one tap; tapping the row opens it to change first. Home shows how many are waiting.

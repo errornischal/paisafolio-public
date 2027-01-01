@@ -66,6 +66,7 @@
 .theme-view>i::after{left:auto;right:8px;width:20%;opacity:.85}
 
 /* Rows that carry a control */
+.s-seg{flex-wrap:wrap}
 .s-seg .seg{margin-left:auto}
 .s-seg>.s-item-name:first-child{padding-left:calc(20px + var(--s11))}
 .s-seg .seg button{padding:0 var(--s10)}

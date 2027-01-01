@@ -46,7 +46,7 @@
       "purpose": "any"
     }
   ],
-  "version": "7.20.0",
+  "version": "7.20.1",
   "share_target": {
     "action": "./",
     "method": "GET",
