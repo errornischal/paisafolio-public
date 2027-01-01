@@ -1,5 +1,5 @@
 // Last traded NEPSE prices in NPR. No NEPSE source lets a browser read it, so the server
-// reads the public price tables, one site after the other.
+// reads two public price tables and joins them.
 const { open, limited, getText } = require('./_http.js');
 
 const PAGES = ['https://merolagani.com/LatestMarket.aspx', 'https://www.sharesansar.com/today-share-price'];
@@ -73,16 +73,16 @@ module.exports = async function handler(req, res) {
   if (!open(req, res, 'GET')) return;
   if (limited(req, res, 'nepse', 30)) return;
   if (last && Date.now() - last.ts < FRESH_MS) return answer(res, false);
-  const until = Date.now() + 9000;
-  for (const page of PAGES) {
-    const ms = until - Date.now();
-    if (ms < 500) break;
-    try {
-      const prices = readPrices(await getText(page, { ms, headers: HEADERS }));
-      if (!prices) throw new Error('no price table');
-      last = { prices, ts: Date.now() };
-      return answer(res, false);
-    } catch (e) { console.error('[nepse]', page, e.message); }
+  const read = (page) => getText(page, { ms: 9000, headers: HEADERS }).then((html) => {
+    const prices = readPrices(html);
+    if (!prices) throw new Error('no price table');
+    return prices;
+  }).catch((e) => { console.error('[nepse]', page, e.message); return null; });
+  // The first is live but lists only what has traded today; the second fills in the rest.
+  const [live, all] = await Promise.all(PAGES.map(read));
+  if (live || all) {
+    last = { prices: { ...all, ...live }, ts: Date.now() };
+    return answer(res, false);
   }
   // A day-old price beats none, as long as the app is told its age.
   if (last && Date.now() - last.ts < STALE_MS) return answer(res, true);

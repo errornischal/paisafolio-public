@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.14.1 (Jan 1 2027): All NEPSE shares, all day
+
+- While the market is open the list held only shares already traded that day. Two sources are now joined, so all of them are there.
+- The password row updates at once while the account sheet is open.
+
 ## v7.14.0 (Jan 1 2027): Bars that explain themselves, clearer habits
 
 - Tap, hold or point at any coloured bar (spending, budget, money in and out, month by month, Home, habits) and it says what that piece is, how much and its share.

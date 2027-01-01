@@ -268,7 +268,7 @@ async function loadPasswordSet(){
   if(!sbClient||!supabaseUser||hasIdentity('email'))return;
   const id=supabaseUser.id,{data,error}=await sbClient.rpc('has_password');
   if(error||!supabaseUser||supabaseUser.id!==id||data===_pwSet)return;
-  _pwSet=data;if(el('profileModal').classList.contains('open'))renderProfile();
+  _pwSet=data;if(el('accountModal').classList.contains('open'))renderProfile();
 }
 // Null when the password is right, else what to say.
 async function passwordProblem(password){
