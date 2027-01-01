@@ -791,17 +791,16 @@ drop policy if exists "networth_select_shared" on public.networth_history;
 create policy "networth_select_shared" on public.networth_history
   for select using (public.shared_with_me(user_id, 'networth'));
 
--- Handle and display name only (never email), for yourself and anyone you are
--- connected with in either direction. Strangers are found by exact handle only.
+-- Handle and display name only (never email), for yourself, anyone you connected with and
+-- anyone who asked you (even without a username). Strangers are found by exact handle only.
 create or replace view public.public_profiles
 with (security_invoker = off) as
   select p.user_id, p.username, p.full_name, p.avatar_url
   from public.profiles p
-  where p.username is not null
+  where (p.username is not null
     and (p.user_id = auth.uid()
-      or exists (select 1 from public.friendships f
-                  where (f.user_id = auth.uid() and f.friend_id = p.user_id)
-                     or (f.friend_id = auth.uid() and f.user_id = p.user_id)));
+      or exists (select 1 from public.friendships f where f.user_id = auth.uid() and f.friend_id = p.user_id)))
+    or exists (select 1 from public.friendships f where f.friend_id = auth.uid() and f.user_id = p.user_id);
 
 revoke all on public.public_profiles from public, anon;
 grant select on public.public_profiles to authenticated;
@@ -1269,3 +1268,68 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.has_password() from public, anon;
 grant execute on function public.has_password() to authenticated;
+
+-- ═══════════════════════════════════════════════════════════════════════
+-- LIVE UPDATES. A change sends a small "look again" signal over Supabase Realtime, never the
+-- data itself: the app then reads through the same rules as always. Nobody but the database
+-- can send one, and a signal that fails never stops a save.
+--   user:<id>   that person's own devices
+--   site        everyone: a new look or announcement
+-- ═══════════════════════════════════════════════════════════════════════
+create or replace function public.live_poke(topic text, body jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform realtime.send(body || jsonb_build_object('by', coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-client-info', '')), 'change', topic, true);
+exception when others then null;
+end $$;
+
+-- Rows of one person: every table the app syncs.
+create or replace function public.live_rows() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.live_poke('user:' || u.user_id, '{"k":"data"}') from (select distinct user_id from changed) u;
+  return null;
+end $$;
+-- Rows between two people: requests and what is shared.
+create or replace function public.live_pairs() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_table_name = 'friendships' then
+    perform public.live_poke('user:' || u.id, '{"k":"circle"}') from (select user_id as id from changed union select friend_id from changed) u;
+  else
+    perform public.live_poke('user:' || u.id, '{"k":"circle"}') from (select owner_id as id from changed union select viewer_id from changed) u;
+  end if;
+  return null;
+end $$;
+create or replace function public.live_site() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.live_poke('site', jsonb_build_object('k', tg_argv[0]));
+  return null;
+end $$;
+revoke all on function public.live_poke(text, jsonb), public.live_rows(), public.live_pairs(), public.live_site() from public, anon, authenticated;
+
+do $$
+declare t text; f text;
+begin
+  foreach t in array array['assets','debts','goals','recurring','transactions','spends','settings','friendships','portfolio_shares'] loop
+    f := case when t in ('friendships','portfolio_shares') then 'live_pairs' else 'live_rows' end;
+    execute format('drop trigger if exists live_ins on public.%I', t);
+    execute format('drop trigger if exists live_upd on public.%I', t);
+    execute format('drop trigger if exists live_del on public.%I', t);
+    execute format('create trigger live_ins after insert on public.%I referencing new table as changed for each statement execute function public.%I()', t, f);
+    execute format('create trigger live_upd after update on public.%I referencing new table as changed for each statement execute function public.%I()', t, f);
+    execute format('create trigger live_del after delete on public.%I referencing old table as changed for each statement execute function public.%I()', t, f);
+  end loop;
+end $$;
+drop trigger if exists live_look on public.site_look;
+create trigger live_look after insert on public.site_look for each statement execute function public.live_site('look');
+drop trigger if exists live_post on public.announcements;
+create trigger live_post after insert or update or delete on public.announcements for each statement execute function public.live_site('post');
+
+drop policy if exists live_own on realtime.messages;
+create policy live_own on realtime.messages for select to authenticated
+  using (extension = 'broadcast' and (select realtime.topic()) = 'user:' || (select auth.uid())::text);
+drop policy if exists live_site on realtime.messages;
+create policy live_site on realtime.messages for select to anon, authenticated
+  using (extension = 'broadcast' and (select realtime.topic()) = 'site');

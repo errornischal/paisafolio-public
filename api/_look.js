@@ -9,7 +9,7 @@ const TYPES = ['liquidity', 'crypto', 'stock', 'commodity', 'property', 'other']
 const NUMBERS = { d: [.8, 1.5], ts: [.85, 1.35], r: [0, 2], mo: [.4, 2], num: [.7, 1.3] };
 const WORDS = {
   font: ['anek', 'poppins', 'inter', 'plex', 'grotesk', 'mono', 'system'], numFont: ['anek', 'poppins', 'inter', 'plex', 'grotesk', 'mono', 'system'],
-  theme: ['dark', 'light', 'auto'], motion: ['full', 'off'], sky: ['night', 'dawn', 'day', 'dusk', 'none'], nav: ['icons'],
+  theme: ['dark', 'light', 'auto'], motion: ['full', 'off'], sky: ['night', 'dawn', 'day', 'dusk', 'none'], nav: ['icons'], live: ['off'],
 };
 
 const text = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);

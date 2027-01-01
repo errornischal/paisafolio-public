@@ -91,7 +91,7 @@ function applyLook(l){
   // A first-time visitor starts in the look's theme; after that it is theirs.
   const st=state.settings;
   if(siteLook.theme&&!st.onboarded&&!st.themePicked&&!window.studioOpen&&!supabaseUser&&st.theme!==siteLook.theme){st.theme=siteLook.theme;applyTheme(st.theme);}
-  applyFonts();syncSky();watchWords();
+  applyFonts();syncSky();watchWords();syncLive();
   document.body.classList.toggle('no-anim',motionOff());
   requestAnimationFrame(()=>{positionNavIndicator();syncBarColor();});
   return css;
@@ -104,10 +104,10 @@ function keepLook(id,l){
 }
 let _lookId=0,_lookAt=0;
 // The saved look is on screen before the first paint; this asks if there is a newer one.
-async function fetchLook(){
+async function fetchLook(fresh){
   if(window.studioOpen||Date.now()-_lookAt<6e4)return;_lookAt=Date.now();
   try{
-    const r=await fetch('/api/look');if(!r.ok)return;const j=await r.json();
+    const r=await fetch('/api/look'+(fresh?'?at='+fresh:''));if(!r.ok)return;const j=await r.json();
     if(!j||!(j.id>_lookId)||window.studioOpen)return;   // an old copy from the edge is ignored
     _lookId=j.id;keepLook(j.id,j.look);applyLook(j.look);invalidateCharts();renderAll();
   }catch(e){}

@@ -149,6 +149,7 @@ const ST_DRAW={
     return stuHead('Earlier looks','Each one you published. Bring one back, then publish it.')
       +`<div class="stu-list">${!stu.looks?'<p class="stu-note">Loading</p>':stu.looks.length?stu.looks.map((l,i)=>`<div class="stu-pair"><span><span>${i?'':'Live: '}${esc(formatDate(l.created_at))}, ${esc(new Date(l.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</span><small>${esc(stuSays(l.look))}</small></span><button type="button" class="link-btn" onclick="stuBack(${i})">Bring back</button></div>`).join(''):'<p class="stu-note">Nothing published yet. People see the standard look.</p>'}</div>`
       +'<button type="button" class="ghost-btn" onclick="stuStandard()">Back to the standard look</button>'
+      +stuHead('Live updates','Changes show on other devices and in people\u2019s circles at once. Off, they show when the app is opened or synced.')+stuPicks('live',[['','On'],['off','Off']],stu.now.live)
       +stuHead('Your own css','For anything the studio does not offer. It cannot load files.')
       +`<textarea class="form-input stu-css" id="stuCss" spellcheck="false" maxlength="8000" placeholder=".hero-amount { letter-spacing: 0; }" aria-label="Your own css">${esc(stu.now.css||'')}</textarea>`;
   }};

@@ -2,6 +2,8 @@
 // sb-config.js holds the address and public key; without them the app runs on this device only.
 const STORE_KEY='paisafolio_local';                       // the guest's data, never touched by an account
 const cloudKey=uid=>'paisafolio_cloud_'+uid;              // this device's copy of an account
+// Names this tab, so it can tell its own saves from another device's (js/live.js).
+const LIVE_ME='paisafolio/'+Math.random().toString(36).slice(2,12);
 var sbClient=null,supabaseUser=null,authRequired=false;
 
 // Set when someone really signs in (password, Google, e-mail link), not on a restored
@@ -24,12 +26,14 @@ function initSupabase(){
   updateSyncDot('offline');
   if(!url||!key||!window.supabase)return;
   try{
-    sbClient=window.supabase.createClient(url,key);
+    sbClient=window.supabase.createClient(url,key,{global:{headers:{'X-Client-Info':LIVE_ME}}});
     finishGoogleRedirect();
     sbClient.auth.onAuthStateChange((event,session)=>{
       const before=supabaseUser,user=(session&&session.user)||null,changed=(before&&before.id)!==(user&&user.id);
       if(changed)switchTo(user);
       else{supabaseUser=user;updateAuthUI();}
+      // Outside this callback, which the library waits for.
+      setTimeout(syncLive,0);
       if(event==='PASSWORD_RECOVERY')setTimeout(openRecoveryModal,0);
     });
   }catch(e){console.warn('[account]',e);}

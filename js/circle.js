@@ -180,7 +180,7 @@ function renderCircle(){
   html+=circleGroup('Waiting for an answer',circlePeople('outgoing').map(id=>circleRow(id,'',circleBtn('Take back','circleRemove',id))));
   if(!friends.length&&!html)html=circleState.busy||!circleState.loaded&&!circleState.err
     ?`<h3 class="sheet-section-lbl">Your circle</h3><div class="panel circle-wait">${skelLines(2,{h:14,gap:10,widths:['42%','64%']})}</div>`
-    :'<div class="empty-state circle-none"><h3>Nobody here yet</h3><p>Add someone by username. They see your request the next time they open Paisafolio.</p></div>';
+    :'<div class="empty-state circle-none"><h3>Nobody here yet</h3><p>Add someone by username. They see your request right away.</p></div>';
   box.innerHTML=html;
 }
 async function circleSendHandle(){

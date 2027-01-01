@@ -338,7 +338,7 @@ function schedulePush(){
   markPending();
   clearTimeout(pushTimer);
   // Before the first pull there is nothing to compare with yet; it pushes when it is done.
-  if(firstPullStarted||navigator.onLine===false)pushTimer=setTimeout(pushToCloud,1500);
+  if(firstPullStarted||navigator.onLine===false)pushTimer=setTimeout(pushToCloud,700);
 }
 async function manualSync(){
   if(!supabaseUser){openAuthModal();return;}

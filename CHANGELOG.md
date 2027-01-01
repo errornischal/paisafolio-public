@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.15.0 (Jan 1 2027): Live updates
+
+- What you add or change shows on your other devices by itself, in about two seconds. Nothing moves under an open form; it waits until you close it.
+- Circle is live: requests, answers and what people share show at once, with a short message.
+- A new look or announcement from the admin reaches everyone who has the app open.
+- Admins can switch live updates off in Site look > More.
+- Someone who asks to join your circle is shown by name even if they have no username.
+- Database: signals sent through Supabase Realtime. They carry no data, only "look again", and each person can hear only their own. Migrations `live_updates` and `circle_names_without_username` applied.
+
 ## v7.14.1 (Jan 1 2027): All NEPSE shares, all day
 
 - While the market is open the list held only shares already traded that day. Two sources are now joined, so all of them are there.
