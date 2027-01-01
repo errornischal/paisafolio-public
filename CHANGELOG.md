@@ -2,6 +2,11 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.23.1 (Jan 1 2027): Android app 2.7.1 for everyone
+
+- The normal download is now version 2.7.1, tried on a real phone. It adds Payments from your phone and opening text shared from other apps as an entry. Apps already installed offer the update when they open.
+- Version 2.8.0, with sounds and priority for notifications, stays the test download for now.
+
 ## v7.23.0 (Jan 1 2027): Notifications your way (test app 2.8.0)
 
 - Priority for everything or for one kind alone: Quiet (no sound), Normal, or Important (pops up on screen). Works in browsers too.

@@ -101,7 +101,7 @@ function showNotif(on){
       +ntRow('Quiet hours',q.on?'They still come, without a sound':'No sound at night',ntSwitch(!!q.on,'Quiet hours',`setNtQuiet({on:${!q.on}})`))
       +(q.on?`<div class="nt-row nt-hours"><span>From</span>${ntSelect('ntFrom','Quiet from',q.from,hours(0,23),'setNtQuiet({from:+this.value})')}<span>to</span>${ntSelect('ntTo','Quiet to',q.to,hours(0,23),'setNtQuiet({to:+this.value})')}</div>`:'')
       +(nativeStyle()?ntRow('Hide amounts on the lock screen','Shows only that something came',ntSwitch(!!ntStyle().hide,'Hide amounts on the lock screen','toggleNtHide()')):'')):'')
-    +(nativeStyle()?'':`<p class="nt-note">${nativePush()?'Sound, priority and quiet hours come with app version 2.8.':'This browser plays its own sound. The Android app lets you choose one.'}</p>`)
+    +(nativeStyle()?'':`<p class="nt-note">${nativePush()?'Sound, priority and quiet hours come with the next app update.':'This browser plays its own sound. The Android app lets you choose one.'}</p>`)
     +part('What you get',canStyle()?'Tap a name to set it on its own':'',kinds.map(ntKind).join(''))
     +part('When','On all your devices',ntRow('Morning','Bills, debts, goals and big moves',ntSelect('ntMorning','Morning',t.morning,hours(5,12),"setNtTime('morning',this.value)"))
       +ntRow('Evening','Reminder, habits and summaries',ntSelect('ntEvening','Evening',t.evening,hours(16,22),"setNtTime('evening',this.value)"))
