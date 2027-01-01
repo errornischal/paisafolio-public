@@ -174,6 +174,7 @@ function needsAttentionItems(){
       go:"goPage('plan')",
     });
   });
+  if(payRows.length)out.push({sort:[-2,0],ico:'receipt',color:'var(--accent-fill)',name:plural(payRows.length,'payment')+' from your phone',sub:payRows[0].note||payRows[0].from,amt:payRows.length===1?fmt(payRows[0].amount):'',go:"goPage('spend')"});
   sharedAskList().forEach(a=>out.push({sort:[-1,0],ico:'wallet',color:'var(--accent-fill)',name:a.title,sub:a.sub||'Waiting for your answer',amt:a.amt,go:"goPage('debts')"}));
   out.sort((a,b)=>a.sort[0]-b.sort[0]||a.sort[1]-b.sort[1]);
   return out;

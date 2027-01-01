@@ -173,7 +173,7 @@ function readStatement(rows){
 
 // CHECKING WHAT WAS FOUND
 const auto={rows:[],name:'',account:CASH_NONE};
-const AUTO_MAX=1000;
+const AUTO_MAX=1000,AUTO_EACH='each';   // each: the account its own message names
 // Each entry already here answers for one found row: same kind and sum, at most a day apart.
 function markKnown(rows){
   const left=(state.spends||[]).map(s=>({kind:s.kind==='income'?'income':'expense',a:num(s.amount),t:parseDay(dayKey(new Date(s.date))).getTime()}));
@@ -194,16 +194,17 @@ function prepareFound(rows){
 function openFound(rows,name,from){
   rows=prepareFound(rows);
   if(rows.length===1)return openFoundOne(rows[0],from);
-  Object.assign(auto,{rows:rows.slice(0,AUTO_MAX),name,account:from||CASH_NONE,more:Math.max(0,rows.length-AUTO_MAX)});
+  Object.assign(auto,{rows:rows.slice(0,AUTO_MAX),name,account:from||CASH_NONE,pays:false,more:Math.max(0,rows.length-AUTO_MAX)});
   drawFound();if(!el('autoModal').classList.contains('open'))openModal('autoModal');
 }
 function openFoundOne(r,from){
   closeModal('autoModal');goPage('spend');
   setTimeout(()=>{
-    openSpendSheet(null,r.kind);
+    openSpendSheet(null,r.kind,r.ids?r:null);
     setMoneyField('spendAmount',r.amount);el('spendNote').value=r.note;el('spendDate').value=r.date;
     const acct=from||r.account;if(acct){spendAccountChoice=acct;buildSpendAccountSelect();}
-    onSpendNoteInput();syncSpendForm();
+    // The category comes from this device; the note is not sent to be read.
+    _catSettled=true;showSpendCat(r.cat);syncSpendForm();
     if(r.known)toast('This may already be here: same amount, same day','');
   },260);
 }
@@ -214,7 +215,7 @@ function drawFound(){
     +`<div class="form-row"><span class="form-lbl">Change a balance too</span><div class="custom-select-wrap" id="autoAccountWrap"></div><p class="form-hint">If the account already shows the right balance, leave this as it is.</p></div>`
     +`<div class="lbl-row auto-top"><span class="form-lbl" id="autoCount"></span><span class="auto-tools"><button type="button" class="text-btn" onclick="tickFound(true)">All new</button><button type="button" class="text-btn" onclick="tickFound(false)">None</button></span></div>`
     +`<div class="panel auto-list" id="autoRows">${auto.rows.map(foundRow).join('')}</div><button type="button" class="submit-btn" id="autoGo" onclick="saveFound()"></button>`;
-  buildCustomSelect('autoAccountWrap',[{value:CASH_NONE,label:'No, only add the entries'},...cashAccounts().map(a=>({value:a.id,label:a.name,sub:fmt(a.value||0)}))],auto.account,v=>{auto.account=v;syncFound();});
+  buildCustomSelect('autoAccountWrap',[...(auto.pays?[{value:AUTO_EACH,label:'The account each message names'}]:[]),{value:CASH_NONE,label:'No, only add the entries'},...cashAccounts().map(a=>({value:a.id,label:a.name,sub:fmt(a.value||0)}))],auto.account,v=>{auto.account=v;syncFound();});
   syncFound();
 }
 function foundRow(r,i){
@@ -234,19 +235,20 @@ function syncFound(){
   el('autoCount').textContent=[out&&fmt(out)+' out',inn&&fmt(inn)+' in'].filter(Boolean).join(', ')||'Nothing ticked';
   b.disabled=!on.length;b.textContent=on.length?'Add '+plural(on.length,'entry','entries'):'Nothing ticked';
 }
+function addFound(r,acct){
+  const rec={id:uid(),kind:r.kind,amount:r.amount,category:r.cat,note:r.note||null,date:dayToISO(r.date),account:acct?acct.id:null,linkId:acct?uid():null};
+  (state.spends=state.spends||[]).push(rec);applySpendCash(rec);
+  if(r.picked)learnCategory(r.note,r.cat,r.kind);
+}
 function saveFound(){
   const on=auto.rows.filter(r=>r.on);if(!on.length)return;
-  const acct=(state.assets||[]).find(a=>a.id===auto.account&&a.category==='liquidity')||null;
-  const after=acct?num(acct.value)+on.reduce((t,r)=>t+signedCash(r),0):0;
-  if(after<-1e-9){toast(acct.name+' only has '+fmt(acct.value||0),'error');haptic('error');return;}
+  const acctOf=r=>{const id=auto.account===AUTO_EACH?r.account:auto.account;return cashAccounts().find(a=>a.id===id)||null;};
+  const short=cashAccounts().find(a=>num(a.value)+on.filter(r=>acctOf(r)===a).reduce((t,r)=>t+signedCash(r),0)<Math.min(0,num(a.value))-1e-9);
+  if(short){toast(short.name+' only has '+fmt(short.value||0),'error');haptic('error');return;}
   withUndo(plural(on.length,'entry','entries')+' added',['spends','assets','transactions'],()=>{
-    on.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(r=>{
-      const rec={id:uid(),kind:r.kind,amount:r.amount,category:r.cat,note:r.note||null,date:dayToISO(r.date),account:acct?acct.id:null,linkId:acct?uid():null};
-      (state.spends=state.spends||[]).push(rec);applySpendCash(rec);
-      if(r.picked)learnCategory(r.note,r.cat,r.kind);
-    });
-    saveState();
+    on.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(r=>addFound(r,acctOf(r)));saveState();
   });
+  if(auto.pays){payDone(auto.rows.flatMap(r=>r.ids));payRows=[];renderPays();}
   closeModal('autoModal');haptic('success');
   spendMonth=monthKey(on.map(r=>r.date).sort().pop());goPage('spend');renderAll();
 }
@@ -279,3 +281,75 @@ async function onStatement(inp){
 }
 // Folio reads a photo of a receipt and offers the entry.
 function photoEntry(){closeModal('spendModal');openAI();aiPickImage(true);}
+
+// PAYMENTS FROM THE PHONE (Android app 2.7+). The app keeps payment messages from the apps
+// the person ticked; they wait here to be added or passed over, and go nowhere else.
+const canReadPays=()=>!!NATIVE&&typeof NATIVE.payQueue==='function';
+const payJson=fn=>{try{const a=JSON.parse(nativeCall(fn)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}};
+const payDone=ids=>{if(ids.length)nativeCall('payDone',JSON.stringify(ids));};
+let payRows=[];
+function loadPays(){
+  if(!canReadPays())return;
+  const rows=[],gone=[];
+  payJson('payQueue').sort((a,b)=>a.at-b.at).forEach(m=>{
+    const r=readPayment(m.text,dayKey(new Date(m.at)));
+    // The bank and the wallet often both tell of one payment; the better named one stays.
+    const twin=r&&rows.find(x=>x.app!==m.app&&x.kind===r.kind&&x.amount===r.amount&&Math.abs(x.at-m.at)<5*6e4);
+    if(!r)gone.push(m.id);
+    else if(twin){twin.ids.push(m.id);if(!twin.note&&r.note)twin.note=r.note;}
+    else rows.push({...r,ids:[m.id],app:m.app,from:String(m.name||''),at:m.at,account:r.account||accountIn(m.name)});
+  });
+  prepareFound(rows);
+  // Typed in by hand already.
+  rows.filter(r=>r.known).forEach(r=>gone.push(...r.ids));payDone(gone);
+  payRows=rows.filter(r=>!r.known).reverse();
+}
+function renderPays(){
+  const box=el('payAsks');if(!box)return;
+  box.hidden=!payRows.length;if(!payRows.length){box.innerHTML='';return;}
+  const many=payRows.length>1;
+  box.innerHTML=`<div class="sec-head"><h2>From your phone <small>${payRows.length}</small></h2>${many?`<button class="link-btn" onclick="openPays()">Check all</button>`:''}</div><div class="panel">`
+    +payRows.slice(0,3).map((r,i)=>{const c=catIn(r.kind,r.cat);return `<div class="pay-row"><button type="button" class="pay-open" onclick="editPay(${i})">${catIcon(c)}<span class="s-item-info"><span class="s-item-name">${esc(r.note||c.label)}</span><span class="s-item-sub">${esc(c.label+', '+r.from+', '+relTime(r.at))}</span></span><span class="num${r.kind==='income'?' green':''}">${r.kind==='income'?'+':''}${esc(fmt(r.amount))}</span></button>`
+      +`<button type="button" class="preset-btn" onclick="addPay(${i})">Add</button><button type="button" class="pay-no" onclick="dropPay(${i})" aria-label="Not this one">${svgIcon('x',16)}</button></div>`;}).join('')+'</div>';
+}
+function payGone(r){payRows=payRows.filter(x=>x!==r);payDone(r.ids);renderPays();}
+function dropPay(i){const r=payRows[i];if(!r)return;haptic('tap');payGone(r);}
+// One tap: into the category and account it points to.
+function addPay(i){
+  const r=payRows[i];if(!r)return;
+  const a=(state.assets||[]).find(x=>x.id===r.account);
+  if(a&&num(a.value)+signedCash(r)<-1e-9)return editPay(i);
+  withUndo((r.note||catIn(r.kind,r.cat).label)+' added',['spends','assets','transactions'],()=>{addFound(r,a);saveState();});
+  payGone(r);haptic('success');renderAll();
+}
+let payOpen=null;
+function editPay(i){const r=payRows[i];if(r)openFoundOne(r,r.account);}
+function openPays(){
+  if(!payRows.length){toast('Nothing waiting from your phone','');return;}
+  if(payRows.length===1)return editPay(0);
+  Object.assign(auto,{rows:payRows.slice(),name:'From your phone',account:AUTO_EACH,more:0,pays:true});drawFound();openModal('autoModal');
+}
+function refreshPays(){if(!canReadPays())return;loadPays();renderPays();if(currentPage==='dash')renderNeedsAttention();}
+
+// Which apps to read, and Android's own permission for it.
+let payApps=[],payFind='';
+const MONEY_APP=/e-?sewa|khalti|ime ?pay|bank|wallet|fonepay|connect ?ips|prabhu|cellpay|moru|namaste ?pay|mobile money|smart (?:app|banking)|messag|\bsms\b|binance/i;
+function openPaySetup(){payApps=payJson('payApps').sort((a,b)=>b.on-a.on||MONEY_APP.test(b.name)-MONEY_APP.test(a.name)||a.name.localeCompare(b.name));payFind='';drawPaySetup();openModal('payModal');}
+function drawPaySetup(){
+  const on=payApps.filter(a=>a.on).length,ok=nativeCall('payAllowed')===true;
+  el('payBody').innerHTML=`<p class="sheet-note">When a ticked app shows a payment, Paisafolio offers it as an entry. Only messages that look like a payment are kept, on this phone, until you add or drop them.</p>`
+    +`<div class="sync-state ${ok&&on?'green':'amber'}"><b>${ok?on?'On':'Tick at least one app':'Android has not allowed it yet'}</b><small>${ok?plural(on,'app')+' read':'Needed once. Turn on Paisafolio in the list Android opens.'}</small></div>`
+    +(ok?'':`<button type="button" class="submit-btn" onclick="nativeCall('askPay')">Allow in Android</button><details class="pay-help"><summary>Android says it is a restricted setting</summary><p>That is usual for apps from outside the Play Store. Open the app settings, tap the three dots at the top, choose Allow restricted settings, then come back and try again.</p><button type="button" class="ghost-btn" onclick="nativeCall('appSettings')">Open app settings</button></details>`)
+    +`<div class="lbl-row pay-top"><span class="form-lbl">Apps to read</span></div><input class="form-input" id="payFind" type="search" placeholder="Search" aria-label="Search apps" oninput="payFind=this.value;drawPayApps()"/><div class="panel auto-list" id="payAppList"></div>`;
+  drawPayApps();
+}
+function drawPayApps(){
+  const q=payFind.trim().toLowerCase(),rows=payApps.filter(a=>!q||a.name.toLowerCase().includes(q));
+  el('payAppList').innerHTML=rows.map(a=>`<label class="pk-row"><span class="s-item-info"><span class="s-item-name">${esc(a.name)}</span></span><input type="checkbox" class="tick" ${a.on?'checked':''} onchange="tickPayApp('${jsAttr(a.id)}',this.checked)"/></label>`).join('')||'<p class="form-hint pick-none">No app by that name</p>';
+}
+function tickPayApp(id,on){
+  const a=payApps.find(x=>x.id===id);if(!a)return;a.on=on;haptic('tap');
+  nativeCall('setPayApps',JSON.stringify(payApps.filter(x=>x.on).map(x=>x.id)));
+  const at=el('payAppList').scrollTop;drawPaySetup();el('payFind').value=payFind;el('payAppList').scrollTop=at;syncPayRow();
+}
+function syncPayRow(){const r=el('payRow');if(!r)return;r.hidden=!canReadPays();if(!r.hidden)el('payVal').textContent=nativeCall('payAllowed')===true&&payJson('payApps').some(a=>a.on)?'On':'Off';}

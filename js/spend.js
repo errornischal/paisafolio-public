@@ -646,7 +646,8 @@ let editingSpendId=null,spendKind='expense',spendCatChoice=null,spendAccountChoi
 let spendCatPicked=false;
 // False means a reading of the note is still owed; saving hands it to the saved row.
 let _catSettled=false;
-function openSpendSheet(s,kind){
+function openSpendSheet(s,kind,pay){
+  payOpen=pay||null;
   editingSpendId=s?s.id:null;spendKind=kind==='income'?'income':'expense';
   spendCatChoice=s?s.category:null;spendCatPicked=false;_catSettled=!!s;spendCatsAll=false;
   spendAccountChoice=s?s.account||CASH_NONE:defaultSpendAccount();
@@ -849,6 +850,7 @@ function saveSpend(){
   if(!spendCatPicked)finishCategorising(rec.id,note,spendKind);else if(note)learnCategory(note,spendCatChoice,spendKind);
   spendCatPicked=false;editingSpendId=null;newSpendId=rec.id;
   setTimeout(()=>{newSpendId=null;},1600);
+  if(payOpen&&!prev){payGone(payOpen);payOpen=null;}
   saveState();closeModal('spendModal');renderAll();haptic('success');
   const k=monthKey(date),where=currentPage==='spend'&&k!==currentSpendMonth()?' to '+monthName(k):'';
   toast(prev?'Changes saved':(rec.kind==='income'?'Income added':'Expense added')+where,'success');

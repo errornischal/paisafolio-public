@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.20.0 (Jan 1 2027): Payments from your phone (test app 2.7.0)
+
+- With the new Android app, payment messages from eSewa, Khalti, your bank or SMS wait at the top of Spending. Add takes one tap; tapping the row opens it to change first. Home shows how many are waiting.
+- It is off until turned on in Settings, Payments from your phone: tick the apps, then allow it in Android. Other apps are ignored, only messages that look like a payment are kept, and they stay on the phone.
+- The bank and the wallet telling of the same payment count once, and one already typed by hand is left out.
+- Text shared from any app opens in Paisafolio as an entry.
+- The app is version 2.7.0, offered as a separate test download (Paisafolio-test.apk) until it has been tried on a real phone. The normal download stays 2.6.0.
+- The privacy page says how payment messages are handled.
+
 ## v7.19.0 (Jan 1 2027): Less typing
 
 - Add expense has three shortcuts: Photo (Folio reads a receipt and offers the entry), Message (paste one or many payment messages) and Statement (an eSewa, Khalti or bank file, CSV or Excel).

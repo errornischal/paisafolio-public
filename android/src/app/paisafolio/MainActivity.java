@@ -7,6 +7,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.IntentFilter;
 import android.content.ActivityNotFoundException;
@@ -30,6 +31,7 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -193,7 +195,7 @@ public class MainActivity extends Activity {
         setupSplash();
         root.postDelayed(this::markReady, 12000);
 
-        Uri start = getIntent() != null ? getIntent().getData() : null;
+        Uri start = target(getIntent());
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(start != null && HOST.equals(start.getHost()) ? start.toString() : HOME);
     }
@@ -605,15 +607,24 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Where an intent leads: a link into the app, or text shared from another app.
+    static Uri target(Intent in) {
+        if (in == null) return null;
+        String text = Intent.ACTION_SEND.equals(in.getAction()) ? in.getStringExtra(Intent.EXTRA_TEXT) : null;
+        if (text == null) return in.getData();
+        return Uri.parse(HOME).buildUpon().appendQueryParameter("go", "paste")
+            .appendQueryParameter("text", text.substring(0, Math.min(text.length(), 2000))).build();
+    }
+
     // Shortcuts and links: route inside the running app instead of reloading it.
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        Uri u = intent.getData();
+        Uri u = target(intent);
         if (u == null || !HOST.equals(u.getHost())) return;
         String go = u.getQueryParameter("go");
         if (go != null && ready && offline == null) {
-            web.evaluateJavascript("window.pfGo?pfGo(" + JSONObject.quote(go) + "):location.assign("
+            web.evaluateJavascript("window.pfGo?pfGo(" + JSONObject.quote(go) + "," + JSONObject.quote(String.valueOf(u.getQueryParameter("text") == null ? "" : u.getQueryParameter("text"))) + "):location.assign("
                 + JSONObject.quote(u.toString()) + ")", null);
         } else web.loadUrl(u.toString());
     }
@@ -742,6 +753,39 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void checkInbox() { if (!trusted) return; InboxJob.checkAsync(MainActivity.this); }
+
+        // Payment messages from other apps (PayListener). Android asks for the access itself.
+        @JavascriptInterface
+        public boolean payAllowed() { return trusted && PayListener.allowed(MainActivity.this); }
+
+        @JavascriptInterface
+        public void askPay() { if (!trusted) return;
+            runOnUiThread(() -> {
+                Intent all = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                try {
+                    startActivity(Build.VERSION.SDK_INT < 30 ? all : new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(MainActivity.this, PayListener.class).flattenToString()));
+                } catch (Exception e) { try { startActivity(all); } catch (Exception ignored) {} }
+            });
+        }
+
+        // This app's own page in Android settings, where restricted settings are allowed.
+        @JavascriptInterface
+        public void appSettings() { if (!trusted) return;
+            runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))); } catch (Exception ignored) {} });
+        }
+
+        @JavascriptInterface
+        public String payApps() { return trusted ? PayListener.list(MainActivity.this) : "[]"; }
+
+        @JavascriptInterface
+        public void setPayApps(String json) { if (trusted && json != null) PayListener.setApps(MainActivity.this, json); }
+
+        @JavascriptInterface
+        public String payQueue() { return trusted ? PayListener.queue(MainActivity.this) : "[]"; }
+
+        @JavascriptInterface
+        public void payDone(String ids) { if (trusted && ids != null) PayListener.done(MainActivity.this, ids); }
 
         // Answers window.__pfNotif(allowed); Android 13+ asks the user first.
         @JavascriptInterface

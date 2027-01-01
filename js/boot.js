@@ -13,6 +13,7 @@ function launchGo(go,text){
   else if(go==='reports')goPage('analytics');
   else if(go==='debts')goPage('debts');
   else if(go==='paste'){goPage('spend');setTimeout(()=>openPaste(text),250);}
+  else if(go==='found'){refreshPays();goPage('spend');setTimeout(openPays,300);}
   else if(go==='circle')setTimeout(openCircle,250);
 }
 // PWA
@@ -105,7 +106,7 @@ async function init(){
   bindRangeRow();setupRidge();setupSceneParallax(el('hero'));bindCatPills();bindModalOverlays();setupKeyboard();setupGestures();setupPullRefresh();watchSwitchRows();setupModalDrag();setupAiBubble();setupFace();syncAiEntryPoints();setupFace();setTimeout(()=>loadAiSetup().catch(()=>{}),4000);setupAuthKeyListeners();
   document.addEventListener('click',()=>{document.querySelectorAll('.custom-select-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.custom-select-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.ccy-sel-trigger.open').forEach(t=>t.classList.remove('open'));document.querySelectorAll('.ccy-sel-dropdown.open').forEach(d=>d.classList.remove('open'));document.querySelectorAll('.coin-suggestions').forEach(s=>s.style.display='none');},{passive:true});
   // In the Android app the native splash covers boot; tell it we're painted.
-  if(NATIVE){const sp=el('splash');if(sp)sp.remove();requestAnimationFrame(()=>nativeCall('ready'));syncAppUpdRow();setTimeout(()=>checkAppUpdate(false),5000);}
+  if(NATIVE){const sp=el('splash');if(sp)sp.remove();requestAnimationFrame(()=>nativeCall('ready'));syncAppUpdRow();syncPayRow();refreshPays();setTimeout(()=>checkAppUpdate(false),5000);}
   else setTimeout(()=>{const sp=el('splash');if(sp)sp.classList.add('hide');},650);
   // Auto-backup after first paint.
   setTimeout(()=>{syncBackupsSub();maybeAutoBackup().then(syncBackupsSub);},2500);
