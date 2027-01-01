@@ -38,7 +38,7 @@ function initSupabase(){
 function switchTo(user){
   // Anything unsaved belongs to whoever was here until now.
   flushSave();
-  supabaseUser=user;authRequired=false;resetSync();_avatarTried=false;
+  supabaseUser=user;authRequired=false;resetSync();_avatarTried=false;_pwSet=null;
   if(user)openAccountCopy(user.id);else openGuestCopy();
   if(user)closeAuthModal();
   applyTheme(state.settings.theme);applyFonts();updateCurrLabels();syncFontSettingsLabel();invalidateCharts();
@@ -49,6 +49,7 @@ function switchTo(user){
 async function enterAccount(){
   if(!supabaseUser)return;
   const uid=supabaseUser.id,interactive=consumeInteractiveSignIn();
+  loadPasswordSet().catch(()=>{});
   if(interactive)toast('Signed in. Syncing your data','success');
   await pullFromCloud();
   if(!supabaseUser||supabaseUser.id!==uid)return;

@@ -44,11 +44,21 @@ function readTable(html) {
   }
   return out;
 }
+// Company names, which the table leaves out: a link title, or a list for the site's own search.
+function readNames(html) {
+  const out = {};
+  for (const [, symbol, name] of html.matchAll(/title=['"]([A-Z0-9._-]{2,20}) \(([^<>'"]{3,120})\)['"]/g)) out[symbol] = cellText(name);
+  for (const [, symbol, name] of html.matchAll(/"symbol":"([A-Z0-9._-]{2,20})","companyname":"([^"\\]{3,120})"/g)) out[symbol] = cellText(name);
+  return out;
+}
 // The largest table wins. A trading day has hundreds of rows, so a handful is the wrong one.
 function readPrices(html) {
   const tables = inner(html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' '), 'table').map(readTable);
   const best = tables.reduce((a, b) => (Object.keys(b).length > Object.keys(a).length ? b : a), {});
-  return Object.keys(best).length >= 20 ? best : null;
+  if (Object.keys(best).length < 20) return null;
+  const names = readNames(html);
+  for (const s of Object.keys(best)) if (names[s]) best[s].name = names[s];
+  return best;
 }
 
 let last = null;   // { prices, ts }

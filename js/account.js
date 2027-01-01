@@ -261,7 +261,15 @@ function displayName(){
 const initialOf=name=>((name||'?').trim()[0]||'?').toUpperCase();
 function hasIdentity(provider){const ids=(supabaseUser&&supabaseUser.identities)||[];return Array.isArray(ids)&&ids.some(i=>i&&i.provider===provider);}
 // Supabase calls an email and password login an 'email' identity.
-function hasPasswordLogin(){return hasIdentity('email');}
+// A password added to a Google account leaves no identity behind, so the server is asked too.
+let _pwSet=null;
+function hasPasswordLogin(){return hasIdentity('email')||_pwSet===true;}
+async function loadPasswordSet(){
+  if(!sbClient||!supabaseUser||hasIdentity('email'))return;
+  const id=supabaseUser.id,{data,error}=await sbClient.rpc('has_password');
+  if(error||!supabaseUser||supabaseUser.id!==id||data===_pwSet)return;
+  _pwSet=data;if(el('profileModal').classList.contains('open'))renderProfile();
+}
 // Null when the password is right, else what to say.
 async function passwordProblem(password){
   if(!sbClient||!supabaseUser)return 'You are not signed in.';
@@ -315,8 +323,8 @@ function renderProfile(){
     <h3 class="sheet-section-lbl">How you sign in</h3>
     <div class="panel acct-list">${acctRow('Email',esc(email||'Not set'),'openChangeEmail()')}
       ${emailVerified()?'':'<div class="s-item acct-unsure"><span>This email is not confirmed yet</span><button class="bill-run" onclick="resendVerifyEmail(this)">Send link</button></div>'}
-      ${acctRow('Password',pw?'Change it':'Add one','openChangePassword()')}
-      <div class="s-item acct-row"><span class="acct-k">Google</span><span class="acct-v">${g?(pw?'Connected':'Connected, your only way in'):'Not connected'}</span>${g&&!pw?'':`<button class="bill-run" onclick="toggleGoogleLink()">${g?'Disconnect':'Connect'}</button>`}</div></div>
+      ${acctRow('Password',pw?'Change it':_pwSet==null?'':'Add one','openChangePassword()')}
+      <div class="s-item acct-row"><span class="acct-k">Google</span><span class="acct-v">${g?(pw||_pwSet==null?'Connected':'Connected, your only way in'):'Not connected'}</span>${g&&!hasIdentity('email')?'':`<button class="bill-run" onclick="toggleGoogleLink()">${g?'Disconnect':'Connect'}</button>`}</div></div>
     <h3 class="sheet-section-lbl">Sharing</h3>
     <div class="panel acct-list">${acctRow('Circle','<span id="profCircleSub"></span>','openCircle()','<span class="s-badge" id="circleReqBadge" hidden></span>')}</div>
   </div>
@@ -340,7 +348,7 @@ async function linkGoogle(){
   }catch(e){toast(/manual linking|not enabled/i.test(e.message||'')?'Connecting Google is switched off on the server':'Could not connect Google. '+authProblem(e),'error');}
 }
 async function unlinkGoogle(){
-  if(!hasPasswordLogin()){toast('Add a password first, or there is no way back in','error');return;}
+  if(!hasIdentity('email')){toast('Add a password first, or there is no way back in','error');return;}
   if(!await askConfirm({title:'Disconnect Google?',message:'From then on you sign in with your email and password.',confirmText:'Disconnect'}))return;
   try{
     const {error}=await sbClient.auth.unlinkIdentity(supabaseUser.identities.find(i=>i&&i.provider==='google'));
@@ -424,7 +432,7 @@ async function submitCredChange(){
     try{
       const {error}=await sbClient.auth.updateUser({[mode]:next});
       if(error)throw error;
-      if(adding)await refreshUser();
+      if(adding){_pwSet=true;await refreshUser();}
     }catch(e){return fieldFail('credNew',authProblem(e));}
     closeModal('credModal');haptic('success');renderProfile();
     toast(mode==='email'?'Open the link we sent to '+next:adding?'Password added':'Password changed','success');

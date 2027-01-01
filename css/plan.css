@@ -99,7 +99,7 @@
 .hb-kept span,.hb-sum p{font:var(--t-13);color:var(--text2)}
 .hb-sum p b{font-weight:500;color:var(--text)}
 .hb-meter,.hb-sum p{grid-column:1/-1}
-.hb-meter{position:relative;height:6px;margin:var(--s10) 0 var(--s8);border-radius:3px;background:var(--line2)}
+.hb-meter{position:relative;display:flex;height:6px;margin:var(--s10) 0 var(--s8);border-radius:3px;background:var(--line2)}
 .hb-meter i{position:absolute;inset:0;border-radius:3px;background:var(--text);transform-origin:left;transition:transform var(--d4) var(--ease-out)}
 .hb-meter u{position:absolute;top:-4px;width:2px;height:14px;margin-left:-1px;border-radius:1px;background:var(--accent-fill);box-shadow:0 0 0 2px var(--card)}
 .habit-scroll{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y}

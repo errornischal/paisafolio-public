@@ -486,9 +486,9 @@ function renderFlow(k,sum){
   const box=el('spendFlow'),{income,spent,saved}=sum;
   box.hidden=!income&&!spent;box.classList.toggle('boxed',!!income);
   if(!income){box.innerHTML=`<p class="spend-none">No income recorded in ${esc(monthName(k))}${isCurrentMonth(k)?' yet':''}</p>`;return;}
-  const leg=(l,v,c)=>`<div><span>${l}</span><b class="num${c?' '+c:''}">${esc(fmt(v))}</b></div>`,part=(v,c)=>`<i class="${c}" style="flex-grow:${(v/Math.max(income,spent)*1000).toFixed(1)}"></i>`;
+  const leg=(l,v,c)=>`<div><span>${l}</span><b class="num${c?' '+c:''}">${esc(fmt(v))}</b></div>`,part=(v,c,t,n)=>`<i class="${c}"${barPart(t,fmt(v),n)} style="flex-grow:${(v/Math.max(income,spent)*1000).toFixed(1)}"></i>`;
   box.innerHTML=`<div class="flow-in">${leg('In',income)}</div>`
-    +`<div class="flow-bar" aria-hidden="true">${spent?part(Math.min(spent,income),'out'):''}${saved?part(Math.abs(saved),saved>0?'kept':'over'):''}</div>`
+    +`<div class="flow-bar" aria-hidden="true" data-bar>${spent?part(Math.min(spent,income),'out','Went out',sharePct(Math.min(spent,income),income)+' of what came in'):''}${saved?saved>0?part(saved,'kept','Kept',sharePct(saved,income)+' of what came in'):part(-saved,'over','More than came in','Paid from savings or borrowed'):''}</div>`
     +`<div class="flow-legs">${leg('Out',spent)}${saved>=0?leg('Kept, '+Math.round(saved/income*100)+'% of it',saved,'green'):leg('More out than in',-saved,'red')}</div>`;
 }
 
@@ -518,15 +518,15 @@ function renderWhere(k,sum,st){
     +(rest>1?`<button class="needs-more" onclick="whereAll=!whereAll;renderSpend()">${whereAll?'Show fewer':rest+' more'}</button>`:'');
 }
 // What went past the budget is red; until then a tick marks where an even pace would be today.
-function meter(parts,spent,plan,pace){
+function meter(parts,spent,plan,pace,name){
   const over=spent>plan,at=v=>(v*100).toFixed(2)+'%';
-  return `<div class="meter"><span>${parts}${over?`<u style="left:${at(plan/spent)}"></u>`:''}</span>${pace&&!over?`<s style="left:${at(pace)}"></s>`:''}</div>`;
+  return `<div class="meter" data-bar><span>${parts}${over?`<u${barPart('Over the budget',fmt(spent-plan),`${name} has ${fmt(plan)} a month`)} style="left:${at(plan/spent)}"></u>`:`<em${barPart('Still left',fmt(plan-spent),pace?'The line marks an even pace for today':`of ${fmt(plan)} for ${name}`)}></em>`}</span>${pace&&!over?`<s style="left:${at(pace)}"></s>`:''}</div>`;
 }
 function budgetGroup(g,cats,st,all,now){
   const plan=st.budget[g.id],spent=num(st.byGroup[g.id]),scale=Math.max(plan,spent),over=plan>0&&spent>plan;
   const word=over?esc(fmt(spent-plan))+' over':esc(fmt(plan-spent))+' left';
   return `<section class="bgrp"><div class="bgrp-top"><h3>${g.label}</h3><span class="num">${spent?`<b>${esc(fmt(spent))}</b>${plan?' of '+esc(fmt(plan)):', no budget'}`:word}</span></div>`
-    +(plan?meter(cats.map(x=>`<i style="--c:${esc(x.c.color)};width:${(x.v/scale*100).toFixed(2)}%"></i>`).join(''),spent,plan,now&&st.dayNow/st.dim):'')
+    +(plan?meter(cats.map(x=>`<i${barPart(x.c.label,fmt(x.v),sharePct(x.v,spent)+' of '+g.label)} style="--c:${esc(x.c.color)};width:${(x.v/scale*100).toFixed(2)}%"></i>`).join(''),spent,plan,now&&st.dayNow/st.dim,g.label):'')
     +(plan&&spent?`<div class="bgrp-word${over?' red':''}">${word}</div>`:'')
     +(cats.length?`<div class="where-rows">${cats.map(x=>whereRow(x.c,x.v,all||1,1,true)).join('')}</div>`:'')+'</section>';
 }
@@ -540,7 +540,7 @@ function renderBudgetCard(k,st){
   const line=now?`${st.statusLabel} on day ${st.dayNow} of ${st.dim}. At this pace ${name} ends at ${esc(fmt(Math.round(st.forecast)))}, ${gap>0&&st.statusId==='on'?'about level with the budget':side}.`
     :`${name} used ${Math.round(st.spent/st.total*100)}% of its budget.`;
   card.innerHTML=`<div class="bud-top"><div class="bud-left"><b class="num${over?' red':''}">${esc(fmt(Math.abs(st.left)))}</b> ${over?'over':'left of'} ${esc(fmt(st.total))}</div><button class="link-btn" onclick="openBudgetModal()">Edit budget</button></div>`
-    +meter(`<i style="width:${Math.min(100,st.spent/st.total*100).toFixed(2)}%"></i>`,st.spent,st.total,now&&st.dayNow/st.dim)
+    +meter(`<i${barPart('Spent',fmt(st.spent),sharePct(st.spent,st.total)+' of the budget')} style="width:${Math.min(100,st.spent/st.total*100).toFixed(2)}%"></i>`,st.spent,st.total,now&&st.dayNow/st.dim,name)
     +`<p>${line}</p>`;
 }
 function inFilter(s){return spendFilter==='all'||(s.kind!=='income'&&spendCat(s.category).id===spendFilter);}
@@ -566,12 +566,13 @@ function renderPast(){
   el('spendPast').hidden=list.length<2;if(list.length<2)return;
   const all=pastAll||at>=PAST_SHORT,show=all?list:list.slice(0,PAST_SHORT),top=Math.max(...show.map(([,x])=>x.v)),year=String(new Date().getFullYear());
   el('spendPastTtl').textContent=one?spendCat(spendFilter).label+' by month':'Month by month';
+  el('barHint').hidden=one||!!localStorage.getItem('paisafolio_bar_tapped');
   const btn=el('spendPastAll');btn.hidden=list.length<=PAST_SHORT||at>=PAST_SHORT;btn.textContent=pastAll?'Show fewer':'Show all '+list.length;
   el('spendPastList').innerHTML='<div class="past-rows">'+show.map(([key,x])=>{
     const cats=[...x.cats].filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]),rest=cats.length-2;
     const words=one?plural(x.n,'entry','entries'):cats.slice(0,2).map(([c,v])=>`${c.label} ${fmt(v)}`).join(', ')+(rest>0?` and ${rest} more`:'');
     return `<button class="past-row" aria-pressed="${key===k}" onclick="openSpendMonth('${key}')"><span class="past-name">${esc(monthName(key))}${key.startsWith(year)?'':` <small>${key.slice(0,4)}</small>`}</span><b class="num">${esc(fmt(x.v))}</b>`
-      +`<span class="past-bar" style="width:${(x.v/top*100).toFixed(2)}%" aria-hidden="true">${cats.map(([c,v])=>`<i style="--c:${esc(c.color)};flex-grow:${(v/x.v*1000).toFixed(1)}"></i>`).join('')}</span><span class="past-words">${esc(words)}</span></button>`;
+      +`<span class="past-bar" style="width:${(x.v/top*100).toFixed(2)}%" aria-hidden="true" data-bar>${cats.map(([c,v])=>`<i${barPart(c.label,fmt(v),sharePct(v,x.v)+' of '+monthName(key))} style="--c:${esc(c.color)};flex-grow:${(v/x.v*1000).toFixed(1)}"></i>`).join('')}</span><span class="past-words">${esc(words)}</span></button>`;
   }).join('')+'</div>';
 }
 function openSpendMonth(k){spendMonth=k;spendDay=0;haptic('tap');renderSpend();toTop();}
@@ -622,7 +623,7 @@ function renderSpendList(){
   el('spendList').innerHTML=list.length?list.map(([d,rows])=>{
     const out=total(rows,'out'),inn=total(rows,'in');
     return `<div class="sp-day"><div class="sp-day-top"><h3>${esc(dayTitle(d))}</h3><span class="num">${inn?`<span class="green">+${esc(fmt(inn))}</span>`:''}${out?`<span>${esc(fmt(out))}</span>`:''}</span></div>${rows.map(spendRow).join('')}</div>`;
-  }).join(''):`<div class="empty-state"><p>${all.length?'Nothing here for what you picked':'What you spend and earn is listed here by day. Name what it was for and the category is filled in for you.'}</p></div>`;
+  }).join(''):`<div class="empty-state"><p>${spendDay&&spendFilter==='all'?'Nothing recorded on '+dayName(spendDay,true):all.length?'Nothing here for what you picked':'What you spend and earn is listed here by day. Name what it was for and the category is filled in for you.'}</p></div>`;
 }
 
 // THE ADD SHEET

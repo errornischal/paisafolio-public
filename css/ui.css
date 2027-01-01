@@ -283,3 +283,11 @@ tr.unsynced td:first-child{box-shadow:inset 2px 0 var(--accent-fill),inset 0 -1p
   .csd-opt:hover,.coin-sug-item:hover,.ctx-item:hover{background:var(--raised)}
   .link-btn:hover,.see-all:hover{text-decoration:underline;text-underline-offset:3px}
 }
+
+/* A bar read-out floats above everything, so a panel cannot cut it. */
+.bar-tip{position:fixed;z-index:var(--z-toast);min-width:0;max-width:min(260px,92vw);white-space:normal;transform:none}
+.bar-tip i{display:inline-block;width:8px;height:8px;margin-right:var(--s6);border-radius:3px}
+[data-bar]{touch-action:pan-y}
+[data-bar] [data-t]{transition:opacity var(--d1)}
+.reading [data-t]:not(.on){opacity:.3}
+.bar-hint{margin:0 0 var(--s8);font:var(--t-13);color:var(--text3)}

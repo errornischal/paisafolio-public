@@ -1,6 +1,6 @@
 // HABITS
 // Kept in state.settings, so they sync with it:
-//   habits    [{id,name,color,goal}]   goal = days a month
+//   habits    [{id,name,color,goal|target}]   goal = days a month, target = days a week, neither = every day
 //   habitLog  {habitId:{'YYYY-MM-DD':1}}
 const HABIT_COLORS=['#f5a623','#16d6a4','#4a9eff','#a78bfa','#ff7b3a','#ff5b75','#ffd700','#00d4c8'];
 const HABIT_BACKFILL_DAYS=7;   // older days are locked
@@ -16,7 +16,6 @@ function habitMonthAnchor(){return habitMonth||(habitMonth=habitShift(new Date()
 // Nothing past the current month.
 const habitCanGo=(a,dir)=>dir<0||a<habitShift(new Date(),0);
 function habitMonthName(a){return a.toLocaleDateString(dfLocale(),a.getFullYear()===new Date().getFullYear()?{month:'long'}:{month:'short',year:'numeric'});}
-// Older habits stored `target` as days a week.
 function habitGoal(h,days){
   const g=h.goal!=null?h.goal:h.target!=null?Math.round(h.target/7*days):days;
   return Math.max(1,Math.min(days,g));
@@ -104,7 +103,7 @@ function paintHabitSummary(){
   const diff=Math.round(S.done-S.expected),pc=v=>Math.round(v*100)+'%';
   const pace=S.done>=S.goal?'Goal met':!S.current?S.goal-S.done+' short of the goal':!diff?'On pace':Math.abs(diff)+(diff>0?' ahead of pace':' behind pace');
   box.innerHTML=`<div class="hb-kept"><b>${pc(S.kept)}</b><span>kept ${S.current?'so far':'that month'}</span></div>
-    <div class="hb-meter" role="img" aria-label="${S.done} of ${S.goal} ticks, ${pace}"><i style="transform:scaleX(${S.goal?Math.min(1,S.done/S.goal).toFixed(4):0})"></i>${S.current&&S.elapsed<S.dim?`<u style="left:${(S.elapsed/S.dim*100).toFixed(1)}%"></u>`:''}</div>
+    <div class="hb-meter" role="img" aria-label="${S.done} of ${S.goal} ticks, ${pace}" data-bar><em${barPart("Done",plural(S.done,"tick"),sharePct(S.done,S.goal)+" of the goal")} style="width:${S.goal?Math.min(100,S.done/S.goal*100).toFixed(1):0}%"></em><em${barPart("To go",plural(Math.max(0,S.goal-S.done),"tick"),S.current?"The line is where you would be by now":"Missed that month")} style="flex:1"></em><i style="transform:scaleX(${S.goal?Math.min(1,S.done/S.goal).toFixed(4):0})"></i>${S.current&&S.elapsed<S.dim?`<u style="left:${(S.elapsed/S.dim*100).toFixed(1)}%"></u>`:''}</div>
     <p><b>${S.done} of ${S.goal}</b> ticks, ${pace.toLowerCase()}. ${pc(S.recent)} in the last 3 days${S.streak>1?`, longest run now ${plural(S.streak,'day')}`:''}.</p>`;
 }
 // Today sits near the right edge, with the days you can still change beside it.
@@ -332,10 +331,11 @@ function openHabitSheet(h){
   const days=habitDays(habitMonthAnchor()),inp=el('habitGoalInput'),name=el('habitNameInput');
   editingHabitId=h?h.id:null;pickedHabitColor=h?habitColor(h):HABIT_COLORS[habits().length%HABIT_COLORS.length];
   el('habitModalTitle').textContent=h?'Edit habit':'New habit';el('habitSaveBtn').textContent=h?'Save changes':'Add habit';
-  name.value=h?h.name:'';inp.max=days;inp.value=h?habitGoal(h,days):days;
+  name.value=h?h.name:'';habitNums={week:h&&h.target||3,month:h&&h.goal&&h.goal<days?h.goal:12};
+  habitOften=!h||h.goal==null&&h.target==null?'day':h.goal==null?(h.target<7?'week':'day'):h.goal>=habitMadeDays(h)?'day':'month';
   el('habitDeleteBtn').hidden=el('habitCalRow').hidden=!h;
   if(h){const run=habitStreak(h.id),n=Object.keys(habitLog()[h.id]||{}).length;el('habitCalSub').textContent=`${plural(n,'day')} kept in all${run>1?`, ${run} in a row now`:''}`;}
-  renderHabitColors();syncHabitGoalHint();clearFieldErr('habitNameErr',name);openModal('habitModal');
+  renderHabitColors();drawHabitOften();clearFieldErr('habitNameErr',name);openModal('habitModal');
   if(!h)setTimeout(()=>name.focus(),280);
 }
 function openAddHabit(){openHabitSheet(null);}
@@ -346,21 +346,31 @@ function renderHabitColors(){
   const names=['Amber','Green','Blue','Violet','Orange','Pink','Yellow','Teal'];
   el('habitColorRow').innerHTML=HABIT_COLORS.map((c,i)=>`<button type="button" class="color-opt${c===pickedHabitColor?' sel':''}" style="background:${c}" onclick="habitPickColor('${c}')" aria-label="${names[i]}" aria-pressed="${c===pickedHabitColor}"></button>`).join('');
 }
-function habitGoalValue(){const inp=el('habitGoalInput'),max=+inp.max;return Math.min(max,Math.max(1,parseInt(inp.value,10)||max));}
+// HOW OFTEN: every day (neither field), `target` days a week, or `goal` days a month.
+let habitOften='day',habitNums={week:3,month:12};
+// Until 2027 "every day" was stored as the length of the month it was made in.
+const habitMadeDays=h=>{const d=new Date(h.createdAt||Date.now());return Math.min(habitDays(habitMonthAnchor()),isNaN(d)?31:habitDays(habitShift(d,0)));};
+function setHabitOften(o){habitOften=o;haptic('tap');drawHabitOften();}
+function drawHabitOften(){
+  el('habitOften').querySelectorAll('button').forEach(b=>{const on=b.dataset.o===habitOften;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  const inp=el('habitGoalInput');el('habitStepper').hidden=habitOften==='day';
+  if(habitOften!=='day'){inp.max=habitOften==='week'?6:habitDays(habitMonthAnchor())-1;inp.value=habitNums[habitOften];}
+  syncHabitGoalHint();
+}
+function habitGoalValue(){const inp=el('habitGoalInput');return Math.min(+inp.max,Math.max(1,parseInt(inp.value,10)||1));}
 function habitGoalStep(n){const inp=el('habitGoalInput');inp.value=Math.min(+inp.max,Math.max(1,habitGoalValue()+n));haptic('tap');syncHabitGoalHint();}
 function syncHabitGoalHint(){
-  const n=habitGoalValue(),max=+el('habitGoalInput').max;
-  el('habitGoalHint').textContent=n>=max?'Every day':`About ${plural(Math.max(1,Math.round(n/max*7)),'day')} a week`;
+  const a=habitMonthAnchor(),n=habitGoalValue(),m=a.toLocaleDateString(dfLocale(),{month:'long'});
+  if(habitOften!=='day')habitNums[habitOften]=n;
+  el('habitGoalHint').textContent=habitOften==='day'?'Tick it each day. Missing one breaks the run.'
+    :habitOften==='week'?`Any ${plural(n,'day')} a week will do. That is about ${habitGoal({target:n},habitDays(a))} in ${m}.`:`Any ${plural(n,'day')} will do. ${n===1?'One tick':n+' ticks'} fills ${m}.`;
 }
 function saveHabit(){
   const inp=el('habitNameInput'),name=inp.value.trim();
   if(!name){showFieldErr('habitNameErr','Give the habit a name',inp);haptic('error');inp.focus();return;}
-  const goal=habitGoalValue(),h=habits().find(x=>x.id===editingHabitId);
-  if(h){
-    h.name=name;h.color=pickedHabitColor;
-    // Untouched, it keeps its own goal: a short month only shows a clipped one.
-    if(goal!==habitGoal(h,+el('habitGoalInput').max)){h.goal=goal;delete h.target;}
-  }else habits().push({id:uid(),name,color:pickedHabitColor,goal,createdAt:new Date().toISOString()});
+  const h=habits().find(x=>x.id===editingHabitId),often=x=>{delete x.goal;delete x.target;if(habitOften!=='day')x[habitOften==='week'?'target':'goal']=habitGoalValue();return x;};
+  if(h){h.name=name;h.color=pickedHabitColor;often(h);}
+  else habits().push(often({id:uid(),name,color:pickedHabitColor,createdAt:new Date().toISOString()}));
   saveState();closeModal('habitModal');renderAll();haptic('success');toast(h?'Habit updated':'Habit added','success');
 }
 async function deleteHabit(){

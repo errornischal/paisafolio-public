@@ -91,7 +91,7 @@ function renderAllocation(ta){
     rows=Object.entries(m).sort((x,y)=>y[1]-x[1]).map(([k,v])=>({n:catLabel(k),v,c:`var(--c-${k})`,go:`openAssetsOf('${jsAttr(k)}')`}));
   }
   const pct=v=>{const p=v/ta*100;return p>=99.95?'100%':p<.1?'<0.1%':p.toFixed(1)+'%';};
-  box.innerHTML=`<div class="alloc-bar${_allocDrawn?'':' draw'}" aria-hidden="true">${rows.map(r=>`<span style="flex-grow:${(r.v/ta*1000).toFixed(1)};--c:${r.c}"></span>`).join('')}</div>`
+  box.innerHTML=`<div class="alloc-bar${_allocDrawn?'':' draw'}" aria-hidden="true" data-bar>${rows.map(r=>`<span${barPart(r.n,fmt(r.v),sharePct(r.v,ta)+" of what you own")} style="flex-grow:${(r.v/ta*1000).toFixed(1)};--c:${r.c}"></span>`).join('')}</div>`
     +rows.map(r=>`<button class="alloc-row" style="--c:${r.c}" onclick="${r.go}"><span>${esc(r.n)}</span><span class="num">${esc(fmt(r.v))}</span><b class="num">${pct(r.v)}</b></button>`).join('');
   _allocDrawn=true;
 }

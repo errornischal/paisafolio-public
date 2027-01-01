@@ -2,6 +2,14 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.14.0 (Jan 1 2027): Bars that explain themselves, clearer habits
+
+- Tap, hold or point at any coloured bar (spending, budget, money in and out, month by month, Home, habits) and it says what that piece is, how much and its share.
+- Habits ask "How often": every day, days a week or days a month, and say in words what counts as a full score.
+- Password: an account made with Google that later added a password now says "Change it". It kept saying "Add one". Supabase: new function `has_password()`, which tells only the signed-in person, yes or no.
+- NEPSE shares are found by company name too, not only by symbol.
+- A day with nothing on it says so, instead of "Nothing here for what you picked".
+
 ## v7.13.2 (Dec 23 2026): Smooth theme circle, tidy chat options
 
 - The light and dark circle opens at a steady speed to the end. It used to crawl over the last corner, while saving ran at the same moment.

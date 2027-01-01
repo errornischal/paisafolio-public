@@ -104,6 +104,7 @@
 .bud p{margin-top:var(--s8);font:var(--t-13);color:var(--text2)}
 .meter{position:relative;margin-top:var(--s8)}
 .meter>span{position:relative;display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;background:var(--line2)}
+.meter em{flex:1;min-width:0}
 .meter i{flex:none;min-width:2px;background:color-mix(in oklab,var(--c,var(--text)) 90%,var(--text))}
 .meter u{position:absolute;inset:0 0 0 auto;background:var(--red);box-shadow:-2px 0 var(--bg)}
 .bud .meter u{box-shadow:-2px 0 var(--card)}

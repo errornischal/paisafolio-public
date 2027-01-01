@@ -1260,3 +1260,12 @@ create table if not exists public.site_secrets (
 alter table public.site_secrets enable row level security;
 revoke all on public.site_secrets from anon, authenticated;
 grant select, insert, update, delete on public.site_secrets to service_role;
+
+-- Whether the caller has a password. One added to a Google account leaves no 'email' identity,
+-- so the app cannot tell on its own.
+create or replace function public.has_password() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select coalesce(u.encrypted_password, '') <> '' from auth.users u where u.id = auth.uid()), false)
+$$;
+revoke all on function public.has_password() from public, anon;
+grant execute on function public.has_password() to authenticated;
