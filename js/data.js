@@ -8,31 +8,21 @@ const EXPORT_CATS = [
   { key: 'recurs', label: 'Bills and recurring', sub: 'What repeats by itself' },
   { key: 'settings', label: 'Settings', sub: 'Habits, budgets, categories and choices' },
 ];
-let exportSelected = {};
 function exportData(){ openExportWizard(); }
 function openExportWizard() {
-  exportSelected = {}; EXPORT_CATS.forEach(c => exportSelected[c.key] = true);
-  renderExportWizardStep1();
+  el('exportWizardBody').innerHTML = `<p class="sheet-note">One file with everything you tick. Open a line to choose single things. Import reads the file back, here or on another device.</p>
+    <div id="exportPick"></div><button class="submit-btn" id="exportNextBtn" onclick="runExportWizard()">Save the file</button>`;
   openModal('exportWizardModal');
-}
-function exportCount(key) {
-  if (key === 'settings') return 1;
-  return (state[key] || []).length;
-}
-function renderExportWizardStep1() {
-  el('exportWizardBody').innerHTML = `<p class="sheet-note">One file with everything you tick. Keep it somewhere safe: Import reads it back, here or on another device.</p>
-    <div class="panel">${EXPORT_CATS.map(c => `<label class="s-item"><span class="s-item-info"><span class="s-item-name">${c.label}</span><span class="s-item-sub">${c.sub}</span></span>${c.key==='settings'?'':`<span class="s-item-value num">${exportCount(c.key)}</span>`}<input type="checkbox" class="tick" ${exportSelected[c.key]?'checked':''} onchange="exportSelected['${c.key}']=this.checked;el('exportNextBtn').disabled=!Object.values(exportSelected).some(Boolean)"/></label>`).join('')}</div>
-    <button class="submit-btn" id="exportNextBtn" onclick="runExportWizard()">Save the file</button>`;
+  pick.mode = '';
+  pickStart(el('exportPick'), backupSnapshot(), () => {
+    const n = pickTotal(), b = el('exportNextBtn'); b.disabled = !n; b.textContent = n ? 'Save ' + plural(n, 'item') : 'Nothing ticked';
+  });
 }
 function runExportWizard() {
-  const chosen = EXPORT_CATS.filter(c => exportSelected[c.key]), payload = {};
-  chosen.forEach(c => { payload[c.key] = backupPart(c.key); });
-  if (payload.assets) payload.pnlHistory = backupPart('pnlHistory');
-  payload.exportedAt = new Date().toISOString();
-  payload.appVersion = 'Paisafolio ' + BUILD_ID;
+  const n = pickTotal(), payload = { ...pickedData(), exportedAt: new Date().toISOString(), appVersion: 'Paisafolio ' + BUILD_ID };
   saveFile('paisafolio-backup-' + todayStr() + '.json', JSON.stringify(payload, null, 2), 'application/json');
   closeModal('exportWizardModal');
-  toast(plural(chosen.reduce((n, c) => n + (c.key === 'settings' ? 0 : exportCount(c.key)), 0), 'item') + ' saved to a file', 'success');
+  toast(plural(n, 'item') + ' saved to a file', 'success');
 }
 // Text that a spreadsheet would run as a formula gets a leading apostrophe; plain numbers stay numbers.
 function csvEscape(v){if(v==null)return'';let s=String(v);
@@ -137,6 +127,8 @@ function sanitizeImportedItem(kind, raw){
         .map(h => ({ ...h, id: safeId(h.id) || uid(), amount: safeNum(h.amount) ?? 0, date: safeDate(h.date), note: safeStr(h.note, 500) }))
         .slice(0, 1000);
     } else if ('lendHistory' in out) out.lendHistory = [];
+    // Who a debt is shared with is on the server, which adds it again by itself.
+    delete out.shared;
   }
   if (kind === 'goals'){
     if (Array.isArray(out.linkedAssetIds)){
@@ -162,32 +154,50 @@ function sanitizeImportedItem(kind, raw){
   return out;
 }
 
-// Merge an imported list into a local list by id. Never removes a local item.
-function mergeList(kind, localList, importedList, stats){
+// Merge a list into a local one by id. Nothing local goes, unless `exact` asks for the list
+// just as it was in the backup.
+function mergeList(kind, localList, importedList, stats, {exact, trusted} = {}){
   if (!Array.isArray(importedList)) return localList;
-  const byId = new Map((localList || []).map(x => [x && x.id, x]));
+  const here = new Map((localList || []).map(x => [x && x.id, x])), byId = exact ? new Map() : new Map(here);
+  const opened = new Set(kind === 'transactions' && !exact ? (localList || []).filter(t => t && t.opening).map(t => t.assetId) : []);
   let count = 0;
   for (const raw of importedList){
     if (count++ >= (IMPORT_LIMITS[kind] || 5000)) break;
-    const item = sanitizeImportedItem(kind, raw);
+    const item = trusted ? raw : sanitizeImportedItem(kind, raw);
     if (!item){ stats.skipped++; continue; }
-    if (byId.has(item.id)){
-      // Same id already here, treat the file as newer and update in place.
-      byId.set(item.id, { ...byId.get(item.id), ...item });
-      stats.updated++;
-    } else {
-      byId.set(item.id, item);
-      stats.added++;
-    }
+    const was = here.get(item.id);
+    // A shared debt is what two people agreed on; a file does not change it. A holding
+    // keeps its one opening balance.
+    if (!exact && ((kind === 'debts' && was && was.shared) || (!was && item.opening && opened.has(item.assetId)))) { stats.skipped++; continue; }
+    byId.set(item.id, was && !trusted ? { ...was, ...item } : item);
+    stats[was ? 'updated' : 'added']++;
   }
   return [...byId.values()];
 }
-
-function mergeImportedData(data){
-  const stats = { added:0, updated:0, skipped:0 };
+// A file in another main currency: its amounts are turned into this account's, or an empty
+// account takes over the file's currency. A list not in the file is left alone.
+function matchBaseCurrency(data){
+  const from = data.baseCurrency, empty = !KIND_NAMES.some(k => (state[k] || []).length);
+  if (!from || from === baseCode() || !CURRENCIES.some(c => c.code === from)) return data;
+  if (empty) { state.settings.baseCurrency = from; return data; }
+  const rate = basePerUnit(from); if (!(rate > 0)) throw new Error('No exchange rate for ' + from + ' right now. Try again when you are online.');
+  const copy = JSON.parse(JSON.stringify(data)), mine = state;
+  try { state = { ...copy, settings: copy.settings || {} }; convertStoredAmounts(rate); } finally { state = mine; }
+  return copy;
+}
+// exact: the kinds that go back to precisely what the file holds.
+function mergeImportedData(raw, {exact = new Set(), trusted} = {}){
+  const stats = { added:0, updated:0, skipped:0 }, data = matchBaseCurrency(raw);
+  const had = new Set((state.assets || []).map(a => a.id));
   ['assets','spends','debts','goals','recurs','transactions'].forEach(kind=>{
-    state[kind] = mergeList(kind, state[kind] || [], data[kind], stats);
+    state[kind] = mergeList(kind, state[kind] || [], data[kind], stats, {exact: exact.has(kind), trusted});
   });
+  // A holding follows its entries: one that was here counts old and new ones together, a new
+  // one gets an opening balance for what the file's entries do not explain.
+  if (!(exact.has('assets') && exact.has('transactions'))) {
+    const touched = new Set([...(data.assets || []).map(a => a && a.id), ...(data.transactions || []).map(t => t && t.assetId)]);
+    state.assets.filter(a => touched.has(a.id)).forEach(a => had.has(a.id) ? recalcAssetFromTransactions(a) : reconcileLedger(a));
+  }
 
   // Merge by date, local wins.
   if (Array.isArray(data.pnlHistory)){
@@ -207,20 +217,28 @@ function mergeImportedData(data){
       if (ld !== null) pt.led = ld;
       byDate.set(d, pt);
     });
-    (state.pnlHistory || []).forEach(p=>{ if (p && p.date) byDate.set(p.date, p); });
-    state.pnlHistory = [...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-365);
+    if (!exact.has('pnlHistory')) (state.pnlHistory || []).forEach(p=>{ if (p && p.date) byDate.set(p.date, p); });
+    state.pnlHistory = [...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-PNL_HIST_DAYS);
   }
 
   // Never import the lock or device display choices.
   if (data.settings && typeof data.settings === 'object'){
     const incoming = { ...data.settings };
     BK_DEVICE_ONLY.forEach(k=>{ delete incoming[k]; });
+    // The main currency is settled above, and the username belongs to the account.
+    delete incoming.baseCurrency; if (supabaseUser) delete incoming.username;
+    if (Array.isArray(incoming.habits) && !exact.has('settings')) {
+      const mine = state.settings.habits || [], ids = new Set(incoming.habits.map(h => h && h.id)), log = { ...state.settings.habitLog };
+      incoming.habits = [...mine.filter(h => !ids.has(h.id)), ...incoming.habits.filter(h => h && safeId(h.id))];
+      Object.entries(incoming.habitLog || {}).forEach(([id, days]) => { if (days && typeof days === 'object') log[id] = { ...log[id], ...days }; });
+      incoming.habitLog = log;
+    }
     // Keep only values shaped like ours: same type, short strings, code-like currencies.
-    Object.keys(incoming).forEach(k=>{
+    if (!trusted) Object.keys(incoming).forEach(k=>{
       const v = incoming[k], cur = state.settings[k];
       if (cur !== undefined && cur !== null && typeof v !== typeof cur) delete incoming[k];
       else if (typeof v === 'string' && v.length > 64) delete incoming[k];
-      else if ((k === 'currency' || k === 'baseCurrency') && !/^[A-Za-z0-9]{2,8}$/.test(String(v))) delete incoming[k];
+      else if (k === 'currency' && !/^[A-Za-z0-9]{2,8}$/.test(String(v))) delete incoming[k];
     });
     state.settings = { ...state.settings, ...incoming, onboarded:true };
   }
@@ -250,10 +268,12 @@ function doImport(e){
           toast(`Backup is malformed: "${k}" should be a list`, 'error'); return;
         }
       }
-      if (!lists.some(k => Array.isArray(data[k]) && data[k].length)) {
+      if (!lists.some(k => Array.isArray(data[k]) && data[k].length) && !(data.settings && typeof data.settings === 'object')) {
         toast('Nothing to import, this backup is empty', 'error'); return;
       }
       _importPendingData = data;
+      // Broken rows are left out before they are listed.
+      lists.forEach(k => { if (data[k]) data[k] = data[k].filter(x => x && typeof x === 'object' && !Array.isArray(x)).map(x => x.id == null ? { ...x, id: uid() } : x); });
       renderImportPreview(data, file.name);
     } catch (err) { toast('Failed to read file', 'error'); }
   };
@@ -261,15 +281,18 @@ function doImport(e){
   e.target.value = '';
 }
 function renderImportPreview(data, filename) {
-  const rows = EXPORT_CATS.filter(c => c.key !== 'settings' && (data[c.key] || []).length);
-  el('importWizardBody').innerHTML = `<p class="sheet-note"><b>${esc(filename)}</b>${data.exportedAt ? '<br>Saved ' + esc(formatDate(data.exportedAt)) : ''}</p>
-    <div class="panel">${rows.map(c => `<div class="s-item s-item-static"><span class="s-item-info"><span class="s-item-name">${c.label}</span></span><span class="s-item-value num">${data[c.key].length}</span></div>`).join('')}</div>
-    <p class="sheet-note">These are added to what is here now. An item that is in both is replaced by the one in the file. Nothing is deleted.</p>
-    <div class="btn-pair"><button class="ghost-btn" onclick="el('importFileInput').click()">Another file</button><button class="submit-btn" onclick="runImportWizard()">Add to this device</button></div>`;
+  el('importWizardBody').innerHTML = `<p class="sheet-note"><b>${esc(filename)}</b>${data.exportedAt ? '<br>Saved ' + esc(formatDate(data.exportedAt)) : ''}. Open a line to choose single things.</p>
+    <div id="importPick"></div>
+    <p class="sheet-note">These are added to what is here now. Something that is in both is replaced by the one in the file. Nothing is deleted.</p>
+    <div class="btn-pair"><button class="ghost-btn" onclick="el('importFileInput').click()">Another file</button><button class="submit-btn" id="importGoBtn" onclick="runImportWizard()">Add</button></div>`;
+  pick.mode = '';
+  pickStart(el('importPick'), data, () => { const n = pickTotal(), b = el('importGoBtn'); b.disabled = !n; b.textContent = n ? 'Add ' + plural(n, 'item') : 'Nothing ticked'; });
 }
 function runImportWizard() {
   if (!_importPendingData) return;
-  const m = mergeImportedData(_importPendingData);_importPendingData = null;
+  let m;
+  try { m = mergeImportedData(pickedData()); } catch (e) { toast(e.message, 'error'); return; }
+  _importPendingData = null;
   state.settings = Object.assign({currency:'NPR',hideBalance:false,theme:'dark',haptics:true,hapticStrength:'medium',reduceMotion:false,onboarded:true}, state.settings || {});
   saveState();adoptViewPrefs();
   applyTheme(state.settings.theme);updateCurrLabels();invalidateCharts();renderAll();renderSettings();

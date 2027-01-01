@@ -33,3 +33,22 @@
 #acctLastSync{margin:var(--s6) 0 0;text-align:center;color:var(--text3)}
 
 .share-pic{display:block;width:100%;max-width:420px;height:auto;margin:0 auto var(--s12);border-radius:var(--r-panel);box-shadow:0 0 0 1px var(--line)}
+
+/* Choosing what goes in or comes out: a kind, or single things inside it */
+.pick-dates{margin-bottom:var(--s12)}.pick-dates .form-row-2{margin-top:var(--s10)}
+.pick-kind{display:flex;align-items:center;gap:var(--s10);padding-right:var(--s12)}
+.pick-open{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s10);min-height:calc(52px*var(--d));padding:var(--s8) 0 var(--s8) var(--s12);text-align:left}
+.pick-open svg{flex:none;margin-left:auto;color:var(--text3);transition:transform var(--d2) var(--ease-out)}
+.pick-open svg{transform:rotate(90deg)}.pick-open[aria-expanded=true] svg{transform:rotate(-90deg)}
+.pick-in{background:var(--sunk)}
+.pick-tools{display:flex;align-items:center;gap:var(--s6);padding:var(--s10) var(--s12) var(--s6)}
+.pick-tools .form-input{flex:1;min-width:0;min-height:var(--s36)}
+#pickRows{max-height:min(46vh,360px);overflow-y:auto;overscroll-behavior:contain}
+.pk-row{display:flex;align-items:center;gap:var(--s10);min-height:calc(46px*var(--d));padding:var(--s6) var(--s12);cursor:pointer}
+.pk-row+.pk-row{box-shadow:inset 0 1px var(--line)}
+.pk-row .s-item-info{min-width:0}.pk-row .s-item-name,.pk-row .s-item-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-row .num{flex:none;margin-left:auto;font:500 .7813rem/1rem var(--font-num);font-variant-numeric:tabular-nums}
+.pick-none{padding:var(--s12);margin:0;text-align:center}
+.tick[data-some=true]::after{width:10px;height:0;margin:0;border-width:0 0 2px;transform:none;opacity:1}
+.restore-exact{margin-top:var(--s12)}
+#exportPick,#importPick{margin-bottom:var(--s12)}

@@ -2,6 +2,15 @@
 
 What changed and why, newest first, for the owner to review.
 
+## v7.17.0 (Jan 1 2027): Export, import and restore, item by item
+
+- Open Assets, Entries, Spending, Debts, Goals, Bills or Settings and tick single things, with a search. Each habit is a line of its own.
+- Pick dates for entries and spending: this month, this year or your own.
+- Leaving a holding out leaves its entries out too.
+- Restore can bring back one deleted thing and leave the rest alone, or put everything exactly as it was. It says how many newer things would go.
+- A file saved in another main currency is converted on import; before, its amounts were read as yours.
+- Importing over a holding you already have counts its entries together and keeps one opening balance.
+
 ## v7.16.0 (Jan 1 2027): Debts you keep together
 
 - Add a debt and pick someone from your circle. They see "says they lent you Rs.1,000" and choose Accept or Not right. An existing debt can be shared too, from Edit, with its whole history.

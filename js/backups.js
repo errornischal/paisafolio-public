@@ -63,6 +63,7 @@ function backupPart(key){
 function backupSnapshot(){
   const d={};
   BK_PARTS.forEach(pt=>{d[pt.key]=backupPart(pt.key);});
+  d.baseCurrency=baseCode();
   d.exportedAt=new Date().toISOString();
   d.appVersion='Paisafolio '+BUILD_ID;
   return d;
@@ -75,6 +76,7 @@ async function backupSnapshotStepped(onStep){
     if(onStep){onStep(i,pt);await nextFrame();}
     d[pt.key]=backupPart(pt.key);
   }
+  d.baseCurrency=baseCode();
   d.exportedAt=new Date().toISOString();
   d.appVersion='Paisafolio '+BUILD_ID;
   return d;
@@ -128,25 +130,14 @@ async function sweepBackups(){
   return doomed.length;
 }
 
-// Restore replaces (unlike Import); the current state is backed up first.
-async function restoreBackup(id,onStep){
+// Restore what was picked; the current state is backed up first. `exact`: kinds that go back
+// to precisely what the backup holds, so what was added since goes.
+async function restoreBackup(rec,chosen,exact,onStep){
   const step=async(i,pt)=>{if(onStep){onStep(i,pt);await nextFrame();}};
-  await step(0,{label:'Reading the backup',ico:'box'});
-  const rec=await getBackup(id);
-  if(!rec||!backupUsable(rec.data))throw new Error('unusable');
-  await step(1,{label:'Copying what you have now',ico:'shield'});
+  await step(0,{label:'Copying what you have now',ico:'shield'});
   await takeBackup('manual','Before restoring '+new Date(rec.ts).toLocaleString());
-  const d=rec.data;
-  for(let i=0;i<BK_PARTS.length;i++){
-    const pt=BK_PARTS[i];
-    await step(i+2,pt);
-    if(pt.key==='settings')continue;                 // merged below, not replaced
-    state[pt.key]=Array.isArray(d[pt.key])?d[pt.key]:[];
-  }
-  // Merge settings so omitted device-only ones survive.
-  if(d.settings&&typeof d.settings==='object')state.settings={...state.settings,...d.settings};
-  state.lastUpdated=new Date().toISOString();
-  return rec;
+  await step(1,{label:'Bringing things back',ico:'box'});
+  return mergeImportedData(JSON.parse(JSON.stringify(chosen)),{exact,trusted:true});
 }
 
 // the schedule
@@ -246,32 +237,40 @@ async function confirmDeleteBackup(id){
     confirmText:'Delete',danger:true}))return;
   await deleteBackup(id);haptic('tap');toast('Backup deleted');renderBackups();syncBackupsSub();
 }
-async function confirmRestoreBackup(id){
-  const rows=await listBackups();
-  const r=rows.find(x=>x.id===id);if(!r)return;
-  const now=backupTotal(backupCounts(backupSnapshot()));
-  if(!await askConfirm({title:'Restore this backup?',
-    message:'Everything here now ('+plural(now,'item')+') is replaced by what this backup holds ('+
-      plural(backupTotal(r.counts),'item')+', from '+bkWhen(r.ts)+'). A copy of what you have now is taken first, so this can be undone.',
-    confirmText:'Restore',danger:true}))return;
-  if(_bkBusy)return; _bkBusy=true;
-  const steps=[{label:'Reading the backup',ico:'box'},{label:'Copying what you have now',ico:'shield'}]
-    .concat(BK_PARTS).concat([{label:'Rebuilding the app',ico:'zap'}]);
-  const total=steps.length;
-  bkProgressStart('Restoring',steps);
+// What to bring back from one backup: everything, or single things.
+let _bkRec=null,_bkExact=true;
+async function openRestore(id){
+  let rec;try{rec=await getBackup(id);}catch(e){}
+  if(!rec||!backupUsable(rec.data)){toast('That backup could not be read','error');return;}
+  _bkRec=rec;_bkExact=true;pick.mode='';
+  el('restoreBody').innerHTML=`<p class="sheet-note">From <b>${esc(bkWhen(rec.ts))}</b>. Open a line to choose single things. A copy of what you have now is taken first, so this can be undone.</p><div id="restorePick"></div>
+    <div class="panel restore-exact"><button class="s-item" onclick="_bkExact=!_bkExact;haptic('tap');syncRestore()"><span class="s-item-info"><span class="s-item-name">Exactly as it was</span><span class="s-item-sub" id="restoreExactSub"></span></span><span class="toggle" id="restoreExact" role="switch" aria-checked="true"></span></button></div>
+    <button class="submit-btn" id="restoreBtn" onclick="runRestore()">Restore</button>`;
+  openModal('restoreModal');pickStart(el('restorePick'),rec.data,syncRestore);
+}
+// Kinds that are ticked whole, entries with no dates left out included.
+const restoreExactKinds=()=>new Set(_bkExact?EXPORT_CATS.map(c=>c.key).filter(k=>pickWhole(k)&&Array.isArray(_bkRec.data[k])||k==='settings'&&pickWhole(k)):[]);
+function syncRestore(){
+  const n=pickTotal(),b=el('restoreBtn'),gone=[...restoreExactKinds()].filter(k=>k!=='settings').reduce((m,k)=>{const ids=new Set((_bkRec.data[k]||[]).map(x=>x.id));return m+(state[k]||[]).filter(x=>!ids.has(x.id)).length;},0);
+  setSwitch('restoreExact',_bkExact);
+  el('restoreExactSub').textContent=!_bkExact?'Things added since then stay':gone?plural(gone,'thing')+' added since then '+(gone===1?'goes':'go')+' away':'Nothing was added since then';
+  b.disabled=!n&&!gone;b.textContent=n?'Restore '+plural(n,'item'):'Restore';
+}
+async function runRestore(){
+  if(_bkBusy||!_bkRec)return;_bkBusy=true;
+  const rec=_bkRec,chosen=pickedData(),exact=restoreExactKinds(),n=pickTotal(),total=3;
+  // An empty list that is ticked whole has nothing to pick, but still means "none of these".
+  exact.forEach(k=>{if(k!=='settings'&&!chosen[k])chosen[k]=[];});
+  if(['assets','transactions'].every(k=>exact.has(k)))exact.add('pnlHistory');
+  closeModal('restoreModal');bkProgressStart('Restoring',[1,2,3]);
   try{
-    await restoreBackup(id,(i,pt)=>bkProgressStep(i,total,'Restoring',pt.label));
-    bkProgressStep(total-1,total,'Restoring','Rebuilding the app');
-    await nextFrame();
-    saveState();flushSave();renderAll();
-    bkProgressStep(total,total,'Restored',plural(backupTotal(r.counts),'item')+' from '+bkWhen(r.ts));
-    await nextFrame();
-    haptic('success');
-    toast('Restored from '+bkWhen(r.ts),'success');
-    setTimeout(bkProgressEnd,1100);
-    renderBackups();syncBackupsSub();
-  }catch(e){ bkProgressEnd(); toast('That backup could not be restored','error'); }
-  finally{ _bkBusy=false; }
+    await restoreBackup(rec,chosen,exact,(i,pt)=>bkProgressStep(i,total,'Restoring',pt.label));
+    saveState();flushSave();adoptViewPrefs();updateCurrLabels();invalidateCharts();renderAll();renderSettings();
+    bkProgressStep(total,total,'Restored',plural(n,'item')+' from '+bkWhen(rec.ts));
+    haptic('success');toast('Restored from '+bkWhen(rec.ts),'success');
+    setTimeout(bkProgressEnd,1100);renderBackups();syncBackupsSub();sharedLoad();
+  }catch(e){bkProgressEnd();toast(/exchange rate/.test(e.message||'')?e.message:'That backup could not be restored','error');}
+  finally{_bkBusy=false;}
 }
 // Download as the same JSON Import reads.
 async function downloadBackup(id){
@@ -289,7 +288,7 @@ async function renderBackups(){
   try{rows=await listBackups();}catch(e){err=bkFailReason(e);}
   el('bkClearAll').hidden=!rows.length;
   const act=(fn,l,id,c)=>`<button class="text-btn ${c||''}" onclick="${fn}('${jsAttr(id)}')">${l}</button>`;
-  host.innerHTML=rows.length?`<div class="panel">${rows.map(r=>`<div class="bk-row"><div class="s-item-info"><span class="s-item-name">${esc(bkWhen(r.ts))}</span><span class="s-item-sub">${esc([r.kind==='manual'?'By you':'Automatic',plural(backupTotal(r.counts||{}),'item'),bkSize(r.bytes),r.note].filter(Boolean).join(' \u00b7 '))}</span></div><div class="bk-acts">${act('confirmRestoreBackup','Restore',r.id)}${act('downloadBackup','Save as file',r.id)}${act('confirmDeleteBackup','Delete',r.id,'red')}</div></div>`).join('')}</div>`
+  host.innerHTML=rows.length?`<div class="panel">${rows.map(r=>`<div class="bk-row"><div class="s-item-info"><span class="s-item-name">${esc(bkWhen(r.ts))}</span><span class="s-item-sub">${esc([r.kind==='manual'?'By you':'Automatic',plural(backupTotal(r.counts||{}),'item'),bkSize(r.bytes),r.note].filter(Boolean).join(' \u00b7 '))}</span></div><div class="bk-acts">${act('openRestore','Restore',r.id)}${act('downloadBackup','Save as file',r.id)}${act('confirmDeleteBackup','Delete',r.id,'red')}</div></div>`).join('')}</div>`
     :`<p class="sheet-note">${esc(err||'None yet. The first one is taken by itself, or take one now.')}</p>`;
 }
 // The settings row says the state of it without being opened.

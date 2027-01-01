@@ -119,6 +119,7 @@
 <script defer src="js/sync.js"></script>
 <script defer src="js/backups.js"></script>
 <script defer src="js/data.js"></script>
+<script defer src="js/pick.js"></script>
 <script defer src="js/share.js"></script>
 <script defer src="js/tour.js"></script>
 <script defer src="js/notify.js"></script>
@@ -1039,7 +1040,7 @@
     <div class="modal-handle" data-drag></div>
     <div class="modal-hdr"><div class="modal-title">Backups</div><button class="modal-close" onclick="closeModal('backupsModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
     <div class="modal-body">
-      <p class="sheet-note">Copies of everything except this device’s own settings, kept on this device. Restoring one replaces what is here now, and takes a copy first so it can be undone.</p>
+      <p class="sheet-note">Copies of everything except this device’s own settings, kept on this device. Restore brings back everything or single things, and takes a copy of what is here first.</p>
       <div class="panel">
         <button class="s-item" onclick="toggleAutoBackup()"><span class="s-item-info"><span class="s-item-name">Automatic backups</span><span class="s-item-sub" id="bkAutoSub"></span></span><span class="toggle" id="bkAutoToggle" role="switch" aria-checked="true"></span></button>
         <div class="s-item s-item-static" id="bkFreqRow"><span class="s-item-name">How often</span><span class="seg" role="group" aria-label="How often"><button data-f="daily" onclick="setBackupFreq('daily')">Daily</button><button data-f="weekly" onclick="setBackupFreq('weekly')">Weekly</button><button data-f="monthly" onclick="setBackupFreq('monthly')">Monthly</button></span></div>
@@ -1768,6 +1769,14 @@
     <div class="modal-handle" data-drag></div>
     <div class="modal-hdr"><div class="modal-title">Export</div><button class="modal-close" onclick="closeModal('exportWizardModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
     <div class="modal-body" id="exportWizardBody"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="restoreModal" role="dialog" aria-modal="true" aria-label="Restore" aria-hidden="true">
+  <div class="modal-sheet">
+    <div class="modal-handle" data-drag></div>
+    <div class="modal-hdr"><div class="modal-title">Restore</div><button class="modal-close" onclick="closeModal('restoreModal')" aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="modal-body" id="restoreBody"></div>
   </div>
 </div>
 

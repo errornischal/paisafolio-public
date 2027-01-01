@@ -60,8 +60,8 @@ async function sharedApply(me){
     if(!d&&own){
       // Just made on another device: its own copy is on the way.
       if(Date.now()-Date.parse(s.created_at)<60000){clearTimeout(_sharedAgain);_sharedAgain=setTimeout(sharedLoad,60000);continue;}
-      d=debtById(s.ref);
     }
+    if(!d)d=debtById(own?s.ref:s.id);
     if(d&&!d.shared){d.shared={id:s.id,with:sharedOther(s),rate};changed=true;}
     if(!d){
       const lent=(s.terms&&s.terms.lent)||s.created_at.slice(0,10);
